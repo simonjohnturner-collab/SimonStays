@@ -1679,3 +1679,19 @@ button.bm-cancel:hover { background: #fdeaea; }
 .cl-help { background:#eef6ff; border-color:#b9d4f2; }
 .cl-issue { background:#eef6f0; border-color:#cfe0d4; }
 .cl-pre { white-space:pre-wrap; margin-top:4px; }
+
+/* --- Reports on a phone: the list, or one report full screen (not side by side) --- */
+.sub-back { display:none; }
+@media (max-width: 760px) {
+  .forms-cols { flex-direction:column; }
+  .forms-list { width:100%; border-right:0; }
+  .forms-cols.has-sel .forms-list { display:none; }
+  .forms-cols:not(.has-sel) .forms-detail { display:none; }
+  .forms-detail { padding:10px; width:100%; }
+  .sub-layout { display:block; }
+  .sub-index { display:none; }
+  .sub-card { max-width:none; padding:12px; }
+  .sub-back { display:inline-block; margin:0 0 8px; font:inherit; font-size:15px; font-weight:700; color:var(--green-d); background:#eef6f0; border:1px solid #cfe0d4; border-radius:999px; padding:7px 14px; cursor:pointer; }
+  .sub-head { flex-wrap:wrap; gap:8px; }
+}
+@media (max-width: 760px) { .forms-detail .sub-sticky { margin:-12px -12px 0; padding:12px 12px 0; top:-10px; } }

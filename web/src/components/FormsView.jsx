@@ -248,7 +248,7 @@ function Submissions({ properties, labelById, forms, initialSubmissionId }) {
 
   return (
     <>
-    <div className="forms-cols">
+    <div className={`forms-cols${sel ? ' has-sel' : ''}`}>
       <aside className="forms-list">
         <div className="forms-filters">
           <select value={type} onChange={(e) => setType(e.target.value)}>
@@ -315,6 +315,8 @@ function Submissions({ properties, labelById, forms, initialSubmissionId }) {
             )}
           <div className="sub-card" ref={detailRef}>
             <div className="sub-sticky">
+            {/* Phones: the report fills the screen; this goes back to the list. */}
+            <button type="button" className="sub-back" onClick={() => setSel(null)}>← All submissions</button>
             <div className="sub-head">
               <div>
                 <span className={`ftag ${sel.type}`}>{sel.type === 'damage' ? 'Damage / issue' : sel.type === 'repair' ? 'Repair report' : 'Checkout clean'}</span>
