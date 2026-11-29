@@ -245,6 +245,7 @@ export default function Main() {
 
   // ---- Which screen: every screen has its own address under /hosting ----
   const section = path === '/' ? 'today'
+    : path.startsWith('/calendar/cleaners') ? 'cleaning'
     : path.startsWith('/calendar') ? 'calendar'
     : path.startsWith('/listings') ? 'listings'
     : path.startsWith('/inbox') ? 'inbox'
@@ -285,7 +286,6 @@ export default function Main() {
         <header className="topbar">
           <span className="host">Calendar</span>
           <div className="spacer" />
-          <button className="ghost" onClick={() => navigate('/calendar/cleaners')}>🧹 Cleaners</button>
           <button className="ghost" onClick={syncAll} disabled={syncing}>{syncing ? 'Syncing…' : '↻ Sync'}</button>
           <button className="ghost" onClick={() => setDrawer('booking')}>＋ Booking</button>
         </header>
@@ -306,7 +306,6 @@ export default function Main() {
           <button className="ghost" onClick={() => setStart(addDays(today(), -3))}>Today</button>
           <button className="ghost" onClick={() => setStart(addDays(start, 7))}>week →</button>
           <button className="ghost" onClick={() => setStart(addMonths(start, 1))}>month ›</button>
-          <button className="ghost" onClick={() => navigate('/calendar/cleaners')}>🧹 Cleaners</button>
           <button className="ghost" onClick={syncAll} disabled={syncing}>{syncing ? 'Syncing…' : '↻ Sync channels'}</button>
           <button className="ghost" onClick={() => setDrawer('booking')}>＋ Booking</button>
         </header>

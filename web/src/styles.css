@@ -1704,3 +1704,10 @@ button.bm-cancel:hover { background: #fdeaea; }
   .forms-cols.has-sel .forms-detail .sub-back { margin:0 0 6px; }
 }
 @media (max-width: 760px) { .img-lightbox, .uh-overlay, .overlay { z-index:120; } }
+
+/* Six sections in the top bar: a little tighter on phones, and scrolls sideways if needed */
+@media (max-width: 760px) {
+  .hostnav-sections { overflow-x:auto; scrollbar-width:none; gap:0; }
+  .hostnav-sections::-webkit-scrollbar { display:none; }
+  .hostnav-sections button { padding:6px 6px; white-space:nowrap; flex:none; }
+}

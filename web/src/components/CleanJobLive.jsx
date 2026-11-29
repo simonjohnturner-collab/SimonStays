@@ -22,7 +22,7 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
     return () => { live = false; clearInterval(t); };
   }, [jobKey]);
 
-  if (!d) return <div className="invoices-view"><header className="topbar"><span className="host">Clean</span><div className="spacer" /><button className="ghost" onClick={onClose}>← Cleaners</button></header><div className="cl-wrap">{err ? <div className="msg-warn">{err}</div> : <p className="muted">Loading…</p>}</div></div>;
+  if (!d) return <div className="invoices-view"><header className="topbar"><span className="host">Clean</span><div className="spacer" /><button className="ghost" onClick={onClose}>← Cleaning</button></header><div className="cl-wrap">{err ? <div className="msg-warn">{err}</div> : <p className="muted">Loading…</p>}</div></div>;
 
   const j = d.job, a = d.arrival || {}, draft = d.draft || {};
   const answers = draft.answers || {};
@@ -60,10 +60,10 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
   return (
     <div className="invoices-view">
       <header className="topbar">
-        <button className="ghost um-back" onClick={onClose} aria-label="Back to cleaners">←</button>
+        <button className="ghost um-back" onClick={onClose} aria-label="Back to cleaning">←</button>
         <span className="host um-title">{j.place} · {j.cleaner || 'No cleaner'}</span>
         <div className="spacer" />
-        <button className="ghost um-backw" onClick={onClose}>← Cleaners</button>
+        <button className="ghost um-backw" onClick={onClose}>← Cleaning</button>
       </header>
       <div className="cl-wrap">
         <section className="cl-card">

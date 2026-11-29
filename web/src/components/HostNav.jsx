@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { navigate } from '../router.js';
 import NotificationsBell from './NotificationsBell.jsx';
 
-// The one bar across every hosting screen: the five sections, alerts, the
+// The one bar across every hosting screen: the six sections, alerts, the
 // switch to travelling, and the account menu. Each screen keeps its own green
 // sub-header underneath for its title and tabs.
 const SECTIONS = [
   { key: 'today', label: 'Today', to: '/' },
   { key: 'calendar', label: 'Calendar', to: '/calendar' },
+  { key: 'cleaning', label: 'Cleaning', to: '/calendar/cleaners' },
   { key: 'listings', label: 'Listings', to: '/listings' },
   { key: 'inbox', label: 'Inbox', to: '/inbox' },
   { key: 'menu', label: 'Menu', to: '/menu' },

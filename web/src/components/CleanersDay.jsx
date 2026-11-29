@@ -30,10 +30,8 @@ export default function CleanersDay({ onClose, onOpenUnit, onOpenJob }) {
   return (
     <div className="invoices-view">
       <header className="topbar">
-        <button className="ghost um-back" onClick={onClose} aria-label="Back to calendar">←</button>
-        <span className="host um-title">Cleaners</span>
+        <span className="host um-title">Cleaning</span>
         <div className="spacer" />
-        <button className="ghost um-backw" onClick={onClose}>← Calendar</button>
       </header>
       <div className="cd-wrap">
         <div className="cd-head">
