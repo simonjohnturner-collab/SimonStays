@@ -9,6 +9,7 @@ import UnitPanel from './UnitPanel.jsx';
 import UnitMonthView from './UnitMonthView.jsx';
 import PhoneCalendar, { useIsPhone } from './PhoneCalendar.jsx';
 import CleanersDay from './CleanersDay.jsx';
+import CleanJobLive from './CleanJobLive.jsx';
 import ManageDrawer from './ManageDrawer.jsx';
 import InvoicesView from './InvoicesView.jsx';
 import RateCardMatrix from './RateCardMatrix.jsx';
@@ -273,8 +274,10 @@ export default function Main() {
     screen = unit
       ? <UnitMonthView key={unit.id} unit={unit} propertyName={p.name} units={allUnits} groups={groups} cleaners={cleaners} onClose={toCalendar} onBookingsChanged={() => loadBookings(properties)} />
       : <div className="center muted">{loading ? 'Loading…' : 'That unit no longer exists.'}</div>;
+  } else if ((m = match('/calendar/cleaners/job/:key', path))) {
+    screen = <CleanJobLive key={m.key} jobKey={m.key} onClose={() => navigate('/calendar/cleaners')} onOpenReport={(id) => navigate(`/reports/${encodeURIComponent(id)}`)} />;
   } else if (path === '/calendar/cleaners') {
-    screen = <CleanersDay onClose={toCalendar} onOpenUnit={(unitId) => navigate(`/calendar/unit/${unitId}`)} />;
+    screen = <CleanersDay onClose={toCalendar} onOpenUnit={(unitId) => navigate(`/calendar/unit/${unitId}`)} onOpenJob={(key) => navigate(`/calendar/cleaners/job/${encodeURIComponent(key)}`)} />;
   } else if (path === '/calendar' && isPhone && hasUnits) {
     // Phones: a list of listings with a mini month each (the board is too wide).
     screen = (

@@ -791,10 +791,18 @@ router.post('/forms/:id/finalize', async (req, res, next) => {
     const jobKey = sub.answers && sub.answers._job;
     if (jobKey) {
       try {
-        await prisma.photo.updateMany({ where: { cleanJobKey: jobKey, formSubmissionId: null }, data: { formSubmissionId: sub.id } });
-        const arr = await prisma.cleanArrival.findUnique({ where: { jobKey }, select: { condition: true, arrivedAt: true } });
-        if (arr && (arr.condition || arr.arrivedAt)) {
-          await prisma.formSubmission.update({ where: { id: sub.id }, data: { answers: { ...sub.answers, _arrival: { condition: arr.condition || null, arrivedAt: arr.arrivedAt || null } } } });
+        // Photos taken on arrival join the report; the live copies of report photos
+        // (uploaded as she went, for the live view) go, as the report has its own.
+        await prisma.photo.updateMany({ where: { cleanJobKey: jobKey, fieldId: 'arrival_photos', formSubmissionId: null }, data: { formSubmissionId: sub.id } });
+        await prisma.photo.deleteMany({ where: { cleanJobKey: jobKey, formSubmissionId: null, NOT: { fieldId: 'arrival_photos' } } });
+        const arr = await prisma.cleanArrival.findUnique({ where: { jobKey }, select: { condition: true, guests: true, arrivedAt: true, followups: true } });
+        await prisma.cleanArrival.updateMany({ where: { jobKey }, data: { submissionId: sub.id } });
+        if (arr) {
+          const fus = Array.isArray(arr.followups) ? arr.followups : [];
+          await prisma.formSubmission.update({ where: { id: sub.id }, data: { answers: { ...sub.answers,
+            _arrival: { condition: arr.condition || null, guests: arr.guests || null, arrivedAt: arr.arrivedAt || null },
+            ...(fus.length ? { _followups: fus.map((f) => ({ fieldId: f.fieldId, question: f.questionEn || f.question, answer: f.answerEn || f.answer || null, original: f.answer && f.answerEn && f.answer !== f.answerEn ? f.answer : null })) } : {}),
+          } } });
         }
       } catch (e) { console.error('[clean] arrival details not attached', sub.id, e.message); }
     }

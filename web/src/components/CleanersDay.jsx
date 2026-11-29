@@ -7,7 +7,7 @@ const addDays = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5)
 const hm = (t) => new Date(t).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' });
 const fmtDay = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
-export default function CleanersDay({ onClose, onOpenUnit }) {
+export default function CleanersDay({ onClose, onOpenUnit, onOpenJob }) {
   const [date, setDate] = useState(null); // null = today (the server decides, in SAST)
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
@@ -52,7 +52,7 @@ export default function CleanersDay({ onClose, onOpenUnit }) {
           <section key={name || 'none'} className={`cd-card${name ? '' : ' cd-none'}`}>
             <h3>{name ? `🧹 ${name}` : '⚠️ No cleaner allocated'} <span className="muted small">{groups[name].length} clean{groups[name].length === 1 ? '' : 's'}</span></h3>
             {groups[name].map((j) => (
-              <button key={j.key} className="cd-job" onClick={() => onOpenUnit && j.unitId && onOpenUnit(j.unitId)}>
+              <button key={j.key} className="cd-job" onClick={() => (onOpenJob ? onOpenJob(j.key) : onOpenUnit && j.unitId && onOpenUnit(j.unitId))}>
                 <span className="cd-time">{j.time}{j.seq && j.dayCount > 1 ? <span className="muted small"> #{j.seq}</span> : null}</span>
                 <span className="cd-main">
                   <b>{j.place}</b>
@@ -60,6 +60,7 @@ export default function CleanersDay({ onClose, onOpenUnit }) {
                   <span className="small">👤 {j.guestName || '—'}{j.ref ? <span className="muted"> · {j.ref}</span> : null}</span>
                   {j.notes.map((n, i) => <span key={i} className="small cd-note">📋 {n}</span>)}
                   {j.condition && <span className="small cd-note">🔎 On arrival: {j.condition}</span>}
+                  <span className="small cd-open">View report →</span>
                   {j.timeFrom === 'notes' && <span className="muted small">Start time taken from the checkout notes.</span>}
                 </span>
                 {j.cleaner && (

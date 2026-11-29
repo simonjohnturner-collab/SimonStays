@@ -23,7 +23,9 @@ router.get('/job/:token', async (req, res, next) => {
     const found = await jobOf(req);
     if (!found) return invalid(res);
     const j = found.job;
-    const row = await require('../lib/prisma').cleanArrival.findUnique({ where: { jobKey: j.key }, select: { lang: true, langName: true, chat: true } });
+    const row = await require('../lib/prisma').cleanArrival.findUnique({ where: { jobKey: j.key }, select: { lang: true, langName: true, chat: true, condition: true, guests: true, followups: true } });
+    found.arrival = { condition: row ? row.condition : null, guests: row ? row.guests : null };
+    found.followups = row && Array.isArray(row.followups) ? row.followups.map((f) => ({ id: f.id, fieldId: f.fieldId, question: f.question, answer: f.answer })) : [];
     // This clean's language, or the one the cleaner confirmed before (team page).
     found.lang = row && row.lang ? { code: row.lang, name: row.langName || row.lang }
       : await require('../utils/cleanerAssistant').knownLanguage(j).catch(() => null);
@@ -34,7 +36,7 @@ router.get('/job/:token', async (req, res, next) => {
       job: view(j), hostId: j.hostId, propertyId: j.propertyId, unitId: j.unitId,
       // All of this cleaner's cleans that day, in order: the tabs at the top of the report.
       day: day.map((d) => ({ ...view(d), link: d.link, current: d.key === j.key })),
-      lang: found.lang || null, chat: found.chat,
+      lang: found.lang || null, chat: found.chat, arrival: found.arrival, followups: found.followups,
       today: jobs.todaySAST(), dayLink: j.cleaner ? jobs.dayLink(j.hostId, j.cleaner, j.date) : null,
     });
   } catch (e) { next(e); }
@@ -125,14 +127,149 @@ router.post('/job/:token/photo', async (req, res, next) => {
     const img = require('./public').decodeFormPhoto(req.body || {});
     if (!img) return res.status(400).json({ error: 'no_image', message: 'That doesn’t look like a photo.' });
     const n = await prisma.photo.count({ where: { cleanJobKey: job.key } });
-    if (n >= 40) return res.status(400).json({ error: 'too_many', message: 'That’s plenty of photos for now. Add more in the report.' });
+    if (n >= 300) return res.status(400).json({ error: 'too_many', message: 'That’s a lot of photos for one clean. Please WhatsApp Simon.' });
+    // Which question the photo answers (its field id in the report), or a photo on arrival.
+    const fieldId = /^[\w-]{1,80}$/.test(String((req.body || {}).fieldId || '')) ? req.body.fieldId : 'arrival_photos';
     const { toRenderable } = require('../utils/imagePrep');
     const out = await toRenderable(img.buffer, img.contentType);
     const contentHash = require('crypto').createHash('sha256').update(out.buffer).digest('hex');
-    const dup = await prisma.photo.findFirst({ where: { cleanJobKey: job.key, contentHash }, select: { id: true } });
+    const dup = await prisma.photo.findFirst({ where: { cleanJobKey: job.key, fieldId, contentHash, formSubmissionId: null }, select: { id: true } });
     if (dup) return res.json({ id: dup.id, duplicate: true });
-    const photo = await prisma.photo.create({ data: { cleanJobKey: job.key, fieldId: 'arrival_photos', data: out.buffer, contentHash, contentType: out.contentType, filename: (req.body && req.body.filename) || null } });
+    const photo = await prisma.photo.create({ data: { cleanJobKey: job.key, fieldId, data: out.buffer, contentHash, contentType: out.contentType, filename: (req.body && req.body.filename) || null } });
     res.status(201).json({ id: photo.id });
+  } catch (e) { next(e); }
+});
+
+// DELETE /job/:token/photo/:id — she removed a photo from the report before submitting.
+router.delete('/job/:token/photo/:id', async (req, res, next) => {
+  try {
+    const found = await jobOf(req);
+    if (!found) return invalid(res);
+    await require('../lib/prisma').photo.deleteMany({ where: { id: req.params.id, cleanJobKey: found.job.key, formSubmissionId: null } });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// POST /job/:token/arrival { condition: 'good'|'okay'|'bad', note, guests: 'no'|'packing'|'simon' }
+// — the two quick questions after "I've arrived". 'simon' tells Simon to contact the guests.
+router.post('/job/:token/arrival', async (req, res, next) => {
+  try {
+    const found = await jobOf(req);
+    if (!found) return invalid(res);
+    const job = found.job;
+    const b = req.body || {};
+    const prisma = require('../lib/prisma');
+    const row = await prisma.cleanArrival.findUnique({ where: { jobKey: job.key } });
+    const data = {};
+    const LABEL = { good: 'Good', okay: 'Okay', bad: 'Bad' };
+    if (LABEL[b.condition]) data.condition = `${LABEL[b.condition]}${b.note ? `: ${String(b.note).slice(0, 400)}` : ''}`;
+    if (['no', 'packing', 'simon'].includes(b.guests)) data.guests = b.guests;
+    const hadGuests = row ? row.guests : null; // before this answer: Simon is only told once
+    await prisma.cleanArrival.upsert({ where: { jobKey: job.key }, create: { jobKey: job.key, hostId: job.hostId, date: job.date, cleaner: job.cleaner, ...data }, update: data });
+    // Translate a note in another language for Simon (kept in the condition text).
+    if (data.condition && b.note && row && row.lang && row.lang !== 'en') {
+      require('../utils/translate').translateTexts({ code: 'en', name: 'English' }, [String(b.note)]).then((m) => {
+        const en = m[String(b.note).trim()];
+        if (en && en !== String(b.note).trim()) return prisma.cleanArrival.update({ where: { jobKey: job.key }, data: { condition: `${data.condition} (in English: ${en})` } });
+      }).catch(() => {});
+    }
+    if (data.guests === 'simon' && hadGuests !== 'simon') {
+      await require('../utils/payments').alertHost({ hostId: job.hostId },
+        `🚪 The guests are still in ${job.place}\n${job.cleaner || 'Your cleaner'} arrived for the ${job.label.toLowerCase()} and needs you to speak to them.`).catch(() => {});
+    }
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// POST /job/:token/draft { templateId, answers, fields, sections } — the report as she
+// fills it in (for Simon's live view). May come back with a follow-up question.
+router.post('/job/:token/draft', async (req, res, next) => {
+  try {
+    const found = await jobOf(req);
+    if (!found) return invalid(res);
+    const job = found.job;
+    const b = req.body || {};
+    const prisma = require('../lib/prisma');
+    const clip = (a, n) => (Array.isArray(a) ? a.slice(0, n) : []);
+    const draft = {
+      templateId: b.templateId || null,
+      answers: b.answers && typeof b.answers === 'object' ? b.answers : {},
+      fields: clip(b.fields, 600).map((f) => ({ id: String(f.id).slice(0, 80), label: String(f.label || '').slice(0, 200), type: String(f.type || '').slice(0, 20) })),
+      sections: clip(b.sections, 80).map((s) => ({ name: String(s.name || '').slice(0, 120), state: String(s.state || '').slice(0, 10), fieldIds: clip(s.fieldIds, 200).map(String) })),
+    };
+    if (JSON.stringify(draft).length > 200000) return res.status(413).json({ error: 'too_big' });
+    const row = await prisma.cleanArrival.upsert({
+      where: { jobKey: job.key },
+      create: { jobKey: job.key, hostId: job.hostId, date: job.date, cleaner: job.cleaner, draft, draftAt: new Date() },
+      update: { draft, draftAt: new Date() },
+    });
+    let followups = Array.isArray(row.followups) ? row.followups : [];
+    // Is a follow-up question needed? Only when the report changed, not more than
+    // MAX_CHECKS times a clean, and not while a question is waiting for her reply.
+    const fu = require('../utils/cleanerFollowup');
+    const sig = fu.signature(draft, followups);
+    const waiting = followups.some((f) => !f.answer);
+    if (!waiting && sig !== row.checkSig && row.checks < fu.MAX_CHECKS) {
+      await prisma.cleanArrival.update({ where: { jobKey: job.key }, data: { checkSig: sig, checks: { increment: 1 } } });
+      const counts = {};
+      (await prisma.photo.groupBy({ by: ['fieldId'], where: { cleanJobKey: job.key, formSubmissionId: null }, _count: true }).catch(() => []))
+        .forEach((g) => { counts[g.fieldId] = g._count; });
+      const lang = row.lang ? { code: row.lang, name: row.langName || row.lang } : null;
+      const out = await fu.check({ job, draft, followups, condition: row.condition, lang, photoCounts: counts }).catch((e) => { console.error('[followup] check failed', e.message); return {}; });
+      if (out.followup) {
+        followups = [...followups, out.followup];
+        await prisma.cleanArrival.update({ where: { jobKey: job.key }, data: { followups } });
+      }
+      if (out.urgent) await require('../utils/payments').alertHost({ hostId: job.hostId }, `🚨 ${job.cleaner || 'Your cleaner'} at ${job.place}\n${out.urgent}`).catch(() => {});
+    }
+    res.json({ ok: true, followups: followups.map((f) => ({ id: f.id, fieldId: f.fieldId, question: f.question, answer: f.answer })) });
+  } catch (e) { next(e); }
+});
+
+// POST /job/:token/followup { id, answer } — her reply to a follow-up question.
+router.post('/job/:token/followup', async (req, res, next) => {
+  try {
+    const found = await jobOf(req);
+    if (!found) return invalid(res);
+    const job = found.job;
+    const b = req.body || {};
+    const answer = String(b.answer || '').trim().slice(0, 1500);
+    if (!answer) return res.status(400).json({ error: 'empty' });
+    const prisma = require('../lib/prisma');
+    const row = await prisma.cleanArrival.findUnique({ where: { jobKey: job.key } });
+    const followups = Array.isArray(row && row.followups) ? row.followups : [];
+    const f = followups.find((x) => x.id === b.id);
+    if (!f) return res.status(404).json({ error: 'not_found' });
+    f.answer = answer; f.answeredAt = new Date().toISOString(); f.answerEn = answer;
+    if (row.lang && row.lang !== 'en') {
+      const m = await require('../utils/translate').translateTexts({ code: 'en', name: 'English' }, [answer]).catch(() => ({}));
+      f.answerEn = m[answer] || answer;
+    }
+    await prisma.cleanArrival.update({ where: { jobKey: job.key }, data: { followups, checkSig: null } });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// POST /job/:token/ask { question } — the ❓ Ask button: a short answer.
+router.post('/job/:token/ask', async (req, res, next) => {
+  try {
+    const found = await jobOf(req);
+    if (!found) return invalid(res);
+    const job = found.job;
+    const question = String((req.body || {}).question || '').trim();
+    if (!question) return res.status(400).json({ error: 'empty' });
+    const assistant = require('../utils/cleanerAssistant');
+    const prisma = require('../lib/prisma');
+    const row = await prisma.cleanArrival.findUnique({ where: { jobKey: job.key }, select: { lang: true, langName: true } });
+    const lang = row && row.lang ? { code: row.lang, name: row.langName || row.lang } : null;
+    let unitFacts = '';
+    try { unitFacts = job.propertyId ? (await require('../utils/askSimon').factsFor(job.propertyId, job.unitId)).text : ''; } catch (e) { /* optional */ }
+    const day = await jobs.dayOf(job).catch(() => [job]);
+    const out = await assistant.answerQuestion({ job, day, unitFacts, lang, question });
+    const text = out.reply || 'Sorry, I can’t answer that right now. Please WhatsApp Simon.';
+    await assistant.saveTurns(job, [{ role: 'cleaner', text: question.slice(0, 2000) }, { role: 'helper', text }], null).catch(() => {});
+    if (out.alert) await require('../utils/payments').alertHost({ hostId: job.hostId }, `🚨 ${job.cleaner || 'Your cleaner'} at ${job.place}\n${out.alert}\nShe asked: "${question.slice(0, 300)}"`).catch(() => {});
+    res.json({ reply: text });
   } catch (e) { next(e); }
 });
 

@@ -27,6 +27,38 @@ router.get('/day', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// GET /cleaners/job/:key — one clean as the cleaner fills it in: arrival, the report
+// so far (typed answers also in English), photos, follow-up questions and replies,
+// and her own questions. For the live view on the Cleaners tab.
+router.get('/job/:key', async (req, res, next) => {
+  try {
+    const jobs = require('../utils/cleaningJobs');
+    const found = await jobs.jobByKey(String(req.params.key));
+    if (!found || found.job.hostId !== req.hostId) return res.status(404).json({ error: 'not_found' });
+    const job = found.job;
+    const row = await prisma.cleanArrival.findUnique({ where: { jobKey: job.key } });
+    const draft = (row && row.draft) || null;
+    const photos = await prisma.photo.findMany({ where: { cleanJobKey: job.key }, select: { id: true, fieldId: true, createdAt: true }, orderBy: { createdAt: 'asc' } });
+    // Typed answers in another language, in English for Simon (saved translations make this cheap).
+    let english = {};
+    if (row && row.lang && row.lang !== 'en' && draft && draft.answers) {
+      const texts = Object.values(draft.answers).filter((v) => typeof v === 'string' && /\p{L}{2}/u.test(v));
+      if (texts.length) english = await require('../utils/translate').translateTexts({ code: 'en', name: 'English' }, texts).catch(() => ({}));
+    }
+    const sub = row && row.submissionId ? row.submissionId
+      : (await prisma.formSubmission.findFirst({ where: { hostId: req.hostId, status: { not: 'incomplete' }, answers: { path: ['_job'], equals: job.key } }, select: { id: true } }))?.id || null;
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      job, today: jobs.todaySAST(),
+      arrival: row ? { arrivedAt: row.arrivedAt, condition: row.condition, guests: row.guests, lang: row.lang ? { code: row.lang, name: row.langName || row.lang } : null, nudgedAt: row.nudgedAt, alertedAt: row.alertedAt } : null,
+      draft, draftAt: row ? row.draftAt : null, english,
+      followups: row && Array.isArray(row.followups) ? row.followups : [],
+      questions: row && Array.isArray(row.chat) ? row.chat : [],
+      photos, submissionId: sub,
+    });
+  } catch (e) { next(e); }
+});
+
 router.put('/', async (req, res) => {
   const list = Array.isArray(req.body?.cleaners) ? req.body.cleaners.map((s) => String(s).trim()).filter(Boolean) : [];
   const host = await prisma.host.update({ where: { id: req.hostId }, data: { cleaners: list }, select: { cleaners: true } });

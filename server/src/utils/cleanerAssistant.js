@@ -140,4 +140,30 @@ async function saveTurns(job, turns, lang, condition) {
   });
 }
 
-module.exports = { reply, saveTurns, knownLanguage, confirmLanguage, SYSTEM };
+// A cleaner's own question (the ❓ Ask button): a short answer in her language,
+// from the job notes and the unit information. Urgent things alert Simon.
+const ASK_SYSTEM = `You answer quick questions from a cleaner working at a SimonStays short-stay apartment in Johannesburg. Answer in the cleaner's language (given below), kindly and briefly: one to three short sentences. Use only the job notes and the unit information below; if you don't know, say so and suggest she WhatsApps Simon. Never invent codes, passwords or instructions, and never share guests' contact details. If she reports something Simon must act on today (no access, a leak, a break-in, being hurt or unsafe, serious damage, the guest refusing to leave), set alert_host to true with a short English alert_summary and tell her Simon has been told.`;
+const ASK_SCHEMA = {
+  type: 'object',
+  properties: { reply: { type: 'string' }, alert_host: { type: 'boolean' }, alert_summary: { type: 'string' } },
+  required: ['reply', 'alert_host', 'alert_summary'],
+  additionalProperties: false,
+};
+async function answerQuestion({ job, day, unitFacts, lang, question }) {
+  if (!claude.enabled()) return { reply: null, offline: true };
+  const resp = await claude.create({
+    model: claude.MODEL,
+    max_tokens: 2000,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: ASK_SCHEMA } },
+    system: [
+      { type: 'text', text: ASK_SYSTEM },
+      { type: 'text', text: jobNotes(job, unitFacts, day), cache_control: { type: 'ephemeral' } },
+    ],
+    messages: [{ role: 'user', content: `[Cleaner's language: ${lang && lang.name ? lang.name : 'English'}]\n\n${String(question).slice(0, 1500)}` }],
+  });
+  const d = claude.jsonOf(resp);
+  if (!d || !d.reply) return { reply: null };
+  return { reply: d.reply.trim(), alert: d.alert_host ? (d.alert_summary || 'The cleaner reported something urgent.') : null };
+}
+
+module.exports = { reply, answerQuestion, saveTurns, knownLanguage, confirmLanguage, SYSTEM };

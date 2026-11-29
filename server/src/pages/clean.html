@@ -116,26 +116,36 @@
   .jobtabs .st { font-size:12px; color:#6b7280; }
   .jobtabs .st.go { color:#b45309; font-weight:700; }
   .jobtabs .st.ok { color:#1a7a3a; font-weight:700; }
+
+  /* Opened from a job link: language, the two arrival questions, follow-ups, ❓ Ask */
+  .jobextra { background:#fff; border:1px solid #d9e6dc; border-radius:14px; padding:14px 16px; margin-bottom:16px; display:flex; flex-direction:column; gap:12px; }
+  .jx-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .jx-row > b { font-size:15px; }
+  .jx-row select { font:inherit; font-size:15px; padding:6px 10px; border:1px solid #d6dbd8; border-radius:10px; background:#fff; }
+  .jx-q b { display:block; margin-bottom:6px; font-size:15px; }
+  .jx-btns { display:flex; gap:8px; flex-wrap:wrap; }
+  .jx-btns button { font:inherit; font-size:15px; padding:9px 14px; border:1px solid #cfe0d4; background:#fff; border-radius:12px; cursor:pointer; }
+  .jx-btns button.on { background:#1a7a3a; color:#fff; border-color:#1a7a3a; font-weight:700; }
+  .jx-note { width:100%; font:inherit; padding:9px 10px; border:1px solid #d6dbd8; border-radius:10px; margin-top:8px; }
+  .jx-photo { display:inline-flex; align-items:center; gap:6px; margin-top:8px; padding:9px 14px; border-radius:12px; background:#eef6f0; border:1px solid #cfe0d4; color:#14622f; font-weight:700; cursor:pointer; }
+  .jx-done { color:#1a7a3a; font-weight:700; font-size:14px; }
+  .jx-hint { color:#6b7280; font-size:13px; }
+  .fu { margin:10px 0 4px; padding:10px 12px; background:#fff8e6; border:1px solid #f0d58a; border-radius:12px; }
+  .fu .fu-q { font-weight:600; margin-bottom:6px; }
+  .fu .fu-q:before { content:'💬 '; }
+  .fu .fu-row { display:flex; gap:6px; }
+  .fu input { flex:1; font:inherit; font-size:15px; padding:8px 10px; border:1px solid #e3cf8f; border-radius:10px; }
+  .fu button { font:inherit; font-weight:700; padding:8px 12px; color:#fff; background:#1a7a3a; border:0; border-radius:10px; }
+  .fu .fu-a { color:#14622f; font-weight:600; }
+  .ask-btn { position:fixed; right:12px; bottom:14px; z-index:50; padding:9px 14px; font:inherit; font-weight:700; color:#14622f; background:#fff; border:1px solid #cfe0d4; border-radius:999px; box-shadow:0 3px 10px rgba(0,0,0,.12); cursor:pointer; }
+  .ask-box { position:fixed; left:12px; right:12px; bottom:64px; z-index:60; max-width:480px; background:#fff; border:1px solid #d9e6dc; border-radius:14px; box-shadow:0 8px 24px rgba(0,0,0,.18); padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .ask-box textarea { font:inherit; font-size:15px; padding:9px 10px; border:1px solid #d6dbd8; border-radius:10px; }
+  .ask-box .ask-a { background:#f4f8f5; border-radius:10px; padding:9px 10px; white-space:pre-wrap; }
+  .ask-box .ask-row { display:flex; gap:8px; justify-content:flex-end; }
+  .ask-box .ask-row button { font:inherit; font-weight:700; padding:8px 14px; border-radius:10px; border:1px solid #cfe0d4; background:#fff; }
+  .ask-box .ask-row button.go { background:#1a7a3a; color:#fff; border-color:#1a7a3a; }
   .nextclean { display:block; margin:14px auto 0; max-width:320px; padding:14px; font-size:17px; font-weight:800; color:#fff; background:#1a7a3a; border-radius:12px; text-decoration:none; text-align:center; }
 
-  /* The helper chat (opened from a cleaner's link, after "I've arrived") */
-  .hp-fab { position:fixed; right:14px; bottom:16px; z-index:50; padding:12px 16px; font:inherit; font-weight:800; color:#fff; background:#1a7a3a; border:0; border-radius:999px; box-shadow:0 4px 14px rgba(0,0,0,.2); cursor:pointer; }
-  .hp-panel { position:fixed; left:0; right:0; bottom:0; z-index:60; max-width:560px; margin:0 auto; height:62vh; display:flex; flex-direction:column; background:#fff; border:1px solid #d9e6dc; border-radius:16px 16px 0 0; box-shadow:0 -6px 24px rgba(0,0,0,.18); }
-  .hp-head { display:flex; align-items:center; gap:8px; padding:12px 14px; border-bottom:1px solid #e3e6ea; }
-  .hp-head b { flex:1; }
-  .hp-head button { font:inherit; background:#f1f4f2; border:0; border-radius:10px; padding:6px 10px; cursor:pointer; }
-  .hp-msgs { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px; background:#f7faf8; }
-  .hp-msg { max-width:85%; padding:9px 12px; border-radius:14px; white-space:pre-wrap; line-height:1.4; font-size:15px; }
-  .hp-msg.helper { align-self:flex-start; background:#fff; border:1px solid #e3e6ea; }
-  .hp-msg.cleaner { align-self:flex-end; background:#1a7a3a; color:#fff; }
-  .hp-msg.typing { color:#6b7280; font-style:italic; }
-  .hp-chips { display:flex; flex-wrap:wrap; gap:6px; padding:8px 12px 0; }
-  .hp-chip { font:inherit; font-size:14px; padding:6px 12px; border:1px solid #cfe0d4; background:#eef6f0; color:#14622f; border-radius:999px; cursor:pointer; }
-  .hp-form { display:flex; gap:8px; padding:10px 12px 14px; }
-  .hp-form input { flex:1; font:inherit; font-size:16px; padding:10px 12px; border:1px solid #d6dbd8; border-radius:12px; }
-  .hp-form button { font:inherit; font-weight:700; padding:10px 14px; color:#fff; background:#1a7a3a; border:0; border-radius:12px; }
-  .hp-cam { display:flex; align-items:center; justify-content:center; width:44px; font-size:20px; background:#eef6f0; border:1px solid #cfe0d4; border-radius:12px; cursor:pointer; flex:none; }
-  .hp-msg img { display:block; max-width:160px; border-radius:10px; margin-top:4px; }
 </style>
 </head>
 <body>
@@ -147,6 +157,7 @@
   <div class="wrap">
     <div id="jobtabs" class="jobtabs hidden"></div>
     <div id="jobcard" class="jobcard hidden"></div>
+    <div id="jobextra" class="jobextra hidden"></div>
     <form id="form">
       <div class="q"><label class="req" for="cleaner">Name of cleaner</label>
         <select id="cleaner" required><option value="">Select your name…</option></select>
@@ -488,7 +499,7 @@
       var photos = el('div', 'photos');
       function draw() { photos.innerHTML = ''; photoFiles[f.id].forEach(function (file, i) {
         var t = el('div', 'thumb'); var im = el('img'); im.src = URL.createObjectURL(file); t.appendChild(im);
-        var x = el('button', null, '×'); x.type = 'button'; x.onclick = function () { photoFiles[f.id].splice(i, 1); photoData[f.id].splice(i, 1); draw(); afterChange(); if (f.id === INVOICE_FIELD_ID) renderLiveSummary(); }; t.appendChild(x); photos.appendChild(t); }); }
+        var x = el('button', null, '×'); x.type = 'button'; x.onclick = function () { if (window.LIVE) LIVE.photoRemoved(photoFiles[f.id][i]); photoFiles[f.id].splice(i, 1); photoData[f.id].splice(i, 1); draw(); afterChange(); if (f.id === INVOICE_FIELD_ID) renderLiveSummary(); }; t.appendChild(x); photos.appendChild(t); }); }
       photoRedraw[f.id] = draw;
       q.appendChild(photos);
       var btns = el('div', 'photo-btns'); var l = el('label', 'pbtn', '📷 Add photos'); var inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
@@ -507,7 +518,7 @@
       }
       function removeFile(file) {
         var arr = photoFiles[f.id] || []; var i = arr.indexOf(file);
-        if (i >= 0) { arr.splice(i, 1); (photoData[f.id] || []).splice(i, 1); }
+        if (i >= 0) { if (window.LIVE) LIVE.photoRemoved(file); arr.splice(i, 1); (photoData[f.id] || []).splice(i, 1); }
         draw(); afterChange();
       }
       function warnMsg(text) { warn.innerHTML = ''; warn.appendChild(el('div', null, text)); warn.style.display = 'block'; }
@@ -596,7 +607,7 @@
   }
 
   // Re-run after any answer changes: refresh the section pills and save the draft.
-  function afterChange() { refreshPills(); scheduleSave(); }
+  function afterChange() { refreshPills(); scheduleSave(); if (window.LIVE) LIVE.changed(); }
 
   // Replace tokens in a label:
   //   {sleeps}   → the unit's capacity (how many the place sleeps)
@@ -631,7 +642,8 @@
   // of the template (used for each added damaged item — a photo + description).
   function addField(sec, container, f, suffix, forceReq) {
     var field = { id: f.id + suffix, label: subst(f.label), type: f.type, required: forceReq || f.required, options: f.options };
-    rendered.push(field); sec.fieldIds.push(field.id); container.appendChild(renderField(field));
+    rendered.push(field); sec.fieldIds.push(field.id);
+    var node = renderField(field); node.setAttribute('data-fid', field.id); container.appendChild(node);
     return field;
   }
 
@@ -1019,169 +1031,209 @@
   };
 </script>
 
-<button id="hp-fab" class="hp-fab hidden" type="button">💬 Helper</button>
-<div id="hp-panel" class="hp-panel hidden" role="dialog" aria-label="Helper">
-  <div class="hp-head"><b>Your helper</b><button type="button" id="hp-lang" aria-label="Language">🌐</button><button type="button" id="hp-close" aria-label="Close">✕</button></div>
-  <div id="hp-msgs" class="hp-msgs"></div>
-  <div id="hp-chips" class="hp-chips"></div>
-  <form id="hp-form" class="hp-form"><label class="hp-cam" title="Send a photo" aria-label="Send a photo">📷<input id="hp-photo" type="file" accept="image/*" multiple hidden></label><input id="hp-in" placeholder="Type a message…" autocomplete="off" maxlength="1500"><button type="submit">Send</button></form>
+
+
+<button id="ask-btn" class="ask-btn hidden" type="button">❓ Ask</button>
+<div id="ask-box" class="ask-box hidden" role="dialog" aria-label="Ask a question">
+  <b>Ask a question</b>
+  <textarea id="ask-q" rows="2" maxlength="1500" placeholder="Type your question…"></textarea>
+  <div id="ask-a" class="ask-a hidden"></div>
+  <div class="ask-row"><button type="button" id="ask-close">Close</button><button type="button" class="go" id="ask-send">Send</button></div>
 </div>
 <script>
-// ---- The helper and the cleaner's language (only when opened from a job link) ----
+// ---- Opened from a cleaner's job link: her language, two quick questions on arrival,
+// follow-up questions under the answers that need more detail, a small ❓ Ask, and the
+// report saved to Simon as she goes (his live view on the Cleaners tab). ----
 (function () {
   if (!JOB) return;
   var LANGS = [['en', 'English'], ['zu', 'isiZulu'], ['xh', 'isiXhosa'], ['st', 'Sesotho'], ['tn', 'Setswana'], ['nso', 'Sepedi'], ['af', 'Afrikaans'],
     ['sn', 'chiShona'], ['ny', 'Chichewa'], ['ts', 'Xitsonga'], ['ve', 'Tshivenda'], ['ss', 'siSwati'], ['nr', 'isiNdebele'], ['pt', 'Português'], ['fr', 'Français']];
   var api = '/public/cleaning/job/' + encodeURIComponent(JOB);
-  var LANG = null, CHAT = [], TR = {}, ORIG = new WeakMap(), PH = new WeakMap(), started = false, busy = false;
-  var fab = document.getElementById('hp-fab'), panel = document.getElementById('hp-panel'), msgs = document.getElementById('hp-msgs'),
-    chips = document.getElementById('hp-chips'), form = document.getElementById('hp-form'), input = document.getElementById('hp-in');
-  function first() { return String((JOB_CTX && JOB_CTX.job.cleaner) || '').trim().split(/\s+/)[0] || ''; }
-  function post(path, body) { return fetch(api + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
+  var LANG = null, TR = {}, ORIG = new WeakMap(), PH = new WeakMap(), FUS = [], ARR = {}, started = false;
+  function post(path, body, method) { return fetch(api + path, { method: method || 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.json(); }); }
 
-  // -- chat --
-  function render(typing) {
-    msgs.innerHTML = '';
-    CHAT.forEach(function (m) { msgs.appendChild(el('div', 'hp-msg ' + m.role, m.text)); });
-    if (typing) msgs.appendChild(el('div', 'hp-msg helper typing', '…'));
-    msgs.scrollTop = msgs.scrollHeight;
+  // -- the report, saved to Simon as she goes, and photos uploaded as she adds them --
+  var syncT = null, uploading = 0;
+  function sections() {
+    try { return SECTIONS.map(function (sec) { return { name: sec.name, state: sectionState(sec), fieldIds: sec.fieldIds }; }); } catch (e) { return []; }
   }
-  function showChips(on) {
-    chips.innerHTML = '';
-    if (!on) return;
-    LANGS.forEach(function (l) {
-      var b = el('button', 'hp-chip', l[1]); b.type = 'button';
-      b.onclick = function () { showChips(false); setLang({ code: l[0], name: l[1] }); send(l[1]); };
-      chips.appendChild(b);
-    });
+  function sync() {
+    if (!TEMPLATE || !JOB_CTX || !JOB_CTX.job.arrivedAt) return;
+    post('/draft', { templateId: TEMPLATE.id || null, answers: answers, fields: rendered.map(function (f) { return { id: f.id, label: f.label, type: f.type }; }), sections: sections() })
+      .then(function (d) { if (d && d.followups) { FUS = d.followups; drawFollowups(); } }).catch(function () {});
   }
-  function progress() {
-    var p = { done: [], partly: [], todo: [], optional: [] };
-    try { SECTIONS.forEach(function (s) { var st = sectionState(s); if (st === 'done') p.done.push(s.name); else if (st === 'part') p.partly.push(s.name); else if (st === 'todo') p.todo.push(s.name); else p.optional.push(s.name); }); } catch (e) {}
-    return p;
-  }
-  function send(text) {
-    text = String(text || '').trim();
-    if (!text || busy) return;
-    busy = true;
-    CHAT.push({ role: 'cleaner', text: text }); render(true);
-    post('/chat', { messages: CHAT.map(function (m) { return { role: m.role, text: m.text }; }), lang: LANG, progress: progress() })
-      .then(function (d) {
-        CHAT.push({ role: 'helper', text: (d && d.reply) || 'Sorry, something went wrong. Please try again.' });
-        if (d && d.language && (!LANG || d.language.code !== LANG.code)) setLang(d.language);
-      })
-      .catch(function () { CHAT.push({ role: 'helper', text: 'No signal? Your report still saves on this phone. Try again in a moment.' }); })
-      .then(function () { busy = false; render(false); });
-  }
-  form.onsubmit = function (e) { e.preventDefault(); var t = input.value; input.value = ''; send(t); };
-  // Photos in the chat (e.g. the state of the unit on arrival): shrunk on the phone,
-  // saved with this clean, attached to the report when it's submitted.
-  function shrink(file) {
-    return new Promise(function (resolve) {
-      var url = URL.createObjectURL(file), img = new Image();
-      img.onload = function () {
-        var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-        resolve({ dataBase64: c.toDataURL('image/jpeg', 0.85), contentType: 'image/jpeg', filename: file.name });
-      };
-      img.onerror = function () { URL.revokeObjectURL(url); var r = new FileReader(); r.onload = function () { resolve({ dataBase64: r.result, contentType: file.type, filename: file.name }); }; r.readAsDataURL(file); };
-      img.src = url;
-    });
-  }
-  document.getElementById('hp-photo').onchange = function (e) {
-    var files = Array.prototype.slice.call(e.target.files || []); e.target.value = '';
-    if (!files.length || busy) return;
-    busy = true; CHAT.push({ role: 'cleaner', text: '📷 Sending ' + files.length + ' photo' + (files.length > 1 ? 's' : '') + '…' }); render(false);
-    var ok = 0;
-    files.reduce(function (p, f) { return p.then(function () { return shrink(f).then(function (ph) { return post('/photo', ph).then(function (d) { if (d && d.id) ok++; }); }); }).catch(function () {}); }, Promise.resolve())
-      .then(function () {
-        CHAT.pop(); busy = false;
-        if (!ok) { CHAT.push({ role: 'helper', text: 'The photos didn’t send. Please check your signal and try again.' }); render(false); return; }
-        send('📷 [sent ' + ok + ' photo' + (ok > 1 ? 's' : '') + ']');
+  function syncPhotos() {
+    if (!JOB_CTX || !JOB_CTX.job.arrivedAt) return;
+    Object.keys(photoFiles).forEach(function (fid) {
+      (photoFiles[fid] || []).forEach(function (file) {
+        if (file._liveId || file._liveBusy) return;
+        file._liveBusy = true; uploading++;
+        prep(file, 1600, 0.82).then(function (p) {
+          if (!p || !p.dataBase64) return;
+          return post('/photo', { fieldId: fid, dataBase64: p.dataBase64, contentType: p.contentType, filename: file.name }).then(function (d) { if (d && d.id) file._liveId = d.id; });
+        }).catch(function () {}).then(function () { file._liveBusy = false; uploading--; });
       });
+    });
+  }
+  window.LIVE = {
+    changed: function () { clearTimeout(syncT); syncT = setTimeout(function () { sync(); syncPhotos(); }, 2500); },
+    photoRemoved: function (file) { if (file && file._liveId) post('/photo/' + encodeURIComponent(file._liveId), null, 'DELETE').catch(function () {}); }
   };
-  function open() { panel.classList.remove('hidden'); fab.classList.add('hidden'); render(false); }
-  function close() { panel.classList.add('hidden'); fab.classList.remove('hidden'); }
-  fab.onclick = open;
-  document.getElementById('hp-close').onclick = close;
-  document.getElementById('hp-lang').onclick = function () { showChips(!chips.children.length); };
+  setInterval(function () { syncPhotos(); }, 30000); // retry photos that failed to send
 
-  // -- language: the whole report in the cleaner's language --
-  function setLang(l) {
-    LANG = l; window.HELPER_LANG = l;
-    post('/language', l).catch(function () {});
-    translatePage();
+  // -- language: the whole report in the language she chooses --
+  function setLang(l, save) {
+    LANG = l && l.code !== 'en' ? l : null; window.HELPER_LANG = l;
+    if (save) post('/language', l).catch(function () {});
+    if (!LANG) restore(); else translatePage();
   }
   function skip(n) {
     for (var p = n.parentNode; p; p = p.parentNode) {
       if (!p.tagName) continue;
       if (/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.tagName)) return true;
-      // Not translated: chat bubbles (already in their language), language names, the brand, place names.
-      if (p.classList && (p.classList.contains('hp-msg') || p.classList.contains('hp-chip') || p.classList.contains('brand') || p.classList.contains('notr'))) return true;
+      if (p.classList && (p.classList.contains('notr') || p.classList.contains('brand') || p.classList.contains('jx-lang'))) return true;
     }
     return false;
   }
   function srcOf(n) {
     var o = ORIG.get(n);
-    if (o !== undefined) {
-      var t = TR[o.trim()];
-      if (n.nodeValue !== o && !(t && n.nodeValue === o.replace(o.trim(), t))) { o = n.nodeValue; ORIG.set(n, o); }
-      return o;
-    }
+    if (o !== undefined) { var t = TR[o.trim()]; if (n.nodeValue !== o && !(t && n.nodeValue === o.replace(o.trim(), t))) { o = n.nodeValue; ORIG.set(n, o); } return o; }
     ORIG.set(n, n.nodeValue); return n.nodeValue;
   }
   function wanted(s) { return s.length > 1 && s.length <= 600 && /[A-Za-z]{2}/.test(s); }
+  function nodesNow() { var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), out = [], n; while ((n = w.nextNode())) if (!skip(n) && n.nodeValue.trim()) out.push(n); return out; }
+  function boxesNow() { var b = Array.prototype.slice.call(document.querySelectorAll('input[placeholder], textarea[placeholder]')); b.forEach(function (i) { if (!PH.has(i)) PH.set(i, i.placeholder); }); return b; }
+  function restore() {
+    nodesNow().forEach(function (x) { var o = ORIG.get(x); if (o !== undefined && x.nodeValue !== o) x.nodeValue = o; });
+    boxesNow().forEach(function (i) { i.placeholder = PH.get(i); });
+  }
   var asking = false;
   function translatePage() {
     if (!LANG) return;
-    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), nodes = [], n;
-    while ((n = w.nextNode())) if (!skip(n) && n.nodeValue.trim()) nodes.push(n);
-    var boxes = Array.prototype.slice.call(document.querySelectorAll('input[placeholder], textarea[placeholder]'));
-    boxes.forEach(function (i) { if (!PH.has(i)) PH.set(i, i.placeholder); });
-    if (LANG.code === 'en') {
-      nodes.forEach(function (x) { var o = ORIG.get(x); if (o !== undefined && x.nodeValue !== o) x.nodeValue = o; });
-      boxes.forEach(function (i) { i.placeholder = PH.get(i); });
-      return;
-    }
-    function apply() {
-      nodes.forEach(function (x) { var o = srcOf(x), s = o.trim(); if (TR[s]) { var v = o.replace(s, TR[s]); if (x.nodeValue !== v) x.nodeValue = v; } });
-      boxes.forEach(function (i) { var s = PH.get(i).trim(); if (TR[s]) i.placeholder = TR[s]; });
-    }
+    var nodes = nodesNow(), boxes = boxesNow(), want = LANG.code;
+    nodes.forEach(function (x) { var o = srcOf(x), s = o.trim(); if (TR[s]) { var v = o.replace(s, TR[s]); if (x.nodeValue !== v) x.nodeValue = v; } });
+    boxes.forEach(function (i) { var s = PH.get(i).trim(); if (TR[s]) i.placeholder = TR[s]; });
+    if (asking) return;
     var need = {};
     nodes.forEach(function (x) { var s = srcOf(x).trim(); if (wanted(s) && !(s in TR)) need[s] = 1; });
     boxes.forEach(function (i) { var s = PH.get(i).trim(); if (wanted(s) && !(s in TR)) need[s] = 1; });
-    var list = Object.keys(need).slice(0, 300);
-    apply();
-    if (!list.length || asking) return;
+    var list = Object.keys(need).slice(0, 200);
+    if (!list.length) return;
     asking = true;
     post('/translate', { lang: LANG, strings: list }).then(function (d) {
+      if (!LANG || LANG.code !== want) return;
       var m = (d && d.map) || {}; list.forEach(function (s) { TR[s] = m[s] || s; });
     }).catch(function () { list.forEach(function (s) { TR[s] = s; }); }).then(function () { asking = false; translatePage(); });
   }
-  var t = null;
-  new MutationObserver(function () { if (!LANG || LANG.code === 'en') return; clearTimeout(t); t = setTimeout(translatePage, 250); })
+  var tt = null;
+  new MutationObserver(function () { if (!LANG) return; clearTimeout(tt); tt = setTimeout(translatePage, 300); })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
 
-  // -- start once the cleaner has arrived --
-  var wait = setInterval(function () {
-    if (!JOB_CTX || !JOB_CTX.job || !JOB_CTX.job.arrivedAt || started) return;
-    started = true; clearInterval(wait);
-    CHAT = (JOB_CTX.chat || []).slice();
-    if (JOB_CTX.lang) { LANG = JOB_CTX.lang; window.HELPER_LANG = LANG; translatePage(); }
-    fab.classList.remove('hidden');
-    if (!CHAT.length && LANG) {
-      // Their language is known from an earlier clean: the helper greets them in it.
-      open(); busy = true; render(true);
-      post('/chat', { messages: [], start: true, lang: LANG, progress: progress() })
-        .then(function (d) { CHAT.push({ role: 'helper', text: (d && d.reply) || ('Hi ' + (first() || 'there') + '! 👋') }); })
-        .catch(function () { CHAT.push({ role: 'helper', text: 'Hi ' + (first() || 'there') + '! 👋' }); })
-        .then(function () { busy = false; render(false); });
-    } else if (!CHAT.length) {
-      CHAT.push({ role: 'helper', text: 'Hi ' + (first() || 'there') + '! 👋 Welcome to ' + JOB_CTX.job.place + '. I\'m your helper today. Which language would you like to use?' });
-      showChips(true); open();
+  // -- the panel under the job card: language, and the two questions on arrival --
+  var box = document.getElementById('jobextra');
+  function btnRow(opts, current, onPick) {
+    var row = el('div', 'jx-btns');
+    opts.forEach(function (o) { var b = el('button', current === o[0] ? 'on' : null, o[1]); b.type = 'button'; b.onclick = function () { onPick(o[0]); }; row.appendChild(b); });
+    return row;
+  }
+  function drawExtra() {
+    box.innerHTML = ''; box.classList.remove('hidden');
+    // Language
+    var lr = el('div', 'jx-row'); lr.appendChild(el('b', null, '🌐 Language'));
+    var sel = el('select', 'jx-lang');
+    LANGS.forEach(function (l) { var o = el('option', null, l[1]); o.value = l[0]; sel.appendChild(o); });
+    sel.value = (window.HELPER_LANG && window.HELPER_LANG.code) || 'en';
+    sel.onchange = function () { var l = LANGS.filter(function (x) { return x[0] === sel.value; })[0]; setLang({ code: l[0], name: l[1] }, true); };
+    lr.appendChild(sel); box.appendChild(lr);
+    if (!JOB_CTX.job.arrivedAt) return;
+    // How is the unit?
+    var q1 = el('div', 'jx-q'); q1.appendChild(el('b', null, 'How is the unit looking?'));
+    var cond = ARR.condition ? String(ARR.condition).split(':')[0].toLowerCase() : null;
+    q1.appendChild(btnRow([['good', '👍 Good'], ['okay', '😐 Okay'], ['bad', '👎 Bad']], cond, function (v) {
+      ARR.condition = v === 'good' ? 'Good' : v === 'okay' ? 'Okay' : 'Bad';
+      post('/arrival', { condition: v }).catch(function () {}); drawExtra();
+    }));
+    if (cond === 'bad') {
+      var note = el('textarea', 'jx-note'); note.rows = 2; note.placeholder = 'What’s wrong? (optional)';
+      note.onchange = function () { post('/arrival', { condition: 'bad', note: note.value }).catch(function () {}); };
+      q1.appendChild(note);
+      q1.appendChild(el('div', 'jx-hint', 'Please take photos before you start cleaning.'));
+      var pl = el('label', 'jx-photo', '📷 Add photos of the unit'); var pin = el('input'); pin.type = 'file'; pin.accept = 'image/*'; pin.multiple = true; pin.hidden = true;
+      var sent = el('span', 'jx-done', '');
+      pin.onchange = function () {
+        var files = Array.prototype.slice.call(pin.files || []); pin.value = ''; var n = 0;
+        sent.textContent = ' Sending…';
+        files.reduce(function (p, f) { return p.then(function () { return prep(f, 1600, 0.82).then(function (ph) { return ph && post('/photo', { fieldId: 'arrival_photos', dataBase64: ph.dataBase64, contentType: ph.contentType, filename: f.name }).then(function (d) { if (d && d.id) n++; }); }); }).catch(function () {}); }, Promise.resolve())
+          .then(function () { sent.textContent = n ? ' ✓ ' + n + ' sent' : ' Didn’t send: try again'; });
+      };
+      pl.appendChild(pin); q1.appendChild(pl); q1.appendChild(sent);
     }
-  }, 700);
+    box.appendChild(q1);
+    // Guests still there?
+    var q2 = el('div', 'jx-q'); q2.appendChild(el('b', null, 'Are the guests still in the unit?'));
+    var g = ARR.guests;
+    q2.appendChild(btnRow([['no', 'No'], ['yes', 'Yes']], g === 'no' ? 'no' : g ? 'yes' : null, function (v) {
+      if (v === 'no') { ARR.guests = 'no'; post('/arrival', { guests: 'no' }).catch(function () {}); } else ARR.guests = ARR.guests && ARR.guests !== 'no' ? ARR.guests : 'yes';
+      drawExtra();
+    }));
+    if (g && g !== 'no') {
+      q2.appendChild(el('div', 'jx-hint', 'Are they packing to leave, or should Simon speak to them?'));
+      q2.appendChild(btnRow([['packing', 'They’re packing'], ['simon', 'Simon must speak to them']], g, function (v) {
+        ARR.guests = v; post('/arrival', { guests: v }).catch(function () {}); drawExtra();
+      }));
+      if (g === 'simon') q2.appendChild(el('div', 'jx-done', '✓ Simon has been told.'));
+    }
+    box.appendChild(q2);
+  }
+
+  // -- follow-up questions, under the answer they're about --
+  function drawFollowups() {
+    Array.prototype.forEach.call(document.querySelectorAll('.fu'), function (n) { n.remove(); });
+    FUS.forEach(function (f) {
+      var card = el('div', 'fu');
+      card.appendChild(el('div', 'fu-q notr', f.question));
+      if (f.answer) card.appendChild(el('div', 'fu-a notr', '✓ ' + f.answer));
+      else {
+        var row = el('div', 'fu-row'), inp = el('input'); inp.placeholder = 'Your answer…'; inp.maxLength = 1500;
+        var go = el('button', null, 'Send'); go.type = 'button';
+        go.onclick = function () {
+          var a = inp.value.trim(); if (!a) return; go.disabled = true;
+          post('/followup', { id: f.id, answer: a }).then(function () { f.answer = a; drawFollowups(); sync(); }).catch(function () { go.disabled = false; });
+        };
+        row.appendChild(inp); row.appendChild(go); card.appendChild(row);
+      }
+      var at = f.fieldId && document.querySelector('[data-fid="' + f.fieldId + '"]');
+      if (at) at.appendChild(card);
+      else { var fields = document.getElementById('fields'); if (fields) fields.insertBefore(card, fields.firstChild); }
+    });
+  }
+
+  // -- ❓ Ask --
+  var askBtn = document.getElementById('ask-btn'), askBox = document.getElementById('ask-box'), askQ = document.getElementById('ask-q'), askA = document.getElementById('ask-a');
+  askBtn.onclick = function () { askBox.classList.remove('hidden'); askBtn.classList.add('hidden'); askQ.focus(); };
+  document.getElementById('ask-close').onclick = function () { askBox.classList.add('hidden'); askBtn.classList.remove('hidden'); };
+  document.getElementById('ask-send').onclick = function () {
+    var q = askQ.value.trim(); if (!q) return;
+    var b = this; b.disabled = true; askA.classList.remove('hidden'); askA.classList.add('notr'); askA.textContent = '…';
+    post('/ask', { question: q }).then(function (d) { askA.textContent = (d && d.reply) || 'Please WhatsApp Simon.'; askQ.value = ''; })
+      .catch(function () { askA.textContent = 'No signal? Try again in a moment.'; }).then(function () { b.disabled = false; });
+  };
+
+  // -- start --
+  var wait = setInterval(function () {
+    if (!JOB_CTX || !JOB_CTX.job) return;
+    if (!started) {
+      started = true;
+      ARR = JOB_CTX.arrival || {}; FUS = JOB_CTX.followups || [];
+      if (JOB_CTX.lang) setLang(JOB_CTX.lang, false);
+      drawExtra();
+    }
+    if (JOB_CTX.job.arrivedAt && !box.getAttribute('data-arrived')) {
+      box.setAttribute('data-arrived', '1'); drawExtra(); askBtn.classList.remove('hidden');
+      setTimeout(function () { drawFollowups(); sync(); syncPhotos(); }, 1500);
+    }
+    if (box.getAttribute('data-arrived')) clearInterval(wait);
+  }, 600);
 })();
 </script>
 </body>

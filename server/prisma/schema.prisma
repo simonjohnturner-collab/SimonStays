@@ -1039,7 +1039,15 @@ model CleanArrival {
   lang      String? // the language the cleaner chose for the report and helper (e.g. 'zu')
   langName  String? // its name as the cleaner sees it (e.g. 'isiZulu')
   chat      Json? // the helper conversation: [{ role: 'cleaner' | 'helper', text, at }]
-  condition String? // how the cleaner found the unit on arrival, in English (from the helper chat)
+  condition String? // how the cleaner found the unit on arrival, in English
+  guests    String? // guests still there on arrival: 'no' | 'packing' | 'simon' (Simon must speak to them)
+  // The report as she fills it in (saved from her phone as she goes), for Simon's live view.
+  draft     Json? // { templateId, answers, fields: [{ id, label, type }], sections: [{ name, state, fieldIds }] }
+  draftAt   DateTime?
+  followups Json? // [{ id, fieldId, question, questionEn, answer, answerEn, at, answeredAt }]
+  checks    Int       @default(0) // follow-up checks run on this clean
+  checkSig  String? // the report as last checked (so an unchanged report isn't checked again)
+  submissionId String? // the submitted report
   createdAt DateTime  @default(now())
 
   @@index([date])

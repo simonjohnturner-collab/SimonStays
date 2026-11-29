@@ -545,6 +545,11 @@ function Submissions({ properties, labelById, forms, initialSubmissionId }) {
                 // (Keys starting with "_" are bookkeeping: the cleaner's language, the clean, originals.)
                 Object.entries(answers).forEach(([k, v]) => { if (!doneAns.has(k) && !k.startsWith('_')) rows.unshift(<div key={'x-' + k} className="ans-row"><div className="ans-label">{known[k] || labelFor(k, labelById)}</div><div className="ans-val">{formatAnswer(v)}</div></div>); });
                 const orphan = (sel.photos || []).filter((ph) => !usedPh.has(ph.id));
+                if (Array.isArray(answers._followups) && answers._followups.length) rows.push(
+                  <div key="x-fu" className="sub-photos"><div className="ans-label">💬 Follow-up questions</div>
+                    {answers._followups.map((f, i) => <div key={i} className="ans-row"><div className="ans-label">{f.question}</div><div className="ans-val">{f.answer || '—'}{f.original ? <div className="muted small">In the cleaner’s words: {f.original}</div> : null}</div></div>)}
+                  </div>);
+                if (answers._arrival && answers._arrival.guests && answers._arrival.guests !== 'no') rows.unshift(<div key="x-guests" className="ans-row"><div className="ans-label">Guests on arrival</div><div className="ans-val">{answers._arrival.guests === 'simon' ? 'Still there: Simon asked to speak to them' : 'Still there, packing to leave'}</div></div>);
                 if (answers._arrival) rows.unshift(<div key="x-arrival" className="ans-row"><div className="ans-label">On arrival</div><div className="ans-val">{answers._arrival.arrivedAt ? `Arrived ${new Date(answers._arrival.arrivedAt).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' })}` : ''}{answers._arrival.condition ? `${answers._arrival.arrivedAt ? ' · ' : ''}${answers._arrival.condition}` : ''}</div></div>);
                 if (answers._lang) rows.unshift(<div key="x-lang" className="muted small" style={{ margin: '0 0 8px' }}>🌐 Filled in by the cleaner in another language ({answers._lang}); typed answers are shown in English.</div>);
                 return (<><div className="sub-answers">{rows}</div>{orphan.length > 0 && groupPhotos(orphan)}</>);
