@@ -94,7 +94,8 @@
   .msg.info { background:#eef6f0; color:var(--green-d); }
   .done { background:#fff; border:1px solid var(--line); border-radius:14px; padding:28px 20px; text-align:center; margin-top:20px; }
   .done .tick { font-size:46px; } .done h2 { margin:8px 0 6px; } .done p { color:var(--muted); margin:0 0 18px; }
-  .hidden { display:none; }
+  /* !important: elements that set their own display (the helper panel, the clean tabs) must still hide */
+  .hidden { display:none !important; }
   /* Opened from a cleaner's WhatsApp link: the clean, and "I've arrived" first */
   .jobcard { background:#fff; border:1px solid #d9e6dc; border-radius:14px; padding:16px; margin-bottom:16px; }
   .jobcard .jk { display:inline-block; font-size:12px; font-weight:700; border-radius:999px; padding:2px 10px; background:#e6f0fa; color:#24507a; }
