@@ -5,7 +5,13 @@ const crypto = require('crypto');
 const prisma = require('../lib/prisma');
 const claude = require('./claude');
 
+// One Claude request takes at most 40 texts or about 6 000 characters, so its reply
+// fits comfortably in 16 000 tokens. (A larger max_tokens makes the SDK insist on
+// streaming: above ~21 000 it refuses a plain request outright.) Up to 4 requests
+// run at once so a long page translates quickly.
 const BATCH = 40;
+const BATCH_CHARS = 6000;
+const PARALLEL = 4;
 const MAX_LEN = 600; // the cleaner's report; the shopfront allows listing descriptions (3000)
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
@@ -44,7 +50,7 @@ function systemFor(lang, context) {
 async function translateBatch(lang, texts, context) {
   const resp = await claude.create({
     model: claude.MODEL,
-    max_tokens: 32000,
+    max_tokens: 16000,
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     system: systemFor(lang, context),
     messages: [{ role: 'user', content: JSON.stringify(texts) }],
@@ -71,11 +77,17 @@ async function translateTexts(langIn, textsIn, opts = {}) {
   if (opts.maxNew != null) missing = missing.slice(0, Math.max(0, opts.maxNew));
   if (opts.onNew) opts.onNew(missing.length);
   if (missing.length && claude.enabled()) {
-    for (let i = 0; i < missing.length; i += BATCH) {
-      const part = missing.slice(i, i + BATCH);
+    const parts = [];
+    let cur = [], size = 0;
+    for (const t of missing) {
+      if (cur.length && (cur.length >= BATCH || size + t.length > BATCH_CHARS)) { parts.push(cur); cur = []; size = 0; }
+      cur.push(t); size += t.length;
+    }
+    if (cur.length) parts.push(cur);
+    const one = async (part) => {
       let got = null;
       try { got = await translateBatch(lang, part, opts.context); } catch (e) { console.error('[translate] failed', lang.code, e.message); }
-      if (!got) continue;
+      if (!got) return;
       for (let k = 0; k < part.length; k++) {
         const text = got[k].trim();
         if (!text) continue;
@@ -86,7 +98,8 @@ async function translateTexts(langIn, textsIn, opts = {}) {
           update: { text },
         }).catch(() => {});
       }
-    }
+    };
+    for (let i = 0; i < parts.length; i += PARALLEL) await Promise.all(parts.slice(i, i + PARALLEL).map(one));
   }
   texts.forEach((t) => { if (!(t in out)) out[t] = t; });
   return out;
