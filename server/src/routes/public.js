@@ -793,8 +793,8 @@ router.post('/forms/:id/finalize', async (req, res, next) => {
       try {
         // Photos taken on arrival join the report; the live copies of report photos
         // (uploaded as she went, for the live view) go, as the report has its own.
-        await prisma.photo.updateMany({ where: { cleanJobKey: jobKey, fieldId: 'arrival_photos', formSubmissionId: null }, data: { formSubmissionId: sub.id } });
-        await prisma.photo.deleteMany({ where: { cleanJobKey: jobKey, formSubmissionId: null, NOT: { fieldId: 'arrival_photos' } } });
+        await prisma.photo.updateMany({ where: { cleanJobKey: jobKey, formSubmissionId: null, OR: [{ fieldId: 'arrival_photos' }, { fieldId: { startsWith: 'fu_' } }] }, data: { formSubmissionId: sub.id } });
+        await prisma.photo.deleteMany({ where: { cleanJobKey: jobKey, formSubmissionId: null } });
         const arr = await prisma.cleanArrival.findUnique({ where: { jobKey }, select: { condition: true, guests: true, arrivedAt: true, followups: true } });
         await prisma.cleanArrival.updateMany({ where: { jobKey }, data: { submissionId: sub.id } });
         if (arr) {

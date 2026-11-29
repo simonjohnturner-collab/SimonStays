@@ -1055,7 +1055,7 @@
   // -- the report, saved to Simon as she goes, and photos uploaded as she adds them --
   var syncT = null, uploading = 0;
   function sections() {
-    try { return SECTIONS.map(function (sec) { return { name: sec.name, state: sectionState(sec), fieldIds: sec.fieldIds }; }); } catch (e) { return []; }
+    try { return SECTIONS.map(function (sec) { return { name: sec.name, state: sectionState(sec), mode: sec.mode || '', fieldIds: sec.fieldIds }; }); } catch (e) { return []; }
   }
   function sync() {
     if (!TEMPLATE || !JOB_CTX || !JOB_CTX.job.arrivedAt) return;
@@ -1070,11 +1070,14 @@
         file._liveBusy = true; uploading++;
         prep(file, 1600, 0.82).then(function (p) {
           if (!p || !p.dataBase64) return;
-          return post('/photo', { fieldId: fid, dataBase64: p.dataBase64, contentType: p.contentType, filename: file.name }).then(function (d) { if (d && d.id) file._liveId = d.id; });
+          return post('/photo', { fieldId: fid, dataBase64: p.dataBase64, contentType: p.contentType, filename: file.name }).then(function (d) { if (d && d.id) { file._liveId = d.id; photoSent(); } });
         }).catch(function () {}).then(function () { file._liveBusy = false; uploading--; });
       });
     });
   }
+  // A new photo reached Simon: let the follow-up agent look again (it can see photos).
+  var photoT = null;
+  function photoSent() { clearTimeout(photoT); photoT = setTimeout(sync, 1500); }
   window.LIVE = {
     changed: function () { clearTimeout(syncT); syncT = setTimeout(function () { sync(); syncPhotos(); }, 2500); },
     photoRemoved: function (file) { if (file && file._liveId) post('/photo/' + encodeURIComponent(file._liveId), null, 'DELETE').catch(function () {}); }
@@ -1192,8 +1195,18 @@
     FUS.forEach(function (f) {
       var card = el('div', 'fu');
       card.appendChild(el('div', 'fu-q notr', f.question));
-      if (f.answer) card.appendChild(el('div', 'fu-a notr', '✓ ' + f.answer));
-      else {
+      if (f.wantsPhoto) {
+        var pl = el('label', 'jx-photo', '📷 Add photo'); var pin = el('input'); pin.type = 'file'; pin.accept = 'image/*'; pin.multiple = true; pin.hidden = true;
+        var st = el('span', 'jx-done', f.photos ? ' ✓ ' + f.photos + ' sent' : '');
+        pin.onchange = function () {
+          var files = Array.prototype.slice.call(pin.files || []); pin.value = ''; st.textContent = ' Sending…';
+          files.reduce(function (p, file) { return p.then(function () { return prep(file, 1600, 0.82).then(function (ph) { return ph && post('/photo', { fieldId: 'fu_' + f.id, dataBase64: ph.dataBase64, contentType: ph.contentType, filename: file.name }).then(function (d) { if (d && d.id) { f.photos = (f.photos || 0) + 1; if (!f.answer) f.answer = '📷'; } }); }); }).catch(function () {}); }, Promise.resolve())
+            .then(function () { drawFollowups(); photoSent(); });
+        };
+        pl.appendChild(pin); card.appendChild(pl); card.appendChild(st);
+      }
+      if (f.answer && f.answer !== '📷') card.appendChild(el('div', 'fu-a notr', '✓ ' + f.answer));
+      else if (!f.answer || f.answer === '📷') {
         var row = el('div', 'fu-row'), inp = el('input'); inp.placeholder = 'Your answer…'; inp.maxLength = 1500;
         var go = el('button', null, 'Send'); go.type = 'button';
         go.onclick = function () {
@@ -1201,6 +1214,7 @@
           post('/followup', { id: f.id, answer: a }).then(function () { f.answer = a; drawFollowups(); sync(); }).catch(function () { go.disabled = false; });
         };
         row.appendChild(inp); row.appendChild(go); card.appendChild(row);
+        if (f.answer === '📷') inp.placeholder = 'Anything to add? (optional)';
       }
       var at = f.fieldId && document.querySelector('[data-fid="' + f.fieldId + '"]');
       if (at) at.appendChild(card);

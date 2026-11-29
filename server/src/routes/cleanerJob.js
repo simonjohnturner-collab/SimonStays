@@ -25,7 +25,7 @@ router.get('/job/:token', async (req, res, next) => {
     const j = found.job;
     const row = await require('../lib/prisma').cleanArrival.findUnique({ where: { jobKey: j.key }, select: { lang: true, langName: true, chat: true, condition: true, guests: true, followups: true } });
     found.arrival = { condition: row ? row.condition : null, guests: row ? row.guests : null };
-    found.followups = row && Array.isArray(row.followups) ? row.followups.map((f) => ({ id: f.id, fieldId: f.fieldId, question: f.question, answer: f.answer })) : [];
+    found.followups = row && Array.isArray(row.followups) ? row.followups.map((f) => ({ id: f.id, fieldId: f.fieldId, question: f.question, answer: f.answer, wantsPhoto: !!f.wantsPhoto, photos: f.photos || 0 })) : [];
     // This clean's language, or the one the cleaner confirmed before (team page).
     found.lang = row && row.lang ? { code: row.lang, name: row.langName || row.lang }
       : await require('../utils/cleanerAssistant').knownLanguage(j).catch(() => null);
@@ -136,6 +136,17 @@ router.post('/job/:token/photo', async (req, res, next) => {
     const dup = await prisma.photo.findFirst({ where: { cleanJobKey: job.key, fieldId, contentHash, formSubmissionId: null }, select: { id: true } });
     if (dup) return res.json({ id: dup.id, duplicate: true });
     const photo = await prisma.photo.create({ data: { cleanJobKey: job.key, fieldId, data: out.buffer, contentHash, contentType: out.contentType, filename: (req.body && req.body.filename) || null } });
+    // A photo for a follow-up question counts as her reply (if she hasn't typed one).
+    if (fieldId.startsWith('fu_')) {
+      const row = await prisma.cleanArrival.findUnique({ where: { jobKey: job.key } });
+      const fus = Array.isArray(row && row.followups) ? row.followups : [];
+      const f = fus.find((x) => `fu_${x.id}` === fieldId);
+      if (f) {
+        f.photos = (f.photos || 0) + 1;
+        if (!f.answer) { f.answer = '📷'; f.answerEn = '(sent a photo)'; f.answeredAt = new Date().toISOString(); }
+        await prisma.cleanArrival.update({ where: { jobKey: job.key }, data: { followups: fus } });
+      }
+    }
     res.status(201).json({ id: photo.id });
   } catch (e) { next(e); }
 });
@@ -195,7 +206,7 @@ router.post('/job/:token/draft', async (req, res, next) => {
       templateId: b.templateId || null,
       answers: b.answers && typeof b.answers === 'object' ? b.answers : {},
       fields: clip(b.fields, 600).map((f) => ({ id: String(f.id).slice(0, 80), label: String(f.label || '').slice(0, 200), type: String(f.type || '').slice(0, 20) })),
-      sections: clip(b.sections, 80).map((s) => ({ name: String(s.name || '').slice(0, 120), state: String(s.state || '').slice(0, 10), fieldIds: clip(s.fieldIds, 200).map(String) })),
+      sections: clip(b.sections, 80).map((s) => ({ name: String(s.name || '').slice(0, 120), state: String(s.state || '').slice(0, 10), mode: String(s.mode || '').slice(0, 12), fieldIds: clip(s.fieldIds, 200).map(String) })),
     };
     if (JSON.stringify(draft).length > 200000) return res.status(413).json({ error: 'too_big' });
     const row = await prisma.cleanArrival.upsert({
@@ -207,22 +218,32 @@ router.post('/job/:token/draft', async (req, res, next) => {
     // Is a follow-up question needed? Only when the report changed, not more than
     // MAX_CHECKS times a clean, and not while a question is waiting for her reply.
     const fu = require('../utils/cleanerFollowup');
-    const sig = fu.signature(draft, followups);
+    // The photos she has sent so far are part of what's checked: a new photo of a
+    // damaged item makes the agent look again (and see it).
+    const photos = await prisma.photo.findMany({ where: { cleanJobKey: job.key, formSubmissionId: null }, select: { id: true, fieldId: true }, orderBy: { createdAt: 'asc' } }).catch(() => []);
+    const sig = `${fu.signature(draft, followups)}:${photos.map((p) => p.id).join(',')}`;
     const waiting = followups.some((f) => !f.answer);
     if (!waiting && sig !== row.checkSig && row.checks < fu.MAX_CHECKS) {
       await prisma.cleanArrival.update({ where: { jobKey: job.key }, data: { checkSig: sig, checks: { increment: 1 } } });
       const counts = {};
-      (await prisma.photo.groupBy({ by: ['fieldId'], where: { cleanJobKey: job.key, formSubmissionId: null }, _count: true }).catch(() => []))
-        .forEach((g) => { counts[g.fieldId] = g._count; });
+      photos.forEach((p) => { counts[p.fieldId] = (counts[p.fieldId] || 0) + 1; });
       const lang = row.lang ? { code: row.lang, name: row.langName || row.lang } : null;
-      const out = await fu.check({ job, draft, followups, condition: row.condition, lang, photoCounts: counts }).catch((e) => { console.error('[followup] check failed', e.message); return {}; });
+      const images = [];
+      for (const pick of fu.photosToShow(photos, draft, followups)) {
+        try {
+          const ph = await prisma.photo.findUnique({ where: { id: pick.id }, select: { data: true } });
+          const jpg = await require('sharp')(Buffer.from(ph.data), { failOn: 'none' }).rotate().resize({ width: 900, height: 900, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 72 }).toBuffer();
+          images.push({ id: pick.id, label: pick.label, data: jpg.toString('base64') });
+        } catch (e) { /* skip a photo that can't be read */ }
+      }
+      const out = await fu.check({ job, draft, followups, condition: row.condition, lang, photoCounts: counts, images }).catch((e) => { console.error('[followup] check failed', e.message); return {}; });
       if (out.followup) {
         followups = [...followups, out.followup];
         await prisma.cleanArrival.update({ where: { jobKey: job.key }, data: { followups } });
       }
       if (out.urgent) await require('../utils/payments').alertHost({ hostId: job.hostId }, `🚨 ${job.cleaner || 'Your cleaner'} at ${job.place}\n${out.urgent}`).catch(() => {});
     }
-    res.json({ ok: true, followups: followups.map((f) => ({ id: f.id, fieldId: f.fieldId, question: f.question, answer: f.answer })) });
+    res.json({ ok: true, followups: followups.map((f) => ({ id: f.id, fieldId: f.fieldId, question: f.question, answer: f.answer, wantsPhoto: !!f.wantsPhoto, photos: f.photos || 0 })) });
   } catch (e) { next(e); }
 });
 

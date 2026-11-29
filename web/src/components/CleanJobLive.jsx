@@ -38,6 +38,7 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
   const followup = (f) => (
     <div key={f.id} className="cl-fu">
       <div><b>💬 Follow-up:</b> {f.questionEn || f.question}</div>
+      {thumbs(photosBy[`fu_${f.id}`])}
       {f.answer ? <div className="cl-fu-a">↳ {f.answerEn || f.answer}{f.answerEn && f.answerEn !== f.answer ? <div className="muted small">In her words: {f.answer}</div> : null}</div>
         : <div className="muted small">Waiting for her reply…</div>}
     </div>

@@ -377,7 +377,7 @@ function Submissions({ properties, labelById, forms, initialSubmissionId }) {
                 list.forEach((ph) => { const k = ph.fieldId || ''; (g[k] = g[k] || []).push(ph); });
                 return Object.entries(g).map(([fid, photos]) => (
                   <div className="sub-photos" key={fid || 'photos'}>
-                    <div className="ans-label">{fid === 'arrival_photos' ? '📷 On arrival (sent in the helper chat)' : fid ? labelFor(fid, labelById) : 'Photos'} ({photos.length})</div>
+                    <div className="ans-label">{fid === 'arrival_photos' ? '📷 On arrival' : fid.startsWith('fu_') ? '📷 Sent for a follow-up question' : fid ? labelFor(fid, labelById) : 'Photos'} ({photos.length})</div>
                     <Gallery photos={photos} />
                   </div>
                 ));
