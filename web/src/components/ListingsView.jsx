@@ -168,13 +168,17 @@ export default function ListingsView({ onClose }) {
   const [saving, setSaving] = useState(false);
   const [calBusy, setCalBusy] = useState(null); // unit id whose calendar is saving
   const [ts, setTs] = useState(null); // Township Stays status (plan, which listings are live)
+  const [cleanerNames, setCleanerNames] = useState([]); // Service Providers who are cleaners
 
   async function load() {
     const r = await api.getListings();
     setProperties(r.properties);
     setSelectedId((cur) => (cur && r.properties.some((p) => p.id === cur) ? cur : r.properties[0]?.id || null));
   }
-  useEffect(() => { load(); api.township().then(setTs).catch(() => {}); }, []);
+  useEffect(() => {
+    load(); api.township().then(setTs).catch(() => {});
+    api.listProviders().then((r) => setCleanerNames((r.providers || []).filter((x) => x.role === 'Cleaner').map((x) => x.name))).catch(() => {});
+  }, []);
 
   // ---- local edits (kept in state; saved on the Save button) ----
   const editProp = (pid, patch) => { setDirty(true); setProperties((ps) => ps.map((p) => (p.id === pid ? { ...p, ...patch } : p))); };
@@ -187,6 +191,7 @@ export default function ListingsView({ onClose }) {
       name: p.name, address: p.address || '', description: p.description || '',
       latitude: p.latitude ?? null, longitude: p.longitude ?? null,
       cancellationPolicy: p.cancellationPolicy ?? '',
+      defaultCleaner: p.defaultCleaner || '',
       bookingMode: p.bookingMode || 'instant',
       ...(p.kind === 'township' ? {
         areaName: p.areaName || '', areaDescription: p.areaDescription || '',
@@ -514,6 +519,16 @@ export default function ListingsView({ onClose }) {
                         </label>
                       ))}
                     </div>
+                  </div>
+
+                  <div className="attr-section">
+                    <div className="attr-head">Default cleaner <span className="muted small">— cleans here unless you choose someone else on a booking</span></div>
+                    <select value={p.defaultCleaner || ''} onChange={(e) => { const np = { ...p, defaultCleaner: e.target.value || null }; editProp(p.id, { defaultCleaner: np.defaultCleaner }); autoSaveProp(np); }}>
+                      <option value="">No default (choose per booking)</option>
+                      {[...new Set([...cleanerNames, ...(p.defaultCleaner ? [p.defaultCleaner] : [])])].map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                    {p.defaultCleaner && !cleanerNames.includes(p.defaultCleaner) && <div className="muted small">⚠️ {p.defaultCleaner} isn’t in your Service Providers, so they won’t get WhatsApp reminders.</div>}
+                    {!cleanerNames.length && <div className="muted small">Add your cleaners (with their phone numbers) under Service providers first.</div>}
                   </div>
 
                   <div className="attr-section">

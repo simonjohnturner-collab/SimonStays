@@ -68,7 +68,9 @@ function timeInNotes(text) {
 const placeOf = (b) => [b.unit?.property?.name, b.unit?.name && `Unit ${b.unit.name}`].filter(Boolean).join(' · ') || 'the unit';
 const hostIdOf = (b) => b.hostId || b.unit?.property?.hostId || null;
 const ownedBy = (hostId) => ({ OR: [{ hostId }, { unit: { property: { hostId } } }] });
-const UNIT = { unit: { include: { property: { select: { name: true, hostId: true, checkInTime: true } } } } };
+const UNIT = { unit: { include: { property: { select: { name: true, hostId: true, checkInTime: true, defaultCleaner: true } } } } };
+// The booking's cleaner, or the property's default cleaner when none was chosen.
+const cleanerOf = (chosen, b) => (chosen && String(chosen).trim()) || (b.unit && b.unit.property && b.unit.property.defaultCleaner) || null;
 const checkInOf = (b) => (b.unit && (b.unit.checkInTime || (b.unit.property && b.unit.property.checkInTime))) || '15:00';
 
 function checkoutJob(b, arrivals) {
@@ -84,7 +86,8 @@ function checkoutJob(b, arrivals) {
     key: `co-${b.id}`, kind: 'checkout', label: 'Checkout clean', date: isoDay(shownCheckOut(b)),
     bookingId: b.id, cleanId: null, hostId: hostIdOf(b), unitId: b.unitId, propertyId: b.unit?.propertyId || null,
     place: placeOf(b), guestName: b.guestName || null, ref: b.ref || null,
-    cleaner: b.cleaner || null, time, timeFrom: fromNotes ? 'notes' : b.lateCheckOut ? 'late' : 'default',
+    cleaner: cleanerOf(b.cleaner, b), cleanerIsDefault: !b.cleaner && !!cleanerOf(null, b),
+    time, timeFrom: fromNotes ? 'notes' : b.lateCheckOut ? 'late' : 'default',
     notes, reminded: !!b.checkoutReminderAt, arrivalToday,
   };
 }
@@ -99,7 +102,8 @@ function instayJob(c) {
     key: `in-${b.id}-${isoDay(c.date)}`, kind: 'instay', label: 'In-stay clean', date: isoDay(c.date),
     bookingId: b.id, cleanId: c.id, hostId: hostIdOf(b), unitId: b.unitId, propertyId: b.unit?.propertyId || null,
     place: placeOf(b), guestName: b.guestName || null, ref: b.ref || null,
-    cleaner: c.cleaner || null, time: DEFAULT_TIME, timeFrom: 'default',
+    cleaner: cleanerOf(c.cleaner, b), cleanerIsDefault: !c.cleaner && !!cleanerOf(null, b),
+    time: DEFAULT_TIME, timeFrom: 'default',
     notes, reminded: !!c.reminderAt, arrivalToday: false,
   };
 }

@@ -15,7 +15,7 @@ function SourceTag({ b }) {
 // Occupancy (guest name) covers the nights stayed: check-in .. check-out-1.
 // The check-out day itself is the departure morning — clean needed, and free for
 // a new check-in — so it gets a blue highlight with NO guest name.
-function coverage(bookings) {
+function coverage(bookings, defaultCleaner = null) {
   const map = {}; // ymd -> { name, blue, red, floating, booking, early, lateCheckout, cleanerCheckout, checkoutBooking, insta[] }
   const ensure = (key) => (map[key] = map[key] || {});
   for (const b of bookings) {
@@ -40,7 +40,7 @@ function coverage(bookings) {
     if (!floating) {
       const cell = ensure(ymd(end));
       cell.blue = true;
-      cell.cleanerCheckout = b.cleaner || null;
+      cell.cleanerCheckout = b.cleaner || defaultCleaner || null;
       cell.lateCheckout = !!b.lateCheckOut;
       cell.checkoutBooking = b;
       if (!cell.booking) cell.booking = b;
@@ -50,7 +50,7 @@ function coverage(bookings) {
     if (b.status === 'confirmed') (b.cleans || []).forEach((cl) => {
       if (!cl.date) return;
       const cell = ensure(ymd(new Date(cl.date)));
-      (cell.insta = cell.insta || []).push({ cleaner: cl.cleaner, paymentMethod: cl.paymentMethod });
+      (cell.insta = cell.insta || []).push({ cleaner: cl.cleaner || defaultCleaner, paymentMethod: cl.paymentMethod });
     });
   }
   return map;
@@ -177,7 +177,7 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
   // Include properties with no units as a placeholder row, so adding one is visible.
   const rows = properties.flatMap((p) =>
     p.units.length
-      ? p.units.map((u) => ({ ...u, propertyName: p.name }))
+      ? p.units.map((u) => ({ ...u, propertyName: p.name, defaultCleaner: p.defaultCleaner || null }))
       : [{ placeholder: true, id: `empty-${p.id}`, propertyId: p.id, name: '', propertyName: p.name }]
   );
 
@@ -230,7 +230,7 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
                 </tr>
               );
             }
-            const cov = coverage([...(bookingsByUnit[u.id] || []), ...(placedByUnit[u.id] || [])]);
+            const cov = coverage([...(bookingsByUnit[u.id] || []), ...(placedByUnit[u.id] || [])], u.defaultCleaner || null);
             return (
               <tr key={u.id} id={`urow-${u.id}`}>
                 <th className={`prop-cell ${first ? 'sep' : ''}`}>{first ? u.propertyName : ''}</th>

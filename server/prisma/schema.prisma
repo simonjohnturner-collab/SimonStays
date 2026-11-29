@@ -365,6 +365,9 @@ model Property {
   hostId      String
   host        Host     @relation(fields: [hostId], references: [id], onDelete: Cascade)
   name        String
+  // The cleaner who always cleans here: used for any clean whose booking has no
+  // cleaner chosen (calendar, Cleaners tab, the cleaner's WhatsApp reminders).
+  defaultCleaner String?
   address     String?
   description String? // listing description (for the public booking site)
   documents   Document[]

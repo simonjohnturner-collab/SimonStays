@@ -55,7 +55,7 @@ router.patch('/:id', requireOwnedProperty, async (req, res) => {
     description: b.description ?? req.property.description,
   };
   ['security', 'access', 'checkInTime', 'checkOutTime', 'backupPower', 'backupWater', 'parkingNotes', 'cancellationPolicy',
-    'areaName', 'areaDescription', 'contactName', 'contactPhone', 'contactEmail']
+    'areaName', 'areaDescription', 'contactName', 'contactPhone', 'contactEmail', 'defaultCleaner']
     .forEach((k) => { if (k in b) data[k] = b[k] === '' || b[k] == null ? null : String(b[k]); });
   // Township Stay rents, in cents.
   ['monthlyRentCents', 'weeklyRentCents', 'depositCents']
