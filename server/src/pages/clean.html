@@ -133,7 +133,13 @@
   .fu { margin:10px 0 4px; padding:10px 12px; background:#fff8e6; border:1px solid #f0d58a; border-radius:12px; }
   .fu .fu-q { font-weight:600; margin-bottom:6px; }
   .fu .fu-q:before { content:'💬 '; }
+  .fu .fu-q { white-space:pre-wrap; }
+  .fu.fu-help { background:#eef6ff; border-color:#b9d4f2; }
+  .fu.fu-help .fu-q:before { content:'🔧 '; }
+  .fu.fu-issue { background:#eef6f0; border-color:#cfe0d4; }
+  .fu.fu-issue .fu-q:before { content:'🛠️ '; }
   .fu .fu-row { display:flex; gap:6px; }
+  .fu .jx-btns button { color:#1f2430; background:#fff; border:1px solid #b9d4f2; font-weight:700; }
   .fu input { flex:1; font:inherit; font-size:15px; padding:8px 10px; border:1px solid #e3cf8f; border-radius:10px; }
   .fu button { font:inherit; font-weight:700; padding:8px 12px; color:#fff; background:#1a7a3a; border:0; border-radius:10px; }
   .fu .fu-a { color:#14622f; font-weight:600; }
@@ -1193,8 +1199,22 @@
   function drawFollowups() {
     Array.prototype.forEach.call(document.querySelectorAll('.fu'), function (n) { n.remove(); });
     FUS.forEach(function (f) {
-      var card = el('div', 'fu');
+      var card = el('div', 'fu' + (f.kind === 'help' ? ' fu-help' : f.kind === 'issue' ? ' fu-issue' : ''));
       card.appendChild(el('div', 'fu-q notr', f.question));
+      if (f.kind === 'issue') { placeCard(card, f); return; }
+      if (f.kind === 'help') {
+        if (f.answer) card.appendChild(el('div', 'fu-a notr', '✓ ' + f.answer));
+        else {
+          var hr = el('div', 'jx-btns');
+          [['fixed', '✅ Fixed it'], ['not_fixed', '❌ Still not working']].forEach(function (o) {
+            var hb = el('button', null, o[1]); hb.type = 'button';
+            hb.onclick = function () { hb.disabled = true; post('/followup', { id: f.id, answer: o[0] }).then(function () { f.answer = o[1]; drawFollowups(); sync(); }).catch(function () { hb.disabled = false; }); };
+            hr.appendChild(hb);
+          });
+          card.appendChild(hr);
+        }
+        placeCard(card, f); return;
+      }
       if (f.wantsPhoto) {
         var pl = el('label', 'jx-photo', '📷 Add photo'); var pin = el('input'); pin.type = 'file'; pin.accept = 'image/*'; pin.multiple = true; pin.hidden = true;
         var st = el('span', 'jx-done', f.photos ? ' ✓ ' + f.photos + ' sent' : '');
@@ -1216,10 +1236,13 @@
         row.appendChild(inp); row.appendChild(go); card.appendChild(row);
         if (f.answer === '📷') inp.placeholder = 'Anything to add? (optional)';
       }
-      var at = f.fieldId && document.querySelector('[data-fid="' + f.fieldId + '"]');
-      if (at) at.appendChild(card);
-      else { var fields = document.getElementById('fields'); if (fields) fields.insertBefore(card, fields.firstChild); }
+      placeCard(card, f);
     });
+  }
+  function placeCard(card, f) {
+    var at = f.fieldId && document.querySelector('[data-fid="' + f.fieldId + '"]');
+    if (at) at.appendChild(card);
+    else { var fields = document.getElementById('fields'); if (fields) fields.insertBefore(card, fields.firstChild); }
   }
 
   // -- ❓ Ask --

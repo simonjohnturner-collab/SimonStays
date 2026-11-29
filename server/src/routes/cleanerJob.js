@@ -25,7 +25,7 @@ router.get('/job/:token', async (req, res, next) => {
     const j = found.job;
     const row = await require('../lib/prisma').cleanArrival.findUnique({ where: { jobKey: j.key }, select: { lang: true, langName: true, chat: true, condition: true, guests: true, followups: true } });
     found.arrival = { condition: row ? row.condition : null, guests: row ? row.guests : null };
-    found.followups = row && Array.isArray(row.followups) ? row.followups.map((f) => ({ id: f.id, fieldId: f.fieldId, question: f.question, answer: f.answer, wantsPhoto: !!f.wantsPhoto, photos: f.photos || 0 })) : [];
+    found.followups = row && Array.isArray(row.followups) ? row.followups.map(forCleaner) : [];
     // This clean's language, or the one the cleaner confirmed before (team page).
     found.lang = row && row.lang ? { code: row.lang, name: row.langName || row.lang }
       : await require('../utils/cleanerAssistant').knownLanguage(j).catch(() => null);
@@ -237,17 +237,77 @@ router.post('/job/:token/draft', async (req, res, next) => {
         } catch (e) { /* skip a photo that can't be read */ }
       }
       const out = await fu.check({ job, draft, followups, condition: row.condition, lang, photoCounts: counts, images }).catch((e) => { console.error('[followup] check failed', e.message); return {}; });
-      if (out.followup) {
-        followups = [...followups, out.followup];
+      const added = out.followup ? out.followup
+        : out.help ? await helpStep({ job, help: out.help, lang })
+          : out.issue ? await issueStep({ job, issue: out.issue, lang, followups })
+            : null;
+      if (added) {
+        followups = [...followups, added];
         await prisma.cleanArrival.update({ where: { jobKey: job.key }, data: { followups } });
       }
       if (out.urgent) await require('../utils/payments').alertHost({ hostId: job.hostId }, `🚨 ${job.cleaner || 'Your cleaner'} at ${job.place}\n${out.urgent}`).catch(() => {});
     }
-    res.json({ ok: true, followups: followups.map((f) => ({ id: f.id, fieldId: f.fieldId, question: f.question, answer: f.answer, wantsPhoto: !!f.wantsPhoto, photos: f.photos || 0 })) });
+    res.json({ ok: true, followups: followups.map(forCleaner) });
   } catch (e) { next(e); }
 });
 
-// POST /job/:token/followup { id, answer } — her reply to a follow-up question.
+// What the cleaner's page needs to show a follow-up (question, suggested fix or logged issue).
+const forCleaner = (f) => ({ id: f.id, kind: f.kind || 'question', fieldId: f.fieldId, question: f.question || f.text, answer: f.answer, wantsPhoto: !!f.wantsPhoto, photos: f.photos || 0 });
+
+// In her language: English for Simon is kept alongside.
+async function inHerLanguage(lang, en) {
+  if (!lang || !lang.code || lang.code === 'en') return en;
+  const m = await require('../utils/translate').translateTexts(lang, [en]).catch(() => ({}));
+  return m[en.trim()] || en;
+}
+
+// HELP: the fix suggestions, looked up on the web for this model and fault.
+async function helpStep({ job, help, lang }) {
+  const fu = require('../utils/cleanerFollowup');
+  const steps = await fu.helpFor({ help, job }).catch((e) => { console.error('[followup] help failed', e.message); return null; });
+  if (!steps) return null;
+  const first = String(job.cleaner || '').trim().split(/\s+/)[0];
+  const textEn = `${first ? first + ', here' : 'Here'} are a few things to try on the ${help.item}:\n${steps}\nDid that fix it?`;
+  return {
+    id: require('crypto').randomUUID(), kind: 'help', fieldId: help.fieldId, item: help.item, problem: help.problem,
+    textEn, text: await inHerLanguage(lang, textEn), at: new Date().toISOString(), answer: null, answerEn: null, answeredAt: null,
+  };
+}
+
+// LOG AN ISSUE: a damage report for Simon (with the item's photos) and a WhatsApp, so
+// he can call the supplier or a handyman. She's told to carry on with the clean.
+async function issueStep({ job, issue, lang, followups }) {
+  const prisma = require('../lib/prisma');
+  let reportId = null;
+  try {
+    const sub = await prisma.formSubmission.create({ data: {
+      hostId: job.hostId, type: 'damage', propertyId: job.propertyId || null, unitId: job.unitId || null,
+      submitterName: `${job.cleaner || 'Cleaner'} (via the cleaning helper)`, status: 'new',
+      answers: { issues: [{ description: issue.summary }], _job: job.key, _fromHelper: true },
+    } });
+    reportId = sub.id;
+    // Copy the item's photos (damage photos, model plate, photos sent for the questions).
+    const fuIds = new Set((followups || []).filter((f) => !issue.fieldId || f.fieldId === issue.fieldId).map((f) => `fu_${f.id}`));
+    const pics = await prisma.photo.findMany({ where: { cleanJobKey: job.key, formSubmissionId: null }, select: { id: true, fieldId: true } });
+    const wanted = pics.filter((p) => (issue.fieldId && p.fieldId === issue.fieldId) || fuIds.has(p.fieldId)).slice(-8);
+    for (const p of wanted) {
+      const full = await prisma.photo.findUnique({ where: { id: p.id } });
+      await prisma.photo.create({ data: { formSubmissionId: sub.id, fieldId: 'issue-0', data: full.data, contentType: full.contentType, contentHash: full.contentHash, filename: full.filename } });
+    }
+  } catch (e) { console.error('[followup] issue not logged as a damage report', e.message); }
+  await require('../utils/payments').alertHost({ hostId: job.hostId },
+    `🛠️ Repair needed at ${job.place}\n${issue.summary}\nLogged by ${job.cleaner || 'your cleaner'} via the cleaning helper. See Reports.`).catch(() => {});
+  const first = String(job.cleaner || '').trim().split(/\s+/)[0];
+  const textEn = `Thank you${first ? ', ' + first : ''}. I've logged this for Simon, and he'll arrange a repair. Please carry on with your clean.`;
+  return {
+    id: require('crypto').randomUUID(), kind: 'issue', fieldId: issue.fieldId, item: issue.item, summary: issue.summary, reportId,
+    textEn, text: await inHerLanguage(lang, textEn), at: new Date().toISOString(),
+    answer: '✓', answerEn: '(logged for Simon)', answeredAt: new Date().toISOString(),
+  };
+}
+
+// POST /job/:token/followup { id, answer } — her reply to a follow-up question,
+// or 'fixed' / 'not_fixed' after a suggested fix.
 router.post('/job/:token/followup', async (req, res, next) => {
   try {
     const found = await jobOf(req);
@@ -262,7 +322,10 @@ router.post('/job/:token/followup', async (req, res, next) => {
     const f = followups.find((x) => x.id === b.id);
     if (!f) return res.status(404).json({ error: 'not_found' });
     f.answer = answer; f.answeredAt = new Date().toISOString(); f.answerEn = answer;
-    if (row.lang && row.lang !== 'en') {
+    if (f.kind === 'help' && (answer === 'fixed' || answer === 'not_fixed')) {
+      f.answerEn = answer === 'fixed' ? 'Fixed it' : 'Still not working';
+      f.answer = (await inHerLanguage(row.lang ? { code: row.lang, name: row.langName || row.lang } : null, f.answerEn)) || f.answerEn;
+    } else if (row.lang && row.lang !== 'en') {
       const m = await require('../utils/translate').translateTexts({ code: 'en', name: 'English' }, [answer]).catch(() => ({}));
       f.answerEn = m[answer] || answer;
     }

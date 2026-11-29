@@ -1675,3 +1675,7 @@ button.bm-cancel:hover { background: #fdeaea; }
 .cl-zoom { position:fixed; inset:0; z-index:100; background:rgba(0,0,0,.85); display:flex; align-items:center; justify-content:center; cursor:zoom-out; }
 .cl-zoom img { max-width:96vw; max-height:92vh; border-radius:8px; }
 @media (max-width:640px) { .cl-row { grid-template-columns:1fr; } .cl-top { flex-direction:column; } .cl-live { text-align:left; } }
+
+.cl-help { background:#eef6ff; border-color:#b9d4f2; }
+.cl-issue { background:#eef6f0; border-color:#cfe0d4; }
+.cl-pre { white-space:pre-wrap; margin-top:4px; }

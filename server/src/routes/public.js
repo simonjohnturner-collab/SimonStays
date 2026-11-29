@@ -801,7 +801,11 @@ router.post('/forms/:id/finalize', async (req, res, next) => {
           const fus = Array.isArray(arr.followups) ? arr.followups : [];
           await prisma.formSubmission.update({ where: { id: sub.id }, data: { answers: { ...sub.answers,
             _arrival: { condition: arr.condition || null, guests: arr.guests || null, arrivedAt: arr.arrivedAt || null },
-            ...(fus.length ? { _followups: fus.map((f) => ({ fieldId: f.fieldId, question: f.questionEn || f.question, answer: f.answerEn || f.answer || null, original: f.answer && f.answerEn && f.answer !== f.answerEn ? f.answer : null })) } : {}),
+            ...(fus.length ? { _followups: fus.map((f) => ({
+              fieldId: f.fieldId, kind: f.kind || 'question',
+              question: f.kind === 'help' ? `🔧 Suggested fix (${f.item}): ${f.textEn}` : f.kind === 'issue' ? `🛠️ Logged for repair: ${f.summary}` : (f.questionEn || f.question),
+              answer: f.answerEn || f.answer || null, original: f.answer && f.answerEn && f.answer !== f.answerEn && f.kind !== 'issue' ? f.answer : null,
+            })) } : {}),
           } } });
         }
       } catch (e) { console.error('[clean] arrival details not attached', sub.id, e.message); }

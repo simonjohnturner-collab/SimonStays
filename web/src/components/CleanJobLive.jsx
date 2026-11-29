@@ -35,14 +35,25 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
   const thumbs = (list) => (list && list.length ? (
     <div className="cl-thumbs">{list.map((p) => <button key={p.id} type="button" onClick={() => setZoom(p.id)}><img src={`${photoUrl(p.id)}?w=320`} alt="" loading="lazy" /></button>)}</div>
   ) : null);
-  const followup = (f) => (
+  const followup = (f) => (f.kind === 'help' ? (
+    <div key={f.id} className="cl-fu cl-help">
+      <div><b>🔧 Suggested fix</b> ({f.item}: {f.problem})</div>
+      <div className="cl-pre">{f.textEn}</div>
+      {f.answer ? <div className="cl-fu-a">↳ {f.answerEn || f.answer}</div> : <div className="muted small">Waiting: is it fixed?</div>}
+    </div>
+  ) : f.kind === 'issue' ? (
+    <div key={f.id} className="cl-fu cl-issue">
+      <div><b>🛠️ Logged for you to repair:</b> {f.summary}</div>
+      {f.reportId && <button className="mini" onClick={() => onOpenReport(f.reportId)}>Open the damage report →</button>}
+    </div>
+  ) : (
     <div key={f.id} className="cl-fu">
       <div><b>💬 Follow-up:</b> {f.questionEn || f.question}</div>
       {thumbs(photosBy[`fu_${f.id}`])}
       {f.answer ? <div className="cl-fu-a">↳ {f.answerEn || f.answer}{f.answerEn && f.answerEn !== f.answer ? <div className="muted small">In her words: {f.answer}</div> : null}</div>
         : <div className="muted small">Waiting for her reply…</div>}
     </div>
-  );
+  ));
   const done = (draft.sections || []).filter((s) => s.state === 'done').length;
   const total = (draft.sections || []).filter((s) => s.state !== 'opt').length;
 

@@ -1,42 +1,50 @@
-// Follow-up questions while a cleaner fills in her report (from her WhatsApp link).
-// The form stays as it is; this only speaks up when an answer warrants more detail:
-// damage, something missing or broken, a very dirty unit, a leak, pests, items the
-// guest left. One short question at a time, under the question it's about, in the
-// cleaner's language (with an English copy for Simon). Urgent things alert Simon.
+// The follow-up agent while a cleaner fills in her report (from her WhatsApp link).
+// The form stays as it is; this only speaks up when an answer or a photo warrants it:
+// damage, something missing or broken, a very dirty unit, a leak, pests, items left.
+//
+// For a damaged or faulty item it works like a supportive supervisor, quickly (she's
+// on the clock):
+//   1. ask what exactly is wrong (and for an appliance, a photo of its model plate),
+//   2. HELP: look the model and fault up on the web and give her 2-4 short, safe
+//      things to try, then she taps "Fixed it" or "Still not working",
+//   3. if it's still broken (or can't be fixed on the spot), LOG AN ISSUE: a damage
+//      report for Simon (with her photos) and a WhatsApp, so he can call the
+//      supplier or a handyman; she's told to carry on with the clean.
+// One step at a time, in her language (English kept for Simon). Urgent things alert Simon.
 const crypto = require('crypto');
 const claude = require('./claude');
 
 const MAX_CHECKS = 40; // per clean
 
-const SYSTEM = `You supervise cleaning reports for SimonStays, Simon's short-stay apartment business in Johannesburg. A cleaner is filling in her checkout-clean report on her phone, room by room. You see the report so far (questions, answers, photo counts), how she found the unit on arrival, the follow-up questions already asked with her replies, and the photos she has added for damaged items, on arrival and for your follow-ups. Look at those photos carefully: identify what they show (for example a tumble dryer, a cracked basin, a stained couch).
+const SYSTEM = `You supervise cleaning reports for SimonStays, Simon's short-stay apartment business in Johannesburg, and you support the cleaner while she works. A cleaner is filling in her checkout-clean report on her phone, room by room. You see the report so far (questions, answers, photo counts), how she found the unit on arrival, everything already said between you and her (questions, suggested fixes and her results, issues logged), and the photos she added for damaged items, on arrival and for your questions. Look at the photos carefully and identify what they show (for example a tumble dryer, a washing machine, a cracked basin, a stained couch).
 
-Decide whether ONE new follow-up question is needed now. Ask only when an answer signals something Simon needs more detail on, for a repair, a deposit claim or the next guest:
-- damage or something broken (what exactly, how bad, can it still be used, a photo if none yet),
-- something missing (an access fob, remote, keys, linen, appliances: when noticed, where she looked),
-- the unit very dirty, smelly, stained, or with pests or a leak (how bad, photos),
-- items the guest left behind (what, where she's keeping them),
-- an answer that is unclear or contradicts another one.
-- a damaged item shown in a photo with little or no description: name the item from the photo and ask what is wrong with it.
-For a damaged or faulty appliance or electronic item (tumble dryer, washing machine, fridge, microwave, kettle, TV, geyser and so on): ask what exactly is not working (won't start, makes a noise, leaks, a broken door or part, an error code), and ask for a clear photo of its model or serial number plate (usually on the back, on the side, or inside the door), so Simon can get it repaired.
-Be interactive: carry on with her, one question at a time, each building on her last reply, until Simon has what he needs for a repair or a deposit claim (what, how bad, a photo of it, and for appliances the model plate). Up to about four questions per item; then stop.
-Do not ask about normal answers ("Yes", "All fine", rooms done), do not repeat or rephrase a question already asked, and do not ask when she has already given the detail and the photos. When nothing is worth asking, set ask to false.
+Decide the ONE next step (action):
+- "none": nothing needs doing now. This is the usual answer for normal reports.
+- "ask": ask her one short question. Use it to find out what exactly is wrong with a damaged or faulty item (won't start, not spinning, door won't open, leaking, a noise, an error code, broken part), how bad damage or dirt is, what's missing (fob, remote, keys, linen) and when she noticed, what the guest left behind and where she's keeping it, or to clear up an unclear answer. For a faulty appliance or electronic item, also ask for a clear photo of its model or serial number plate (usually on the back, on the side or inside the door), with wants_photo true. If she can't find the plate, carry on without it.
+- "help": once you know the item and what's wrong with it (and the model if she found it), give her a few things to try. Put the item (with brand and model if known) in item, the fault in plain English in problem, and a good web search in search_query (for example "Defy DTD 258 tumble dryer drum not turning"). Only for faults a cleaner can safely try to fix in a few minutes: a door that won't open, a child lock, a filter, a reset, power or water supply, settings, an error code. Never for electrical repairs inside a machine, gas, geysers, wiring, or anything needing tools or a technician.
+- "log_issue": log it for Simon to arrange a repair or replacement. Do this when she says a suggested fix didn't work and there's no clearly different simple thing left to try, or the item can't be fixed on the spot (broken, cracked, torn, a part like a belt or motor, needs a technician), or she can't spend more time on it. Put a short English issue_summary for Simon: the item (brand, model), the fault, what was tried, and where it is.
+Keep it quick: she's under time pressure. For each item, at most two questions, one or two rounds of help, then log it. Don't repeat anything already asked, suggested or logged. Once an issue is logged for an item, leave that item alone.
 
-If you ask: talk to her by her first name, warmly and simply, in one or two short sentences a cleaner understands easily (for example "Penny, thanks for the photo of the tumble dryer. What's not working on it?"). Set wants_photo to true when you are asking her for a photo; she gets a camera button right under your question. field_id is the id of the report question it's about, or "" if general. Write question_en in English and question_local in the cleaner's language (the same English text if her language is English).
+How to talk (for "ask"): use her first name, warmly and simply, one or two short sentences (for example "Penny, thanks for the photo of the tumble dryer. What's not working on it?"). field_id is the id of the report question it's about, or "" if general. Write question_en in English and question_local in her language (the same English text if her language is English).
 
-Set urgent to true only for something Simon must act on today (no access, a leak or flood, a break-in, a serious safety issue, major damage, the guest refusing to leave), with a short English urgent_summary; otherwise urgent is false and urgent_summary is "".`;
+Urgent: set urgent to true only for something Simon must act on today (no access, a leak or flood, a break-in, a serious safety issue, major damage, the guest refusing to leave), with a short English urgent_summary; otherwise urgent is false and urgent_summary is "".`;
 
 const SCHEMA = {
   type: 'object',
   properties: {
-    ask: { type: 'boolean' },
+    action: { type: 'string', enum: ['none', 'ask', 'help', 'log_issue'] },
     wants_photo: { type: 'boolean' },
     field_id: { type: 'string' },
     question_en: { type: 'string' },
     question_local: { type: 'string' },
+    item: { type: 'string' },
+    problem: { type: 'string' },
+    search_query: { type: 'string' },
+    issue_summary: { type: 'string' },
     urgent: { type: 'boolean' },
     urgent_summary: { type: 'string' },
   },
-  required: ['ask', 'wants_photo', 'field_id', 'question_en', 'question_local', 'urgent', 'urgent_summary'],
+  required: ['action', 'wants_photo', 'field_id', 'question_en', 'question_local', 'item', 'problem', 'search_query', 'issue_summary', 'urgent', 'urgent_summary'],
   additionalProperties: false,
 };
 
@@ -59,6 +67,16 @@ function reportText(draft, photoCounts) {
   return lines.join('\n').trim();
 }
 
+// Everything said so far between the agent and her, for the next decision.
+function historyText(followups) {
+  return (followups || []).map((f) => {
+    const photos = f.photos ? ` (+${f.photos} photo${f.photos > 1 ? 's' : ''})` : '';
+    if (f.kind === 'help') return `- [${f.fieldId || 'general'}] SUGGESTED FIX for ${f.item}: ${f.textEn}\n  Her result: ${f.answerEn || f.answer || '(not tried yet)'}`;
+    if (f.kind === 'issue') return `- [${f.fieldId || 'general'}] ISSUE LOGGED for Simon: ${f.textEn}`;
+    return `- [${f.fieldId || 'general'}] Q: ${f.questionEn}\n  A: ${f.answerEn || f.answer || '(no reply yet)'}${photos}`;
+  }).join('\n') || '(none)';
+}
+
 // What the check depends on, so an unchanged report isn't checked twice.
 function signature(draft, followups) {
   const a = draft.answers || {};
@@ -67,11 +85,9 @@ function signature(draft, followups) {
   return crypto.createHash('sha1').update(s).digest('hex');
 }
 
-// Returns { followup: {...} | null, urgent: string | null }. `images`: photos to
-// look at [{ id, label, data (base64 JPEG) }].
+// The next step. Returns { action, followup?, help?: { item, problem, query, fieldId }, issue?: { summary, fieldId }, urgent? }.
 async function check({ job, draft, followups, condition, lang, photoCounts, images = [] }) {
-  if (!claude.enabled()) return { followup: null };
-  const asked = (followups || []).map((f) => `- [${f.fieldId || 'general'}] Q: ${f.questionEn}\n  A: ${f.answerEn || f.answer || '(no reply yet)'}${f.photos ? ` (+${f.photos} photo${f.photos > 1 ? 's' : ''})` : ''}`).join('\n') || '(none)';
+  if (!claude.enabled()) return { action: 'none' };
   const content = [
     `Unit: ${job.place}. ${job.label}. Cleaner: ${job.cleaner || 'unknown'}. Her language: ${lang && lang.name ? lang.name : 'English'}.`,
     `On arrival she said: ${condition || '(not said)'}`,
@@ -79,8 +95,8 @@ async function check({ job, draft, followups, condition, lang, photoCounts, imag
     'REPORT SO FAR:',
     reportText(draft, photoCounts || {}),
     '',
-    'FOLLOW-UP QUESTIONS ALREADY ASKED:',
-    asked,
+    'BETWEEN YOU AND HER SO FAR:',
+    historyText(followups),
   ].join('\n');
   const blocks = [];
   images.forEach((img) => {
@@ -96,12 +112,49 @@ async function check({ job, draft, followups, condition, lang, photoCounts, imag
     messages: [{ role: 'user', content: blocks }],
   });
   const d = claude.jsonOf(resp);
-  if (!d) return { followup: null };
-  const followup = d.ask && d.question_en ? {
-    id: crypto.randomUUID(), fieldId: d.field_id || '', questionEn: d.question_en.trim().slice(0, 400), wantsPhoto: !!d.wants_photo, photos: 0,
-    question: (d.question_local || d.question_en).trim().slice(0, 400), at: new Date().toISOString(), answer: null, answerEn: null, answeredAt: null,
-  } : null;
-  return { followup, urgent: d.urgent ? (d.urgent_summary || 'The cleaner reported something urgent.') : null };
+  if (!d) return { action: 'none' };
+  const out = { action: d.action || 'none', urgent: d.urgent ? (d.urgent_summary || 'The cleaner reported something urgent.') : null };
+  const now = new Date().toISOString();
+  if (out.action === 'ask' && d.question_en) {
+    out.followup = {
+      id: crypto.randomUUID(), kind: 'question', fieldId: d.field_id || '', questionEn: d.question_en.trim().slice(0, 400),
+      question: (d.question_local || d.question_en).trim().slice(0, 400), wantsPhoto: !!d.wants_photo, photos: 0,
+      at: now, answer: null, answerEn: null, answeredAt: null,
+    };
+  } else if (out.action === 'help' && d.item && d.problem) {
+    out.help = { item: d.item.slice(0, 200), problem: d.problem.slice(0, 300), query: (d.search_query || `${d.item} ${d.problem}`).slice(0, 200), fieldId: d.field_id || '' };
+  } else if (out.action === 'log_issue' && d.issue_summary) {
+    out.issue = { summary: d.issue_summary.trim().slice(0, 600), item: (d.item || '').slice(0, 200), fieldId: d.field_id || '' };
+  } else out.action = 'none';
+  return out;
+}
+
+// ---- HELP: look the fault up on the web and write a few safe steps for her ----
+const HELP_SYSTEM = `You help a cleaner (not a technician) at a short-stay apartment in South Africa who has found a faulty appliance or item. Use web search to look up the manufacturer's troubleshooting for this model and fault (the user manual, the brand's support pages, reliable repair guides). Then write 2 to 4 short numbered steps she can safely try in under 10 minutes with no tools: for example the child lock, waiting for the door lock to release after the drum cools, cleaning a filter, a power reset at the plug or the switch, the water tap, the right programme or setting, what an error code means. Each step one short, plain sentence. If the likely fault needs a technician or a part (for example a broken drive belt or motor), say so in one short line at the end, and don't suggest opening the machine. Never suggest anything unsafe (opening covers, wiring, gas, geysers). No introduction, no headings, no links, nothing after the steps.`;
+
+async function helpFor({ help, job }) {
+  if (!claude.enabled()) return null;
+  const prompt = `Item: ${help.item}\nFault: ${help.problem}\nWhere: ${job.place} (a holiday apartment)\nSearch for: ${help.query}`;
+  const base = { model: claude.MODEL, max_tokens: 4000, output_config: { effort: 'low' }, system: HELP_SYSTEM };
+  const tools = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 3 }];
+  const text = (resp) => (resp && resp.stop_reason !== 'refusal' ? (resp.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim() : '');
+  let resp = null;
+  try {
+    const messages = [{ role: 'user', content: prompt }];
+    resp = await claude.create({ ...base, tools, messages });
+    // The server's search loop can pause; send the turn back to let it carry on.
+    for (let i = 0; i < 3 && resp && resp.stop_reason === 'pause_turn'; i++) {
+      resp = await claude.create({ ...base, tools, messages: [...messages, { role: 'assistant', content: resp.content }] });
+    }
+  } catch (e) {
+    console.error('[followup] web search help failed, answering without it', e.status || '', e.message);
+    resp = null;
+  }
+  let steps = text(resp);
+  if (!steps) {
+    try { steps = text(await claude.create({ ...base, messages: [{ role: 'user', content: prompt }] })); } catch (e) { steps = ''; }
+  }
+  return steps ? steps.slice(0, 1500) : null;
 }
 
 // The photos worth showing the agent: damaged items (on-demand sections), anything
@@ -120,8 +173,8 @@ function photosToShow(photos, draft, followups) {
     const label = fid === 'arrival_photos' ? 'the unit on arrival'
       : fuById.has(fid) ? `sent for your question "${fuById.get(fid).questionEn}"`
         : `for "${(fields.get(fid) || {}).label || fid}" (${fid})`;
-    return { id: p.id, label };
+    return { id: p.id, label, fieldId: fid };
   });
 }
 
-module.exports = { check, signature, reportText, photosToShow, MAX_CHECKS, SYSTEM };
+module.exports = { check, helpFor, signature, reportText, historyText, photosToShow, MAX_CHECKS, SYSTEM, HELP_SYSTEM };
