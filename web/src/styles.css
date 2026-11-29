@@ -1695,3 +1695,12 @@ button.bm-cancel:hover { background: #fdeaea; }
   .sub-head { flex-wrap:wrap; gap:8px; }
 }
 @media (max-width: 760px) { .forms-detail .sub-sticky { margin:-12px -12px 0; padding:12px 12px 0; top:-10px; } }
+/* Phones: an opened report covers the whole screen (above the page header and the
+   form links); "← All submissions" stays pinned at the top to go back. */
+@media (max-width: 760px) {
+  .forms-cols.has-sel .forms-detail { position:fixed; inset:0; z-index:90; background:var(--bg, #f4f6f4); overflow-y:auto; -webkit-overflow-scrolling:touch; padding:0 0 40px; }
+  .forms-cols.has-sel .forms-detail .sub-card { border:0; border-radius:0; min-height:100%; padding:0 14px 14px; }
+  .forms-cols.has-sel .forms-detail .sub-sticky { position:sticky; top:0; margin:0 -14px; padding:10px 14px 0; background:#fff; z-index:5; box-shadow:0 1px 0 var(--line); }
+  .forms-cols.has-sel .forms-detail .sub-back { margin:0 0 6px; }
+}
+@media (max-width: 760px) { .img-lightbox, .uh-overlay, .overlay { z-index:120; } }
