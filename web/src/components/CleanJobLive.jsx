@@ -25,7 +25,7 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
   // The report is in: open the submitted report (the same one as in Reports) in its place.
   useEffect(() => { if (d && d.submissionId) onOpenReport(d.submissionId, d.job && d.job.date); }, [d && d.submissionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!d) return <div className="invoices-view"><header className="topbar"><span className="host">Clean</span><div className="spacer" /><button className="ghost" onClick={onClose}>← Cleaning</button></header><div className="cl-wrap">{err ? <div className="msg-warn">{err}</div> : <p className="muted">Loading…</p>}</div></div>;
+  if (!d) return <div className="invoices-view"><header className="topbar"><span className="host">Clean</span><div className="spacer" /><button className="ghost" onClick={() => onClose()}>← Cleaning</button></header><div className="cl-wrap">{err ? <div className="msg-warn">{err}</div> : <p className="muted">Loading…</p>}</div></div>;
 
   const j = d.job, a = d.arrival || {}, draft = d.draft || {};
   const answers = draft.answers || {};

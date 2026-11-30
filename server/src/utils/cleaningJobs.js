@@ -144,19 +144,28 @@ async function jobsForDay(iso, { hostId = null } = {}) {
   const loose = jobs.filter((j) => !byKey.has(j.key) && j.unitId);
   let others = [];
   if (loose.length) {
-    const from = new Date(Date.parse(iso + 'T00:00:00Z') - DAY_MS), to = new Date(Date.parse(iso + 'T00:00:00Z') + 2 * DAY_MS);
+    // Reports are often submitted a day or two after the clean, so look a few days on.
+    const from = new Date(Date.parse(iso + 'T00:00:00Z') - DAY_MS), to = new Date(Date.parse(iso + 'T00:00:00Z') + 5 * DAY_MS);
     others = await prisma.formSubmission.findMany({
       where: { type: 'clean', status: { not: 'incomplete' }, unitId: { in: [...new Set(loose.map((j) => j.unitId))] }, createdAt: { gte: from, lt: to } },
-      select: { id: true, unitId: true, answers: true, createdAt: true },
+      select: { id: true, unitId: true, answers: true, createdAt: true, submitterName: true },
       orderBy: { createdAt: 'desc' },
     });
   }
+  // The day a report is for: the clean day the cleaner picked on the form, else the
+  // day she submitted it (SA time).
+  const reportDay = (s) => (s.answers && /^\d{4}-\d{2}-\d{2}$/.test(String(s.answers.date || '')) ? s.answers.date : isoDay(new Date(s.createdAt).getTime() + SAST_MS));
+  const sameCleaner = (s, j) => {
+    const a = String(s.submitterName || '').trim().toLowerCase(), b = String(j.cleaner || '').trim().toLowerCase();
+    return !!a && !!b && (a === b || a.split(/\s+/)[0] === b.split(/\s+/)[0]);
+  };
   const used = new Set();
   jobs.forEach((j) => {
     let id = byKey.get(j.key) || null;
     if (!id && j.unitId) {
-      const hit = others.find((s) => !used.has(s.id) && s.unitId === j.unitId && !(s.answers && s.answers._job)
-        && ((s.answers && s.answers.date === iso) || isoDay(new Date(s.createdAt).getTime() + SAST_MS) === iso));
+      // Same unit, same day; if there's a choice, the one from the same cleaner.
+      const fits = others.filter((s) => !used.has(s.id) && s.unitId === j.unitId && !(s.answers && s.answers._job) && reportDay(s) === iso);
+      const hit = fits.find((s) => sameCleaner(s, j)) || fits[0];
       if (hit) { id = hit.id; used.add(hit.id); }
     }
     j.reportId = id;

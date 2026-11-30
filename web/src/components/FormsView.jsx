@@ -121,7 +121,7 @@ export default function FormsView({ onClose, properties = [], initialSubmissionI
 
       <div className="forms-wrap">
         {tab === 'submissions'
-          ? <Submissions properties={properties} labelById={labelById} forms={forms} initialSubmissionId={focusId} />
+          ? <Submissions properties={properties} labelById={labelById} forms={forms} initialSubmissionId={focusId} onBack={onBack} />
           : tab === 'summary'
           ? <DamageSummary properties={properties} onOpen={openReport} flash={flash} />
           : <Design forms={forms} properties={properties} onReload={loadForms} flash={flash} />}
@@ -131,7 +131,7 @@ export default function FormsView({ onClose, properties = [], initialSubmissionI
 }
 
 /* ---------------- Submissions: search + review ---------------- */
-function Submissions({ properties, labelById, forms, initialSubmissionId }) {
+function Submissions({ properties, labelById, forms, initialSubmissionId, onBack = null }) {
   const [type, setType] = useState('');
   const [propertyId, setPropertyId] = useState('');
   const [unitId, setUnitId] = useState('');
