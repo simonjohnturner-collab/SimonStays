@@ -81,7 +81,7 @@ const canShareFiles = () => {
   try { return !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'x.jpg', { type: 'image/jpeg' })] })); } catch { return false; }
 };
 
-export default function FormsView({ onClose, properties = [], initialSubmissionId = null }) {
+export default function FormsView({ onClose, properties = [], initialSubmissionId = null, onBack = null }) {
   const [tab, setTab] = useState('submissions'); // 'submissions' | 'summary' | 'design'
   const [forms, setForms] = useState(null); // { damage, cleanForms:[...] }
   const [focusId, setFocusId] = useState(initialSubmissionId); // submission to open in the list
@@ -316,7 +316,9 @@ function Submissions({ properties, labelById, forms, initialSubmissionId }) {
           <div className="sub-card" ref={detailRef}>
             <div className="sub-sticky">
             {/* Phones: the report fills the screen; this goes back to the list. */}
-            <button type="button" className="sub-back" onClick={() => setSel(null)}>← All submissions</button>
+            {onBack
+              ? <button type="button" className="sub-back always" onClick={onBack}>← Cleaning</button>
+              : <button type="button" className="sub-back" onClick={() => setSel(null)}>← All submissions</button>}
             <div className="sub-head">
               <div>
                 <span className={`ftag ${sel.type}`}>{sel.type === 'damage' ? 'Damage / issue' : sel.type === 'repair' ? 'Repair report' : 'Checkout clean'}</span>

@@ -396,6 +396,15 @@ if (require.main === module) {
       }, { timezone: 'Africa/Johannesburg' });
       console.log(`Cleaner change summaries scheduled: ${morningExpr} (Africa/Johannesburg)`);
     }
+    // Every 2 minutes, 06:00-21:58: a cleaner allocated a clean after she was told
+    // about her day (after 06:30 for today, after 19:00 for tomorrow) gets its
+    // reminder, with her report link, straight away.
+    cron.schedule('*/2 6-21 * * *', async () => {
+      try {
+        const s = await checkoutReminders.runInstant();
+        if (s.sent) console.log('[cleaner-instant]', JSON.stringify(s));
+      } catch (e) { console.error('[cleaner-instant] failed', e.message); }
+    }, { timezone: 'Africa/Johannesburg' });
     // Every 5 minutes, 06:00-17:55: cleaners 15 min late without "I've arrived" are
     // asked if all is well; at 30 min the host is told.
     cron.schedule('*/5 6-17 * * *', async () => {

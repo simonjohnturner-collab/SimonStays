@@ -276,9 +276,16 @@ export default function Main() {
       ? <UnitMonthView key={unit.id} unit={unit} propertyName={p.name} units={allUnits} groups={groups} cleaners={cleaners} onClose={toCalendar} onBookingsChanged={() => loadBookings(properties)} />
       : <div className="center muted">{loading ? 'Loading…' : 'That unit no longer exists.'}</div>;
   } else if ((m = match('/calendar/cleaners/job/:key', path))) {
-    screen = <CleanJobLive key={m.key} jobKey={m.key} onClose={() => navigate('/calendar/cleaners')} onOpenReport={(id) => navigate(`/reports/${encodeURIComponent(id)}`)} />;
+    screen = <CleanJobLive key={m.key} jobKey={m.key}
+      onClose={(day) => navigate(`/calendar/cleaners${day ? `?date=${day}` : ''}`)}
+      onOpenReport={(id, day) => navigate(`/reports/${encodeURIComponent(id)}?from=cleaning${day ? `&date=${day}` : ''}`, { replace: true })} />;
   } else if (path === '/calendar/cleaners') {
-    screen = <CleanersDay onClose={toCalendar} onOpenUnit={(unitId) => navigate(`/calendar/unit/${unitId}`)} onOpenJob={(key) => navigate(`/calendar/cleaners/job/${encodeURIComponent(key)}`)} />;
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(query.get('date') || '') ? query.get('date') : null;
+    screen = <CleanersDay key="cleaning" initialDate={day} onClose={toCalendar}
+      onDayChange={(d) => navigate(`/calendar/cleaners?date=${d}`, { replace: true })}
+      onOpenUnit={(unitId) => navigate(`/calendar/unit/${unitId}`)}
+      onOpenJob={(key) => navigate(`/calendar/cleaners/job/${encodeURIComponent(key)}`)}
+      onOpenReport={(id, d) => navigate(`/reports/${encodeURIComponent(id)}?from=cleaning&date=${d}`)} />;
   } else if (path === '/calendar' && isPhone && hasUnits) {
     // Phones: a list of listings with a mini month each (the board is too wide).
     screen = (
@@ -365,7 +372,11 @@ export default function Main() {
     );
   } else if (path === '/reports' || (m = match('/reports/:id', path))) {
     const id = m ? m.id : null;
-    screen = <FormsView key={id || 'list'} onClose={toCalendar} properties={properties} initialSubmissionId={id} />;
+    // Opened from the Cleaning tab: the back button returns there, on the same day.
+    const fromCleaning = query.get('from') === 'cleaning';
+    const backDay = /^\d{4}-\d{2}-\d{2}$/.test(query.get('date') || '') ? query.get('date') : '';
+    screen = <FormsView key={id || 'list'} onClose={toCalendar} properties={properties} initialSubmissionId={id}
+      onBack={fromCleaning ? () => navigate(`/calendar/cleaners${backDay ? `?date=${backDay}` : ''}`) : null} />;
   } else if (path === '/team') {
     screen = (
       <ServiceProvidersView

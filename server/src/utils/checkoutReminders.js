@@ -177,6 +177,13 @@ async function runMorning(now = new Date()) {
   const current = byCleaner(await jobs.jobsForDay(iso));
   const notices = await prisma.cleanerNotice.findMany({ where: { date: iso } });
   const told = new Map(notices.filter((n) => n.kind === 'evening').map((n) => [`${n.hostId}|${n.cleaner}`, n]));
+  // Cleans sent to her straight away after 19:00 (allocated late) count as told too.
+  notices.filter((n) => n.kind === 'instant').forEach((n) => {
+    const k = `${n.hostId}|${n.cleaner}`;
+    const ev = told.get(k) || { hostId: n.hostId, cleaner: n.cleaner, jobs: [] };
+    const have = new Set((ev.jobs || []).map((j) => j.key));
+    told.set(k, { ...ev, jobs: [...(ev.jobs || []), ...(n.jobs || []).filter((j) => !have.has(j.key))] });
+  });
   const sentToday = new Set(notices.filter((n) => n.kind === 'morning').map((n) => `${n.hostId}|${n.cleaner}`));
   const keys = new Set([...current.keys(), ...told.keys()]);
   const out = { date: iso, sent: 0, unchanged: 0, skipped: [] };
@@ -197,6 +204,64 @@ async function runMorning(now = new Date()) {
     if (r.ok) { out.sent++; await saveNotice(hostId, iso, name, 'morning', after).catch(() => {}); }
     else out.skipped.push({ cleaner: name, reason: r.error || r.skipped });
   }
+  return out;
+}
+
+// ---- Allocated late: told straight away ----
+// A cleaner given a clean after she was told about her day (today's cleans after the
+// 06:30 summary; tomorrow's after the 19:00 reminders) gets the usual reminder for it
+// at once: the clean, the start time, the guest, the notes and her report link.
+// Runs every 2 minutes. A clean already started or reported isn't sent.
+const MORNING_DONE = 6 * 60 + 40;  // 06:40: the 06:30 summary has gone
+const EVENING_DONE = 19 * 60 + 10; // 19:10: the 19:00 reminders have gone
+const tries = new Map(); // `${date}|${key}|${cleaner}` -> attempts (a failing send isn't retried forever)
+async function runInstant(now = new Date()) {
+  if (!wa.enabled()) return { skipped: 'no_creds' };
+  const today = jobs.todaySAST(now);
+  const sast = new Date(now.getTime() + 2 * 3600e3);
+  const nowMin = sast.getUTCHours() * 60 + sast.getUTCMinutes();
+  const days = [];
+  if (nowMin >= MORNING_DONE) days.push(today);
+  if (nowMin >= EVENING_DONE) days.push(jobs.addDays(today, 1));
+  const out = { sent: 0, days };
+  for (const iso of days) {
+    const list = (await jobs.jobsForDay(iso)).filter((j) => j.cleaner && j.hostId && !j.arrivedAt && !j.reportDone);
+    if (!list.length) continue;
+    const instantJobs = new Map(); // host|cleaner -> the cleans sent to her straight away on this day
+    const notices = await prisma.cleanerNotice.findMany({ where: { date: iso } });
+    const toldKeys = new Map(); // host|cleaner -> Set(job keys)
+    notices.forEach((n) => {
+      const k = `${n.hostId}|${n.cleaner}`;
+      if (!toldKeys.has(k)) toldKeys.set(k, new Set());
+      (n.jobs || []).forEach((j) => toldKeys.get(k).add(j.key));
+    });
+    for (const j of list) {
+      const who = `${j.hostId}|${cleanerKey(j.cleaner)}`;
+      if (toldKeys.has(who) && toldKeys.get(who).has(j.key)) continue;
+      const t = `${iso}|${j.key}|${cleanerKey(j.cleaner)}`;
+      if ((tries.get(t) || 0) >= 3) continue;
+      tries.set(t, (tries.get(t) || 0) + 1);
+      const r = await remindJob(j, iso, { force: true, now });
+      if (!r.ok) continue; // no phone, or WhatsApp refused: try again in 2 minutes (3 times)
+      out.sent++;
+      // Remember she's been told (alongside anything sent to her straight away before).
+      // (Kept up to date within this run too: two late cleans for her in one run must both be kept.)
+      if (!instantJobs.has(who)) {
+        const prev = notices.find((n) => n.kind === 'instant' && `${n.hostId}|${n.cleaner}` === who);
+        instantJobs.set(who, (prev && prev.jobs) || []);
+      }
+      const jobsTold = [...instantJobs.get(who).filter((x) => x.key !== j.key), snap(j)];
+      instantJobs.set(who, jobsTold);
+      await prisma.cleanerNotice.upsert({
+        where: { hostId_date_cleaner_kind: { hostId: j.hostId, date: iso, cleaner: cleanerKey(j.cleaner), kind: 'instant' } },
+        create: { hostId: j.hostId, date: iso, cleaner: cleanerKey(j.cleaner), kind: 'instant', jobs: jobsTold },
+        update: { jobs: jobsTold, sentAt: new Date() },
+      }).catch((e) => console.error('[cleaner-instant] notice not saved', e.message));
+      if (!toldKeys.has(who)) toldKeys.set(who, new Set());
+      toldKeys.get(who).add(j.key);
+    }
+  }
+  if (tries.size > 5000) tries.clear();
   return out;
 }
 
@@ -236,4 +301,4 @@ async function runLateChecks(now = new Date()) {
   return out;
 }
 
-module.exports = { runLateChecks, runDaily, runMorning, changesFor, remindForBooking, remindJob, enabled: wa.enabled, buildMessage };
+module.exports = { runInstant, runLateChecks, runDaily, runMorning, changesFor, remindForBooking, remindJob, enabled: wa.enabled, buildMessage };

@@ -22,6 +22,9 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
     return () => { live = false; clearInterval(t); };
   }, [jobKey]);
 
+  // The report is in: open the submitted report (the same one as in Reports) in its place.
+  useEffect(() => { if (d && d.submissionId) onOpenReport(d.submissionId, d.job && d.job.date); }, [d && d.submissionId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!d) return <div className="invoices-view"><header className="topbar"><span className="host">Clean</span><div className="spacer" /><button className="ghost" onClick={onClose}>← Cleaning</button></header><div className="cl-wrap">{err ? <div className="msg-warn">{err}</div> : <p className="muted">Loading…</p>}</div></div>;
 
   const j = d.job, a = d.arrival || {}, draft = d.draft || {};
@@ -60,10 +63,10 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
   return (
     <div className="invoices-view">
       <header className="topbar">
-        <button className="ghost um-back" onClick={onClose} aria-label="Back to cleaning">←</button>
+        <button className="ghost um-back" onClick={() => onClose(j.date)} aria-label="Back to cleaning">←</button>
         <span className="host um-title">{j.place} · {j.cleaner || 'No cleaner'}</span>
         <div className="spacer" />
-        <button className="ghost um-backw" onClick={onClose}>← Cleaning</button>
+        <button className="ghost um-backw" onClick={() => onClose(j.date)}>← Cleaning</button>
       </header>
       <div className="cl-wrap">
         <section className="cl-card">
@@ -84,7 +87,7 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
             {total > 0 && <span>{done} of {total} sections complete</span>}
           </div>
           {thumbs(photosBy.arrival_photos)}
-          {d.submissionId && <button className="mini" onClick={() => onOpenReport(d.submissionId)}>Open the submitted report →</button>}
+          {d.submissionId && <button className="mini" onClick={() => onOpenReport(d.submissionId, j.date)}>Open the submitted report →</button>}
         </section>
 
         {general.length > 0 && <section className="cl-card">{general.map(followup)}</section>}

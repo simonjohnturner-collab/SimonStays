@@ -1711,3 +1711,5 @@ button.bm-cancel:hover { background: #fdeaea; }
   .hostnav-sections::-webkit-scrollbar { display:none; }
   .hostnav-sections button { padding:6px 6px; white-space:nowrap; flex:none; }
 }
+
+.sub-back.always { display:inline-block; margin:0 0 8px; font:inherit; font-size:14px; font-weight:700; color:var(--green-d); background:#eef6f0; border:1px solid #cfe0d4; border-radius:999px; padding:6px 14px; cursor:pointer; }

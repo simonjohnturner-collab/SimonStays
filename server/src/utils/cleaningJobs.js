@@ -135,10 +135,33 @@ async function jobsForDay(iso, { hostId = null } = {}) {
   const keys = jobs.map((j) => j.key);
   const sent = keys.length ? await prisma.formSubmission.findMany({
     where: { type: 'clean', status: { not: 'incomplete' }, OR: keys.map((k) => ({ answers: { path: ['_job'], equals: k } })) },
-    select: { answers: true },
+    select: { id: true, answers: true },
   }) : [];
-  const done = new Set(sent.map((s) => s.answers && s.answers._job));
-  jobs.forEach((j) => { j.reportDone = done.has(j.key); });
+  const byKey = new Map(sent.map((s) => [s.answers && s.answers._job, s.id]));
+  // Reports filled in from the general cleaner link (not her WhatsApp link) aren't
+  // tied to a clean: match those by unit and day (the day she chose on the form,
+  // or the day it was submitted, in SA time).
+  const loose = jobs.filter((j) => !byKey.has(j.key) && j.unitId);
+  let others = [];
+  if (loose.length) {
+    const from = new Date(Date.parse(iso + 'T00:00:00Z') - DAY_MS), to = new Date(Date.parse(iso + 'T00:00:00Z') + 2 * DAY_MS);
+    others = await prisma.formSubmission.findMany({
+      where: { type: 'clean', status: { not: 'incomplete' }, unitId: { in: [...new Set(loose.map((j) => j.unitId))] }, createdAt: { gte: from, lt: to } },
+      select: { id: true, unitId: true, answers: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+  const used = new Set();
+  jobs.forEach((j) => {
+    let id = byKey.get(j.key) || null;
+    if (!id && j.unitId) {
+      const hit = others.find((s) => !used.has(s.id) && s.unitId === j.unitId && !(s.answers && s.answers._job)
+        && ((s.answers && s.answers.date === iso) || isoDay(new Date(s.createdAt).getTime() + SAST_MS) === iso));
+      if (hit) { id = hit.id; used.add(hit.id); }
+    }
+    j.reportId = id;
+    j.reportDone = !!id;
+  });
   // The order: by start time, and among cleans starting at the same time, a unit
   // with a guest arriving today first (that's the pressure point). A late-checkout
   // unit can't jump ahead: the cleaner can't get in before its start time.

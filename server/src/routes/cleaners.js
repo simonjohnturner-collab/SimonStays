@@ -45,7 +45,7 @@ router.get('/job/:key', async (req, res, next) => {
       const texts = Object.values(draft.answers).filter((v) => typeof v === 'string' && /\p{L}{2}/u.test(v));
       if (texts.length) english = await require('../utils/translate').translateTexts({ code: 'en', name: 'English' }, texts).catch(() => ({}));
     }
-    const sub = row && row.submissionId ? row.submissionId
+    const sub = row && row.submissionId ? row.submissionId : job.reportId ? job.reportId
       : (await prisma.formSubmission.findFirst({ where: { hostId: req.hostId, status: { not: 'incomplete' }, answers: { path: ['_job'], equals: job.key } }, select: { id: true } }))?.id || null;
     res.set('Cache-Control', 'no-store');
     res.json({
