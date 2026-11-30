@@ -55,6 +55,14 @@ router.get('/job/:key', async (req, res, next) => {
       followups: row && Array.isArray(row.followups) ? row.followups : [],
       questions: row && Array.isArray(row.chat) ? row.chat : [],
       photos, submissionId: sub,
+      // The guests' damage reports for this stay (for Simon; the cleaner doesn't see them).
+      guestReports: await (async () => {
+        try {
+          const gr = require('../utils/guestReports');
+          const bk = await prisma.booking.findUnique({ where: { id: job.bookingId }, include: { unit: { include: { property: { select: { hostId: true } } } } } });
+          return await gr.reportsForBooking(bk);
+        } catch (e) { return []; }
+      })(),
     });
   } catch (e) { next(e); }
 });

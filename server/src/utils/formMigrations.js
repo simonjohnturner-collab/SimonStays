@@ -30,7 +30,7 @@ const matchingField = (base) => ({ id: MATCHING_ID, label: 'Dinner plates, side 
 // clean with no damage/purchase. clean.html makes each ADDED damaged item's fields
 // required client-side instead, so an added item can't be left blank.
 const PURCHASE_SEC_RE = /purchas/i;
-const DAMAGE_SEC_RE = /damage|breakage|broken/i;
+const DAMAGE_SEC_RE = /damage|breakage|broken|issue/i;
 const DROP_LOOSE_IDS = new Set(['c_purchases', 'c_photos', 'buy_desc', 'buy_items', 'buy_invoice', 'dmg_photo', 'dmg_desc']);
 const PURCHASE_FIELD_RE = /purchas|proof of purchase|receipt|invoice/i;
 const purchasesSection = () => ([
@@ -40,9 +40,10 @@ const purchasesSection = () => ([
   { id: 'buy_invoice', label: 'Photo of the receipt / invoice (proof of purchase)', type: 'photos', required: false },
 ]);
 const damagedSection = () => ([
-  { type: 'section', id: 'sec_damaged', label: 'Damaged items', repeat: 'ondemand', addLabel: 'Add a damaged item', variant: 'warn' },
-  { id: 'dmg_photo', label: 'Photo of the damaged item', type: 'photos', required: false },
-  { id: 'dmg_desc', label: 'Brief description of the damage', type: 'text', required: false },
+  // Called "Damages or issues" (Simon, 2026-11-30): for anything wrong, not only breakages.
+  { type: 'section', id: 'sec_damaged', label: 'Damages or issues', repeat: 'ondemand', addLabel: 'Add a damage or issue', variant: 'warn' },
+  { id: 'dmg_photo', label: 'Photo of the damage or issue', type: 'photos', required: false },
+  { id: 'dmg_desc', label: 'Brief description of the damage or issue', type: 'text', required: false },
 ]);
 // Strip any existing purchases/damage sections (and old loose purchase fields),
 // then append the canonical Purchases + Damaged-items sections at the end.

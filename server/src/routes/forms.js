@@ -147,8 +147,22 @@ router.get('/submissions/:id', async (req, res) => {
     if (rep) resolvedBy = { id: rep.id, date: rep.createdAt, submitterName: rep.submitterName, amountCents: moneyToCents(rep.answers && rep.answers.rp_amount) };
   }
 
+  // A clean: the guests' damage reports for that stay. A damage report: its booking.
+  const gr = require('../utils/guestReports');
+  let guestReports = [], booking = null;
+  try {
+    if (sub.type === 'clean') guestReports = await gr.reportsForBooking(await gr.bookingForClean(sub));
+    // (Reports sent before bookings were linked: work the booking out now, from the unit, date and name.)
+    const bookingId = sub.type === 'damage' && sub.answers && !sub.answers._fromHelper
+      ? (sub.answers._booking || await gr.bookingForDamage({ hostId: req.hostId, unitId: sub.unitId, date: sub.answers.date, name: sub.submitterName, ref: sub.answers.bookingRef }))
+      : null;
+    if (bookingId) {
+      const bk = await prisma.booking.findUnique({ where: { id: bookingId }, include: { unit: { include: { property: { select: { name: true } } } } } });
+      if (bk) booking = { id: bk.id, guestName: bk.guestName, ref: bk.ref || bk.resCode || null, place: [bk.unit?.property?.name, bk.unit?.name].filter(Boolean).join(' · '), checkIn: bk.checkIn, checkOut: bk.checkOut, source: bk.source };
+    }
+  } catch (e) { console.error('[guest-report] lookup failed', sub.id, e.message); }
   res.json({ submission: {
-    ...fmtSub(sub), answers: sub.answers, photos: sub.photos,
+    ...fmtSub(sub), answers: sub.answers, photos: sub.photos, guestReports, booking,
     purchaseSummary: sub.purchaseSummary, purchaseStatus: sub.purchaseStatus, purchaseError: sub.purchaseError,
     reimbursedCents: sub.reimbursedCents, reimbursements: sub.reimbursements, cleanerFeeCents: sub.cleanerFeeCents,
     propertyCleanRateCents: sub.property ? sub.property.cleanRateCents : null,

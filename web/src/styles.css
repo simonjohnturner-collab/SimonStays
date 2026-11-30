@@ -1715,3 +1715,15 @@ button.bm-cancel:hover { background: #fdeaea; }
 .sub-back.always { display:inline-block; margin:0 0 8px; font:inherit; font-size:14px; font-weight:700; color:var(--green-d); background:#eef6f0; border:1px solid #cfe0d4; border-radius:999px; padding:6px 14px; cursor:pointer; }
 
 .cd-wa.ok { color:var(--green-d); } .cd-wa.bad { color:#b3261e; font-weight:700; } .cd-wa.wait { color:var(--muted); }
+
+/* --- Guests' damage reports, with the clean of their stay --- */
+.gr-card { background:#fff6f5; border:1px solid #f2c4c0; border-radius:12px; padding:12px 14px; margin:0 0 12px; display:flex; flex-direction:column; gap:10px; }
+.gr-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.gr-item { border-top:1px solid #f6d9d6; padding-top:8px; display:flex; flex-direction:column; gap:6px; }
+.gr-item:first-of-type { border-top:0; padding-top:0; }
+.gr-issues { margin:0; padding-left:20px; font-weight:600; }
+.gr-thumbs { display:flex; flex-wrap:wrap; gap:6px; }
+.gr-thumbs button { padding:0; border:0; background:none; cursor:zoom-in; }
+.gr-thumbs img { width:72px; height:72px; object-fit:cover; border-radius:8px; display:block; }
+.gr-item .mini { align-self:flex-start; }
+.gr-booking { margin:4px 0 0; }

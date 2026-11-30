@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, photoUrl } from '../api.js';
+import GuestReports from './GuestReports.jsx';
 
 // One clean, live, as the cleaner fills in her report (from the Cleaners tab):
 // arrival, every question with her answer (typed answers also in English), photos
@@ -90,6 +91,7 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
           {d.submissionId && <button className="mini" onClick={() => onOpenReport(d.submissionId, j.date)}>Open the submitted report →</button>}
         </section>
 
+        <GuestReports reports={d.guestReports} onZoom={setZoom} onOpen={(id) => onOpenReport(id, j.date)} />
         {general.length > 0 && <section className="cl-card">{general.map(followup)}</section>}
 
         {!draft.sections ? <p className="muted">She hasn’t started the report yet.</p> : draft.sections.map((s, si) => {

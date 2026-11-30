@@ -751,6 +751,9 @@ router.post('/forms', async (req, res, next) => {
         status: b.type === 'clean' ? 'incomplete' : 'new',
       },
     });
+    // A guest's damage report: find the booking it's about (reference, else unit + date,
+    // else the guest's name), so Simon sees it with that stay's clean.
+    if (b.type === 'damage') await require('../utils/guestReports').linkDamageReport(submission);
     // Linking a repair to damage report(s) marks them resolved.
     if (resolveIds.length) {
       await prisma.formSubmission.updateMany({ where: { id: { in: resolveIds }, hostId }, data: { status: 'resolved' } }).catch(() => {});

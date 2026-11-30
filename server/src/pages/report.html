@@ -88,6 +88,9 @@
       <label class="req" for="name">Your name</label>
       <input type="text" id="name" placeholder="Full name" required>
 
+      <label for="bookingRef">Booking reference <span style="font-weight:400;color:#6b7280">(optional)</span></label>
+      <input type="text" id="bookingRef" placeholder="Airbnb confirmation code or SimonStays reference, e.g. HM4K3J8A2X" maxlength="40" autocomplete="off">
+
       <div id="issues"></div>
 
       <button type="button" class="add-issue" id="addIssue">＋ Add another cleanliness or damage issue</button>
@@ -301,6 +304,8 @@
 
     var payload = { type: 'damage', unitId: unitId, submitterName: name,
       answers: { date: date, issues: filled.map(function (i) { return { description: i.description.trim() }; }) } };
+    var bref = (document.getElementById('bookingRef').value || '').trim();
+    if (bref) payload.answers.bookingRef = bref;
 
     fetch('/public/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json(); })

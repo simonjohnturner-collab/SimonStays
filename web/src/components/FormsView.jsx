@@ -1,3 +1,4 @@
+import GuestReports from './GuestReports.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, photoUrl, formLink } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -324,6 +325,9 @@ function Submissions({ properties, labelById, forms, initialSubmissionId, onBack
                 <span className={`ftag ${sel.type}`}>{sel.type === 'damage' ? 'Damage / issue' : sel.type === 'repair' ? 'Repair report' : 'Checkout clean'}</span>
                 <h3>{sel.propertyName ? `${sel.propertyName}${sel.unitName ? ' · ' + sel.unitName : ''}` : 'No property'}</h3>
                 <p className="muted small">{sel.submitterName || 'Anonymous'}{sel.submitterContact ? ` · ${sel.submitterContact}` : ''} · {fmtDate(sel.createdAt)}</p>
+                {sel.type === 'damage' && (sel.booking
+                  ? <p className="small gr-booking">🔗 Booking: <b>{sel.booking.guestName || 'Guest'}</b> · {sel.booking.place} · {new Date(sel.booking.checkIn).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}–{new Date(sel.booking.checkOut).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}{sel.booking.ref ? ` · ${sel.booking.ref}` : ''}</p>
+                  : (sel.answers && !sel.answers._fromHelper ? <p className="small muted gr-booking">🔗 Not linked to a booking (no stay found in this unit on that date)</p> : null))}
               </div>
               <div className="sub-actions">
                 {['new', 'reviewed', 'resolved'].map((s) => (
@@ -359,6 +363,7 @@ function Submissions({ properties, labelById, forms, initialSubmissionId, onBack
             </div>
 
             <div id="secjump-purchases">
+              <GuestReports reports={sel.guestReports} onOpen={(id) => open(id)} />
               <PurchaseSummaryCard sub={sel} onUpdate={(patch) => setSel((x) => (x ? { ...x, ...patch } : x))} />
             </div>
 
