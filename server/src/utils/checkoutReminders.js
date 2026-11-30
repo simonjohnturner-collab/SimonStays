@@ -120,10 +120,18 @@ async function saveNotice(hostId, date, cleaner, kind, list) {
   });
 }
 
+// Record that a run happened (once per name and date).
+async function markRun(name, date, how = 'scheduled') {
+  await prisma.jobRun.upsert({ where: { name_date: { name, date } }, create: { name, date, how }, update: {} }).catch((e) => console.error('[job-run] not recorded', e.message));
+}
+const ranAlready = async (name, date) => !!(await prisma.jobRun.findUnique({ where: { name_date: { name, date } } }).catch(() => null));
+
 // The daily 19:00 job: every clean tomorrow. Records what each cleaner was told.
-async function runDaily(now = new Date()) {
+// `date` lets the catch-up send a missed evening's reminders on the morning itself.
+async function runDaily(now = new Date(), { date = null, how = 'scheduled' } = {}) {
   if (!wa.enabled()) return { skipped: 'no_creds' };
-  const iso = jobs.addDays(jobs.todaySAST(now), 1);
+  const iso = date || jobs.addDays(jobs.todaySAST(now), 1);
+  await markRun('evening', iso, how);
   const list = await jobs.jobsForDay(iso);
   const out = { date: iso, total: list.length, sent: 0, skipped: [] };
   for (const job of list) {
@@ -171,9 +179,16 @@ function changeMessage(cleaner, iso, lines, after, hostId) {
 
 // The daily 06:30 job: tell each cleaner what changed overnight, and only if
 // something did. A cleaner allocated after 19:00 gets their cleans as "added".
-async function runMorning(now = new Date()) {
+async function runMorning(now = new Date(), { how = 'scheduled' } = {}) {
   if (!wa.enabled()) return { skipped: 'no_creds' };
   const iso = jobs.todaySAST(now);
+  await markRun('morning', iso, how);
+  // Last night's 19:00 reminders never went (server asleep or restarting): send the
+  // full reminders for today now (with the report links), not a summary of changes.
+  if (!(await ranAlready('evening', iso))) {
+    const r = await runDaily(now, { date: iso, how: 'catch-up' });
+    return { date: iso, caughtUpEvening: true, ...r };
+  }
   const current = byCleaner(await jobs.jobsForDay(iso));
   const notices = await prisma.cleanerNotice.findMany({ where: { date: iso } });
   const told = new Map(notices.filter((n) => n.kind === 'evening').map((n) => [`${n.hostId}|${n.cleaner}`, n]));
@@ -203,6 +218,25 @@ async function runMorning(now = new Date()) {
     const r = await wa.sendWhatsApp({ to: phone, body, contentSid: template, contentVariables });
     if (r.ok) { out.sent++; await saveNotice(hostId, iso, name, 'morning', after).catch(() => {}); }
     else out.skipped.push({ cleaner: name, reason: r.error || r.skipped });
+  }
+  return out;
+}
+
+// ---- Catch-up: a run missed while the server was asleep or restarting ----
+// Called at start-up and every 10 minutes. After 19:00 the evening reminders for
+// tomorrow must have run; between 06:30 and 14:00 today's morning summary must have.
+async function catchUp(now = new Date()) {
+  if (!wa.enabled()) return { skipped: 'no_creds' };
+  const today = jobs.todaySAST(now);
+  const sast = new Date(now.getTime() + 2 * 3600e3);
+  const min = sast.getUTCHours() * 60 + sast.getUTCMinutes();
+  const out = {};
+  if (min >= 19 * 60 + 5) {
+    const tomorrow = jobs.addDays(today, 1);
+    if (!(await ranAlready('evening', tomorrow))) out.evening = await runDaily(now, { date: tomorrow, how: 'catch-up' });
+  }
+  if (min >= 6 * 60 + 35 && min < 14 * 60) {
+    if (!(await ranAlready('morning', today))) out.morning = await runMorning(now, { how: 'catch-up' });
   }
   return out;
 }
@@ -301,4 +335,4 @@ async function runLateChecks(now = new Date()) {
   return out;
 }
 
-module.exports = { runInstant, runLateChecks, runDaily, runMorning, changesFor, remindForBooking, remindJob, enabled: wa.enabled, buildMessage };
+module.exports = { catchUp, runInstant, runLateChecks, runDaily, runMorning, changesFor, remindForBooking, remindJob, enabled: wa.enabled, buildMessage };

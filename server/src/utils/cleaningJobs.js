@@ -162,6 +162,25 @@ async function jobsForDay(iso, { hostId = null } = {}) {
     j.reportId = id;
     j.reportDone = !!id;
   });
+  // WhatsApp: was the cleaner told about this clean, and when? If not, why not?
+  const told = new Map(); // host|cleaner|key -> { kind, at }
+  (await prisma.cleanerNotice.findMany({ where: { date: iso } }).catch(() => [])).forEach((n) => {
+    (n.jobs || []).forEach((x) => {
+      const k = `${n.hostId}|${n.cleaner}|${x.key}`;
+      const prev = told.get(k);
+      if (!prev || new Date(n.sentAt) < new Date(prev.at)) told.set(k, { kind: n.kind, at: n.sentAt });
+    });
+  });
+  const hosts = [...new Set(jobs.map((j) => j.hostId).filter(Boolean))];
+  const team = hosts.length ? await prisma.serviceProvider.findMany({ where: { hostId: { in: hosts } }, select: { hostId: true, name: true, phone: true } }).catch(() => []) : [];
+  jobs.forEach((j) => {
+    if (!j.cleaner) { j.whatsapp = { status: 'no_cleaner' }; return; }
+    const who = String(j.cleaner).trim().toLowerCase();
+    const t = told.get(`${j.hostId}|${who}|${j.key}`);
+    if (t) { j.whatsapp = { status: t.kind, at: t.at }; return; }
+    const member = team.find((p) => p.hostId === j.hostId && String(p.name).trim().toLowerCase() === who);
+    j.whatsapp = !member ? { status: 'not_in_team' } : !member.phone ? { status: 'no_phone' } : { status: 'not_yet' };
+  });
   // The order: by start time, and among cleans starting at the same time, a unit
   // with a guest arriving today first (that's the pressure point). A late-checkout
   // unit can't jump ahead: the cleaner can't get in before its start time.

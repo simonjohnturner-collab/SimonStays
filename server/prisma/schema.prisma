@@ -1025,6 +1025,19 @@ model CleanerNotice {
   @@index([date])
 }
 
+// When a scheduled cleaner run actually happened: 'evening' (the 19:00 reminders, for
+// the next day's date) and 'morning' (the 06:30 summary, for that day). If the server
+// was asleep or restarting at the time, the catch-up finds the run missing and does it.
+model JobRun {
+  id   String   @id @default(uuid())
+  name String // 'evening' | 'morning'
+  date String // YYYY-MM-DD of the cleans it covered
+  at   DateTime @default(now())
+  how  String   @default("scheduled") // 'scheduled' | 'catch-up'
+
+  @@unique([name, date])
+}
+
 // A cleaner arriving for a clean (from the link in their WhatsApp), and the
 // late nudges: to the cleaner 15 minutes after the start, to the host at 30.
 model CleanArrival {

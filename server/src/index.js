@@ -396,6 +396,15 @@ if (require.main === module) {
       }, { timezone: 'Africa/Johannesburg' });
       console.log(`Cleaner change summaries scheduled: ${morningExpr} (Africa/Johannesburg)`);
     }
+    // Catch-up: if the server was asleep or restarting at 19:00 or 06:30, the run is
+    // done when it next wakes (at start-up, then every 10 minutes).
+    setTimeout(() => checkoutReminders.catchUp().then((s) => { if (s.evening || s.morning) console.log('[cleaner-catchup]', JSON.stringify(s)); }).catch((e) => console.error('[cleaner-catchup] failed', e.message)), 30000);
+    cron.schedule('*/10 * * * *', async () => {
+      try {
+        const s = await checkoutReminders.catchUp();
+        if (s.evening || s.morning) console.log('[cleaner-catchup]', JSON.stringify(s));
+      } catch (e) { console.error('[cleaner-catchup] failed', e.message); }
+    }, { timezone: 'Africa/Johannesburg' });
     // Every 2 minutes, 06:00-21:58: a cleaner allocated a clean after she was told
     // about her day (after 06:30 for today, after 19:00 for tomorrow) gets its
     // reminder, with her report link, straight away.

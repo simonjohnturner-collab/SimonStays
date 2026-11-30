@@ -5,6 +5,21 @@ import { api } from '../api.js';
 // with the start time, guest and notes. Step forward or back a day at a time.
 const addDays = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const hm = (t) => new Date(t).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' });
+// What the cleaner was sent about this clean, or why she couldn't be.
+function waLine(j) {
+  const w = j.whatsapp || {};
+  const at = w.at ? new Date(w.at).toLocaleString('en-ZA', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' }) : '';
+  switch (w.status) {
+    case 'evening': return ['ok', `✓ WhatsApp reminder ${at}`];
+    case 'morning': return ['ok', `✓ In her 06:30 message ${at}`];
+    case 'instant': return ['ok', `✓ WhatsApp when allocated ${at}`];
+    case 'no_cleaner': return null;
+    case 'not_in_team': return ['bad', `⚠️ No WhatsApp: “${j.cleaner}” isn’t in Service Providers (check the spelling)`];
+    case 'no_phone': return ['bad', `⚠️ No WhatsApp: ${j.cleaner} has no phone number in Service Providers`];
+    default: return ['wait', '⏳ Not sent yet: goes at 19:00 the night before, or within minutes if allocated later'];
+  }
+}
+
 const fmtDay = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 export default function CleanersDay({ onClose, onOpenUnit, onOpenJob, onOpenReport, onDayChange, initialDate = null }) {
@@ -59,6 +74,7 @@ export default function CleanersDay({ onClose, onOpenUnit, onOpenJob, onOpenRepo
                   <span className="small">👤 {j.guestName || '—'}{j.ref ? <span className="muted"> · {j.ref}</span> : null}</span>
                   {j.notes.map((n, i) => <span key={i} className="small cd-note">📋 {n}</span>)}
                   {j.condition && <span className="small cd-note">🔎 On arrival: {j.condition}</span>}
+                  {(() => { const w = waLine(j); return w ? <span className={`small cd-wa ${w[0]}`}>{w[1]}</span> : null; })()}
                   <span className="small cd-open">{j.reportId ? 'Open report →' : j.arrivedAt ? 'View live →' : 'View report →'}</span>
                   {j.timeFrom === 'notes' && <span className="muted small">Start time taken from the checkout notes.</span>}
                 </span>
