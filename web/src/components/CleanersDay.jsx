@@ -6,8 +6,10 @@ import { api } from '../api.js';
 const addDays = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const hm = (t) => new Date(t).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' });
 // What the cleaner was sent about this clean, or why she couldn't be.
-function waLine(j) {
+function waLine(j, today) {
   const w = j.whatsapp || {};
+  // A clean already past: "not sent yet" makes no sense; just say there's no record.
+  if (w.status === 'not_yet' && today && j.date < today) return ['wait', 'No WhatsApp on record for this clean'];
   const at = w.at ? new Date(w.at).toLocaleString('en-ZA', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' }) : '';
   switch (w.status) {
     case 'evening': return ['ok', `✓ WhatsApp reminder ${at}`];
@@ -74,7 +76,7 @@ export default function CleanersDay({ onClose, onOpenUnit, onOpenJob, onOpenRepo
                   <span className="small">👤 {j.guestName || '—'}{j.ref ? <span className="muted"> · {j.ref}</span> : null}</span>
                   {j.notes.map((n, i) => <span key={i} className="small cd-note">📋 {n}</span>)}
                   {j.condition && <span className="small cd-note">🔎 On arrival: {j.condition}</span>}
-                  {(() => { const w = waLine(j); return w ? <span className={`small cd-wa ${w[0]}`}>{w[1]}</span> : null; })()}
+                  {(() => { const w = waLine(j, shown && shown.today); return w ? <span className={`small cd-wa ${w[0]}`}>{w[1]}</span> : null; })()}
                   <span className="small cd-open">{j.reportId ? 'Open report →' : j.arrivedAt ? 'View live →' : 'View report →'}</span>
                   {j.timeFrom === 'notes' && <span className="muted small">Start time taken from the checkout notes.</span>}
                 </span>

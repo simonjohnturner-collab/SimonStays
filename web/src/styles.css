@@ -1727,3 +1727,10 @@ button.bm-cancel:hover { background: #fdeaea; }
 .gr-thumbs img { width:72px; height:72px; object-fit:cover; border-radius:8px; display:block; }
 .gr-item .mini { align-self:flex-start; }
 .gr-booking { margin:4px 0 0; }
+/* Phones: the logo, bell and account on the first line; the six sections on their own
+   full-width line underneath (the sideways-scroll fallback above must not pull them
+   up beside the logo). */
+@media (max-width: 760px) {
+  .hostnav-sections { flex:0 0 100%; width:100%; justify-content:space-between; padding-top:2px; }
+  .hostnav-brand { font-size:20px; }
+}
