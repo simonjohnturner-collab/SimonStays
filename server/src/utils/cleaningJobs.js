@@ -5,7 +5,7 @@
 //
 // Start time: 10:00, or 13:30 after a late checkout (guests are told late
 // checkout is by 13:30), unless the checkout notes give a time ("start 11:30",
-// "12h00", "11am"), which wins.
+// "12h00", "12.00", "start at 12", "noon"), which wins.
 const crypto = require('crypto');
 const prisma = require('../lib/prisma');
 const { shownCheckOut } = require('./ical');
@@ -48,21 +48,43 @@ const addDays = (iso, n) => isoDay(Date.parse(iso + 'T12:00:00Z') + n * DAY_MS);
 // Dates are stored at noon UTC, so a day is its UTC calendar day.
 const rangeOf = (iso) => { const s = Date.parse(iso + 'T00:00:00Z'); return { gte: new Date(s), lt: new Date(s + DAY_MS) }; };
 
-// The first clock time written in the notes, as HH:MM, or null.
+// The cleaner's start time written in the notes, as HH:MM, or null. Understands
+// "12:00", "12h00", "12.00", "12pm", "12 o'clock", "noon"/"midday", and a bare hour
+// straight after a start or checkout word ("start at 12", "leaves at 11"). A time next to a start
+// word wins over one next to a checkout word ("guest leaves at 11, start at 12");
+// a checkout-only time is used when nothing else is given (start once they're out).
+const START_WORDS = /\b(start|starts|starting|begin|begins|arrive|arrives|arrival|come|comes|clean(?:ing|er)?\s+(?:at|from)|be\s+there|from|after)\b[^.\n\d]{0,20}$/i;
+const LEAVE_WORDS = /\b(check(?:s|ing)?[\s-]?out|leave|leaves|leaving|depart|departs|departing|out\s+by|gone\s+by)\b[^.\n\d]{0,20}$/i;
 function timeInNotes(text) {
   const s = String(text || '');
-  let m = /\b([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)\s*(am|pm)?\b/i.exec(s);
-  let h, min;
-  if (m) { h = Number(m[1]); min = Number(m[2]); }
-  else {
-    m = /\b(1[0-2]|0?[1-9])\s*(am|pm)\b/i.exec(s);
-    if (!m) return null;
-    h = Number(m[1]); min = 0;
+  const found = [];
+  const add = (index, h, min, ap) => {
+    ap = (ap || '').toLowerCase().replace(/\./g, '');
+    if (ap === 'pm' && h < 12) h += 12;
+    if (ap === 'am' && h === 12) h = 0;
+    if (!ap && h >= 1 && h <= 5) h += 12; // "start at 2" means the afternoon
+    if (h > 23 || min > 59) return;
+    const before = s.slice(Math.max(0, index - 40), index);
+    found.push({ index, time: `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`,
+      start: START_WORDS.test(before), leave: LEAVE_WORDS.test(before) });
+  };
+  let m;
+  const clock = /(?<![\dR.,:])([01]?\d|2[0-3])\s*[:h.]\s*([0-5]\d)(?!\d)\s*(a\.?m\.?|p\.?m\.?)?/gi;
+  while ((m = clock.exec(s))) add(m.index, Number(m[1]), Number(m[2]), m[3]);
+  const ampm = /(?<![\d:.])(1[0-2]|0?[1-9])\s*(a\.?m\.?|p\.?m\.?|o'?\s?clock)(?![a-z])/gi;
+  while ((m = ampm.exec(s))) add(m.index, Number(m[1]), 0, /o/i.test(m[2]) ? '' : m[2]);
+  const words = /\b(noon|midday|mid-day)\b/gi;
+  while ((m = words.exec(s))) add(m.index, 12, 0, 'pm');
+  // A bare hour only counts right after a start or checkout word, so "Unit 209" or "2 towels" don't.
+  const bare = /(?<![\d:.R])(1[0-9]|2[0-3]|0?[1-9])(?![\d:.h]|\s*(?:am|pm|a\.m|p\.m|o'?\s?clock|h\d))/gi;
+  while ((m = bare.exec(s))) {
+    const pre = s.slice(Math.max(0, m.index - 40), m.index);
+    if ((START_WORDS.test(pre) || LEAVE_WORDS.test(pre)) && !found.some((f) => f.index === m.index)) add(m.index, Number(m[1]), 0, '');
   }
-  const ap = (m[3] || m[2] || '').toLowerCase();
-  if (ap === 'pm' && h < 12) h += 12;
-  if (ap === 'am' && h === 12) h = 0;
-  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+  if (!found.length) return null;
+  found.sort((a, b) => a.index - b.index);
+  const pick = found.find((f) => f.start) || found.find((f) => !f.leave) || found[0];
+  return pick.time;
 }
 
 const placeOf = (b) => [b.unit?.property?.name, b.unit?.name && `Unit ${b.unit.name}`].filter(Boolean).join(' · ') || 'the unit';
