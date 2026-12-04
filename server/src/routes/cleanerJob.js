@@ -135,7 +135,12 @@ router.post('/job/:token/photo', async (req, res, next) => {
     const contentHash = require('crypto').createHash('sha256').update(out.buffer).digest('hex');
     const dup = await prisma.photo.findFirst({ where: { cleanJobKey: job.key, fieldId, contentHash, formSubmissionId: null }, select: { id: true } });
     if (dup) return res.json({ id: dup.id, duplicate: true });
-    const photo = await prisma.photo.create({ data: { cleanJobKey: job.key, fieldId, data: out.buffer, contentHash, contentType: out.contentType, filename: (req.body && req.body.filename) || null } });
+    // A copy that only looks the same (re-picked, re-saved, or the same view twice) isn't kept either.
+    const pf = require('../utils/photoFingerprint');
+    const fingerprint = await pf.fingerprint(out.buffer);
+    const lookalike = fingerprint && pf.matchIn(fingerprint, await prisma.photo.findMany({ where: { cleanJobKey: job.key, fieldId, formSubmissionId: null, fingerprint: { not: null } }, select: { id: true, fingerprint: true } }));
+    if (lookalike) return res.json({ id: lookalike, duplicate: true });
+    const photo = await prisma.photo.create({ data: { cleanJobKey: job.key, fieldId, data: out.buffer, contentHash, fingerprint, contentType: out.contentType, filename: (req.body && req.body.filename) || null } });
     // A photo for a follow-up question counts as her reply (if she hasn't typed one).
     if (fieldId.startsWith('fu_')) {
       const row = await prisma.cleanArrival.findUnique({ where: { jobKey: job.key } });

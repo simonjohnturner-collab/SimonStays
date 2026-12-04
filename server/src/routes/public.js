@@ -848,8 +848,14 @@ router.post('/forms/:id/photos', async (req, res, next) => {
     // Transcode HEIC/HEIF (iPhone) to JPEG so it renders in every browser.
     const { toRenderable } = require('../utils/imagePrep');
     const out = await toRenderable(img.buffer, img.contentType);
+    // …and nor is a copy that only LOOKS the same (re-picked, re-saved, restored
+    // from the on-phone draft, or the same view shot twice).
+    const pf = require('../utils/photoFingerprint');
+    const fingerprint = await pf.fingerprint(out.buffer);
+    const lookalike = fingerprint && pf.matchIn(fingerprint, await prisma.photo.findMany({ where: { formSubmissionId: sub.id, fieldId, fingerprint: { not: null } }, select: { id: true, fingerprint: true } }));
+    if (lookalike) return res.json({ id: lookalike, duplicate: true });
     const photo = await prisma.photo.create({
-      data: { formSubmissionId: sub.id, fieldId, data: out.buffer, contentHash, contentType: out.contentType, filename: req.body.filename || null },
+      data: { formSubmissionId: sub.id, fieldId, data: out.buffer, contentHash, fingerprint, contentType: out.contentType, filename: req.body.filename || null },
       select: { id: true },
     });
     res.status(201).json({ id: photo.id });

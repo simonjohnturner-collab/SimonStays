@@ -467,6 +467,46 @@
       r.readAsArrayBuffer(file);
     });
   }
+  // A look-alike fingerprint of a photo, like the server's (utils/photoFingerprint):
+  // a 64-bit difference hash plus an 8x8 colour thumbnail, so the same picture
+  // re-picked, re-saved or restored from the draft (different bytes) is still
+  // recognised, and so is the same view shot twice. FAIL-OPEN: null = can't tell.
+  function photoFingerprint(file) {
+    return new Promise(function (resolve) {
+      var img = new Image(), url = URL.createObjectURL(file), done = function (v) { try { URL.revokeObjectURL(url); } catch (e) {} resolve(v); };
+      img.onerror = function () { done(null); };
+      img.onload = function () {
+        try {
+          var W = 72, H = 64, c = document.createElement('canvas'); c.width = W; c.height = H;
+          var ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, W, H);
+          var d = ctx.getImageData(0, 0, W, H).data;
+          function block(bx, by, bw, bh) { var r = 0, g = 0, b = 0, n = 0; for (var y = by; y < by + bh; y++) for (var x = bx; x < bx + bw; x++) { var p = (y * W + x) * 4; r += d[p]; g += d[p + 1]; b += d[p + 2]; n++; } return [r / n, g / n, b / n]; }
+          var grey = [], bits = [], thumb = [];
+          for (var y = 0; y < 8; y++) for (var x = 0; x < 9; x++) { var m = block(x * 8, y * 8, 8, 8); grey.push(0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]); }
+          for (y = 0; y < 8; y++) for (x = 0; x < 8; x++) bits.push(grey[y * 9 + x] > grey[y * 9 + x + 1] ? 1 : 0);
+          for (y = 0; y < 8; y++) for (x = 0; x < 8; x++) { var t = block(x * 9, y * 8, 9, 8); thumb.push(t[0], t[1], t[2]); }
+          done({ bits: bits, thumb: thumb });
+        } catch (e) { done(null); }
+      };
+      img.src = url;
+    });
+  }
+  function samePhoto(a, b) {
+    if (!a || !b) return false;
+    var dbits = 0; for (var i = 0; i < 64; i++) if (a.bits[i] !== b.bits[i]) dbits++;
+    if (dbits > 6) return false;
+    var sum = 0; for (i = 0; i < a.thumb.length; i++) sum += Math.abs(a.thumb[i] - b.thumb[i]);
+    return sum / a.thumb.length <= 8;
+  }
+  // Which question already holds a photo that looks the same, or null.
+  function fieldHoldingLookalike(fp) {
+    if (!fp) return null;
+    var fids = Object.keys(photoFiles);
+    for (var i = 0; i < fids.length; i++) {
+      if ((photoFiles[fids[i]] || []).some(function (o) { return samePhoto(o._fp, fp); })) return fids[i];
+    }
+    return null;
+  }
   // Which question already holds this picture (anywhere on the form), or null.
   function fieldHoldingHash(hash) {
     if (!hash) return null;
@@ -560,8 +600,18 @@
               file._hash = hash;
               return assessPhoto(file, strict).then(function (res) {
                 if (!res.ok) return reject(file, res.reason);
+                return photoFingerprint(file).then(function (fp) {
+                file._fp = fp;
+                var like = strict ? null : fieldHoldingLookalike(fp);
+                if (like) {
+                  dupMsg = like === f.id
+                    ? '⚠️ That looks the same as a photo you already added here, so it hasn’t been added again. Please take a photo of something different.'
+                    : '⚠️ That looks the same as the photo under “' + photoLabels[like] + '”, so it hasn’t been added again. Please take a new photo for this question.';
+                  return;
+                }
                 accept(file);
                 if (res.soft) softMsg = '✓ Photo added. It looks a little soft; if you can, hold the phone still and take another. If not, that’s fine.';
+                });
               });
             });
           });
@@ -609,6 +659,7 @@
         photoFiles[f.id] = list.map(function (d, i) {
           var file = dataURLtoFile(d);
           if (file && hashes && hashes[i]) file._hash = hashes[i];
+          if (file) photoFingerprint(file).then(function (fp) { file._fp = fp; });
           return file;
         }).filter(Boolean);
         draw();
