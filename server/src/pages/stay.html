@@ -291,9 +291,22 @@
   .msg.ok{ background:#eafaf0; color:var(--green-d); }
   .done{ text-align:center; padding:26px 10px; }
   .done .big{ font-size:40px; }
-  .lightbox{ position:fixed; inset:0; background:rgba(0,0,0,.9); z-index:70; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .lightbox{ position:fixed; inset:0; background:#000; z-index:70; display:flex; align-items:center; justify-content:center; padding:20px; }
   .lightbox img{ max-width:100%; max-height:100%; border-radius:8px; }
-  .lightbox .x{ position:absolute; top:14px; right:18px; color:#fff; font-size:34px; }
+  .lightbox .x{ position:absolute; top:14px; right:18px; color:#fff; font-size:34px; cursor:pointer; z-index:2; }
+  .lightbox img{ user-select:none; -webkit-user-drag:none; }
+  .lb-prev,.lb-next{ position:absolute; top:50%; transform:translateY(-50%); background:rgba(255,255,255,.9); color:#222; border:0; border-radius:50%; width:44px; height:44px; font-size:28px; line-height:40px; padding:0; cursor:pointer; z-index:2; }
+  .lb-prev{ left:12px; } .lb-next{ right:12px; }
+  .lb-n{ position:absolute; top:20px; left:50%; transform:translateX(-50%); color:#fff; font-size:14px; }
+  /* Listing photos: every photo is in the gallery. Big screens show the first few in
+     the grid with "Show all"; phones swipe through them all. Tap opens the viewer. */
+  .gwrap{ position:relative; margin-bottom:14px; }
+  .gwrap .gallery{ margin-bottom:0; }
+  .gallery img:nth-child(n+6){ display:none; }
+  .gallery.small img:nth-child(n+6){ display:block; }
+  .gallery.small img:nth-child(n+7){ display:none; }
+  .g-all{ position:absolute; right:10px; bottom:10px; background:#fff; color:#222; border:1px solid #222; border-radius:8px; padding:6px 12px; font-weight:600; font-size:13px; cursor:pointer; }
+  .g-count{ display:none; }
   /* Guest account: header control, sign-in form, "my trips" */
   .acct-wrap{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   /* 🌐 Language menu */
@@ -389,6 +402,14 @@
   .trip-msg{ margin-top:10px; background:#eef1f4; color:var(--ink); }
   .trip-pay{ margin-top:10px; }
   @media(max-width:640px){ .gallery{ grid-template-columns:1fr 1fr; } .gallery .g0{ grid-column:span 2; } .trip{ flex-direction:column; } .trip-thumb{ width:100%; height:170px; } }
+  @media(max-width:640px){
+    .gallery, .gallery.small{ display:flex; overflow-x:auto; scroll-snap-type:x mandatory; gap:0; height:250px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+    .gallery::-webkit-scrollbar{ display:none; }
+    .gallery.small{ height:200px; }
+    .gallery img, .gallery img:nth-child(n+6), .gallery.small img:nth-child(n+7){ display:block; flex:0 0 100%; height:100%; scroll-snap-align:center; }
+    .g-all{ display:none; }
+    .g-count{ display:block; position:absolute; right:10px; bottom:10px; background:rgba(0,0,0,.6); color:#fff; font-size:12px; padding:3px 9px; border-radius:10px; pointer-events:none; }
+  }
   .bub a{ color:inherit; text-decoration:underline; word-break:break-all; }
   .th-people{ margin:8px 0; }
   .th-who{ font-size:13px; margin-bottom:6px; }
@@ -791,12 +812,30 @@
   }
 
   function startMonth(){ var d=new Date(); d.setDate(1); d.setHours(0,0,0,0); return d; }
-  function galleryHtml(photos){ return '<div class="gallery">'+photos.map(function(ph,i){ return '<img class="g'+i+'" data-full="'+API+'/photos/'+ph.id+'?w=1920" src="'+API+'/photos/'+ph.id+'?w=960" loading="lazy">'; }).join('')+'</div>'; }
+  // All of a listing's photos: a grid of the first few (5, or 6 when small) with
+  // "Show all N photos" on big screens, a swipeable strip with a counter on phones.
+  function galleryHtml(photos, small){
+    var n=photos.length, cap=small?6:5;
+    return '<div class="gwrap"><div class="gallery'+(small?' small':'')+'">'+photos.map(function(ph,i){ return '<img class="'+(small?'':'g'+i)+'" data-full="'+API+'/photos/'+ph.id+'?w=1920" src="'+API+'/photos/'+ph.id+'?w='+(small?640:960)+'" loading="lazy" alt="">'; }).join('')+'</div>'+
+      (n>cap?'<button type="button" class="g-all">Show all '+n+' photos</button>':'')+
+      (n>1?'<span class="g-count">1 / '+n+'</span>':'')+'</div>';
+  }
+  // Wire every gallery in a box: tapping a photo opens the viewer on it, with all
+  // the photos in the box to scroll through; phones keep the counter up to date.
+  function bindGalleries(box){
+    var imgs=[].slice.call(box.querySelectorAll('.gallery img')), list=imgs.map(function(im){ return im.getAttribute('data-full'); });
+    imgs.forEach(function(im,i){ im.onclick=function(){ lightbox(list,i); }; });
+    [].slice.call(box.querySelectorAll('.gwrap')).forEach(function(w){
+      var g=w.querySelector('.gallery'), first=imgs.indexOf(g.querySelector('img')), all=w.querySelector('.g-all'), c=w.querySelector('.g-count'), n=g.querySelectorAll('img').length;
+      if(all) all.onclick=function(){ lightbox(list,Math.max(0,first)); };
+      if(c) g.addEventListener('scroll',function(){ c.textContent=(Math.round(g.scrollLeft/Math.max(1,g.clientWidth))+1)+' / '+n; },{passive:true});
+    });
+  }
 
   function renderDetail(){
     var p=STATE.prop, u=STATE.unit||{}, host=$('#detail');
     var unitPhotos=(u.photos||[]);
-    var heroPhotos=(unitPhotos.length?unitPhotos:(p.photos||[])).slice(0,5);
+    var heroPhotos=(unitPhotos.length?unitPhotos:(p.photos||[]));
     var usedPropAsHero=!unitPhotos.length;
     var gal=heroPhotos.length?galleryHtml(heroPhotos):'';
     var amen=[];
@@ -808,12 +847,12 @@
     var amenHtml=amen.length?('<div class="amen">'+amen.map(function(a){return '<span class="a">'+esc(a)+'</span>';}).join('')+'</div>'):'';
     var hasLoc=(p.latitude!=null&&p.longitude!=null);
     // "About the complex" — property description + property photos (unless already the hero)
-    var complexPhotos=(usedPropAsHero?[]:(p.photos||[])).slice(0,6);
+    var complexPhotos=(usedPropAsHero?[]:(p.photos||[]));
     var complexBlock='';
     if(p.description || complexPhotos.length){
       complexBlock='<h3 class="sec">About the complex</h3>'+
         (p.description?('<div class="desc">'+esc(p.description)+'</div>'):'')+
-        (complexPhotos.length?('<div class="gallery small">'+complexPhotos.map(function(ph){ return '<img data-full="'+API+'/photos/'+ph.id+'?w=1920" src="'+API+'/photos/'+ph.id+'?w=640" loading="lazy">'; }).join('')+'</div>'):'');
+        (complexPhotos.length?galleryHtml(complexPhotos,true):'');
     }
     var overlay=el('div','overlay');
     overlay.onclick=function(e){ if(e.target===overlay) host.innerHTML=''; };
@@ -853,7 +892,7 @@
     host.innerHTML=''; host.appendChild(overlay);
     renderAsk(overlay.querySelector('#askBox'), p, u);
     overlay.querySelector('.x').onclick=function(){ host.innerHTML=''; };
-    overlay.querySelectorAll('.gallery img').forEach(function(img){ img.onclick=function(){ lightbox(img.getAttribute('data-full')); }; });
+    bindGalleries(overlay);
 
     // The map is drawn the first time its tab opens: Leaflet needs a visible box to size itself.
     DMAP=null;
@@ -881,7 +920,23 @@
     renderBookPanel();
   }
 
-  function lightbox(src){ var l=$('#lightbox'); l.innerHTML='<div class="lightbox"><span class="x">&times;</span><img src="'+src+'"></div>'; l.firstChild.onclick=function(){ l.innerHTML=''; }; }
+  // Full-screen photo viewer: one photo, or a list to move through with the arrows,
+  // a swipe, or the keyboard. Tap outside the photo (or ×, or Esc) to close.
+  function lightbox(list, start){
+    if(typeof list==='string') list=[list];
+    var i=start||0, l=$('#lightbox'), many=list.length>1;
+    l.innerHTML='<div class="lightbox"><span class="x">&times;</span>'+(many?'<button type="button" class="lb-prev" aria-label="Previous photo">‹</button><button type="button" class="lb-next" aria-label="Next photo">›</button><div class="lb-n"></div>':'')+'<img alt=""></div>';
+    var box=l.firstChild, img=box.querySelector('img'), x0=null;
+    function show(){ img.src=list[i]; var n=box.querySelector('.lb-n'); if(n) n.textContent=(i+1)+' / '+list.length; if(many){ new Image().src=list[(i+1)%list.length]; } }
+    function go(d){ i=(i+d+list.length)%list.length; show(); }
+    function key(e){ if(e.key==='ArrowRight') go(1); else if(e.key==='ArrowLeft') go(-1); else if(e.key==='Escape') close(); }
+    function close(){ l.innerHTML=''; document.removeEventListener('keydown',key); }
+    document.addEventListener('keydown',key);
+    box.onclick=function(e){ var t=e.target; if(t.classList.contains('lb-prev')) return go(-1); if(t.classList.contains('lb-next')) return go(1); if(t===img&&many) return go(1); close(); };
+    box.addEventListener('touchstart',function(e){ x0=e.touches[0].clientX; },{passive:true});
+    box.addEventListener('touchend',function(e){ if(x0==null) return; var dx=e.changedTouches[0].clientX-x0; x0=null; if(many&&Math.abs(dx)>40){ go(dx<0?1:-1); e.preventDefault(); } });
+    show();
+  }
 
   async function loadCal(){
     if(!STATE.unit) return;
@@ -2256,17 +2311,16 @@
     if(x.depositCents) prices.push('<div><small>Deposit</small><b>'+rand(x.depositCents)+'</b></div>');
     if(x.availableFrom) prices.push('<div><small>Move in</small><b>'+esc(tsAvail(x).replace('Available from ','').replace('Available now','Now'))+'</b></div>');
     host.innerHTML='<div class="overlay"><div class="sheet" style="max-width:820px"><div class="sheet-head"><h2>'+esc(x.name)+'</h2><button class="x">&times;</button></div><div class="sheet-body">'+
-      (x.photos&&x.photos.length?galleryHtml(x.photos.slice(0,5).map(function(pid){ return {id:pid}; })):'')+
+      (x.photos&&x.photos.length?galleryHtml(x.photos.map(function(pid){ return {id:pid}; })):'')+
       '<div class="sub" style="color:var(--muted)">'+esc(x.areaName||x.address||'')+(x.hostName?' · Listed by '+esc(x.hostName):'')+'</div>'+
       (prices.length?'<div class="ts-prices">'+prices.join('')+'</div>':'')+
       '<div class="ts-contact" id="tsContact"></div>'+
       (x.description?'<div class="ts-sec"><h3>The place</h3><p>'+esc(x.description)+'</p></div>':'')+
       (x.areaDescription?'<div class="ts-sec"><h3>The area</h3><p>'+esc(x.areaDescription)+'</p></div>':'')+
-      (x.photos&&x.photos.length>5?'<div class="ts-sec"><h3>More photos</h3>'+galleryHtml(x.photos.slice(5).map(function(pid){ return {id:pid}; }))+'</div>':'')+
     '</div></div></div>';
     host.firstChild.onclick=function(e){ if(e.target===host.firstChild) host.innerHTML=''; };
     host.querySelector('.x').onclick=function(){ host.innerHTML=''; };
-    host.querySelectorAll('.gallery img').forEach(function(img){ img.onclick=function(){ lightbox(img.getAttribute('data-full')); }; });
+    bindGalleries(host);
     tsContactStart(x);
   }
   function tsContactStart(x){
