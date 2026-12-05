@@ -74,6 +74,20 @@
   .card{ background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; cursor:pointer; transition:box-shadow .15s, transform .15s; }
   .card:hover{ box-shadow:0 8px 26px rgba(0,0,0,.10); transform:translateY(-2px); }
   .card .ph{ aspect-ratio:4/3; background:#e9edf1 center/cover no-repeat; }
+  .card{ position:relative; }
+  /* Share: a round button on each card's photo, and one in the open listing's header. */
+  .share-btn{ position:absolute; top:10px; right:10px; width:38px; height:38px; border-radius:50%; background:rgba(255,255,255,.95); border:0; box-shadow:0 1px 5px rgba(0,0,0,.22); display:flex; align-items:center; justify-content:center; padding:0; cursor:pointer; color:#222; z-index:1; }
+  .share-btn:hover{ background:#fff; }
+  .share-btn svg, .share-h svg{ width:18px; height:18px; }
+  .share-h{ display:inline-flex; align-items:center; gap:6px; margin-left:auto; margin-right:6px; background:#fff; color:#222; border:1px solid var(--line); border-radius:8px; padding:6px 11px; font-size:14px; font-weight:600; cursor:pointer; }
+  .share-pop{ position:fixed; inset:0; z-index:150; background:rgba(15,20,30,.55); display:flex; align-items:flex-end; justify-content:center; }
+  .share-pop .sp{ background:#fff; width:100%; max-width:420px; border-radius:16px 16px 0 0; padding:16px 16px 20px; box-shadow:0 -4px 24px rgba(0,0,0,.15); }
+  @media(min-width:641px){ .share-pop{ align-items:center; } .share-pop .sp{ border-radius:16px; } }
+  .share-pop h3{ margin:0 0 4px; font-size:17px; }
+  .share-pop .sp-sub{ color:var(--muted); font-size:13px; margin-bottom:12px; }
+  .share-pop a, .share-pop button.sp-o{ display:flex; align-items:center; gap:12px; width:100%; padding:12px; margin:0 0 8px; border:1px solid var(--line); border-radius:10px; background:#fff; color:#222; font-size:15px; font-weight:600; text-decoration:none; cursor:pointer; text-align:left; }
+  .share-pop .sp-i{ width:30px; text-align:center; font-size:20px; }
+  .share-pop .sp-x{ display:block; width:100%; margin-top:4px; padding:10px; border:0; background:none; color:var(--muted); font-size:14px; cursor:pointer; }
   .card .body{ padding:12px 14px; }
   .card .nm{ font-weight:700; font-size:16px; }
   .card .sub{ color:var(--muted); font-size:13px; margin-top:2px; }
@@ -636,6 +650,35 @@
     return '<div class="stars">'+stars+'</div>'+(u.hostName?('<div class="host-by">Hosted by '+esc(u.hostName)+'</div>'):'');
   }
   function unitTitle(u){ return esc(u.propertyName)+' · Unit '+esc(u.unitName); }
+
+  // ---- Sharing a listing with family and friends ----
+  // The link opens straight on the listing (/stays/:propertyId/:unitId), and the
+  // server gives that address a preview (photo, name) for WhatsApp and Facebook.
+  var SHARE_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
+  function shareListing(pid, uid, title){
+    var url=location.origin+'/stays/'+encodeURIComponent(pid)+(uid?('/'+encodeURIComponent(uid)):'');
+    var text='Have a look at '+title+' on SimonStays';
+    if(window.ssTrack) ssTrack('share',{unitId:uid||null,propertyId:pid,label:title});
+    // Phones: the phone's own share sheet (WhatsApp, SMS, Facebook, …).
+    var touch=window.matchMedia&&matchMedia('(pointer:coarse)').matches;
+    if(navigator.share&&touch){ navigator.share({ title:title+' · SimonStays', text:text, url:url }).catch(function(){}); return; }
+    var e=encodeURIComponent, pop=el('div','share-pop');
+    pop.innerHTML='<div class="sp" role="dialog" aria-label="Share this stay"><h3>Share this stay</h3><div class="sp-sub">'+esc(title)+'</div>'+
+      '<a target="_blank" rel="noopener" href="https://wa.me/?text='+e(text+': '+url)+'"><span class="sp-i">💬</span>WhatsApp</a>'+
+      '<a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u='+e(url)+'"><span class="sp-i">📘</span>Facebook</a>'+
+      '<a href="mailto:?subject='+e(title+' on SimonStays')+'&body='+e(text+':\n\n'+url)+'"><span class="sp-i">✉️</span>Email</a>'+
+      '<button type="button" class="sp-o sp-copy"><span class="sp-i">🔗</span><span>Copy link</span></button>'+
+      '<button type="button" class="sp-x">Close</button></div>';
+    function close(){ if(pop.parentNode) pop.parentNode.removeChild(pop); }
+    pop.onclick=function(ev){ if(ev.target===pop||ev.target.classList.contains('sp-x')) close(); };
+    pop.querySelector('.sp-copy').onclick=function(){
+      var lbl=this.querySelector('span:last-child');
+      function done(){ lbl.textContent='Link copied ✓'; setTimeout(close,1200); }
+      if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done,function(){ prompt('Copy this link:',url); });
+      else prompt('Copy this link:',url);
+    };
+    document.body.appendChild(pop);
+  }
   function unitSub(u){ var m=[]; if(u.capacity)m.push('sleeps '+u.capacity); if(u.bedrooms)m.push(u.bedrooms+' bed'); if(u.bathrooms)m.push(u.bathrooms+' bath'); return (u.address?esc(u.address):'')+(m.length?(' · '+m.join(' · ')):''); }
 
   // Analytics: a listing counts as seen (an impression) once half of its card is on screen.
@@ -654,6 +697,9 @@
       c.innerHTML='<div class="ph" style="'+img+'"></div><div class="body"><div class="nm">'+unitTitle(u)+'</div>'+
         '<div class="sub">'+unitSub(u)+'</div>'+cardMeta(u)+priceLabel(u)+'</div>';
       c.onclick=function(){ openUnit(u); };
+      var sb=el('button','share-btn'); sb.type='button'; sb.title='Share'; sb.setAttribute('aria-label','Share '+u.propertyName+' · Unit '+u.unitName); sb.innerHTML=SHARE_ICON;
+      sb.onclick=function(ev){ ev.stopPropagation(); shareListing(u.propertyId,u.unitId,u.propertyName+' · Unit '+u.unitName); };
+      c.appendChild(sb);
       c._u=u; if(IMPR_OBS) IMPR_OBS.observe(c);
       box.appendChild(c);
     });
@@ -882,7 +928,7 @@
     if(p.cancellationPolicy) tabs.push(['policy','Cancellation']);
     var panes={ about:about, reviews:reviews, map:map, policy:policy };
 
-    overlay.innerHTML='<div class="sheet"><div class="sheet-head"><h2>'+esc(p.name)+' · Unit '+esc(u.name||'')+'</h2><button class="x">&times;</button></div>'+
+    overlay.innerHTML='<div class="sheet"><div class="sheet-head"><h2>'+esc(p.name)+' · Unit '+esc(u.name||'')+'</h2><button type="button" class="share-h" aria-label="Share this stay">'+SHARE_ICON+'Share</button><button class="x">&times;</button></div>'+
       '<div class="sheet-body">'+gal+summary+'<div id="dateBar"></div>'+
       '<div class="d-tabs" role="tablist">'+tabs.map(function(t){ return '<button type="button" role="tab" data-tab="'+t[0]+'">'+esc(t[1])+'</button>'; }).join('')+'</div>'+
       tabs.map(function(t){ return '<div class="d-pane" data-pane="'+t[0]+'" hidden>'+panes[t[0]]+'</div>'; }).join('')+
@@ -893,6 +939,7 @@
     renderAsk(overlay.querySelector('#askBox'), p, u);
     overlay.querySelector('.x').onclick=function(){ host.innerHTML=''; };
     bindGalleries(overlay);
+    overlay.querySelector('.share-h').onclick=function(){ shareListing(p.id,u.id,p.name+' · Unit '+(u.name||'')); };
 
     // The map is drawn the first time its tab opens: Leaflet needs a visible box to size itself.
     DMAP=null;

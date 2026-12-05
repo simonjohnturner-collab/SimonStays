@@ -13,7 +13,7 @@ function guestOf(token) {
 
 const router = express.Router();
 
-const TYPES = new Set(['pageview', 'impression', 'view_listing', 'search', 'click', 'start_checkout', 'booking_placed', 'booked', 'request_sent', 'enquiry_sent', 'signup', 'signin']);
+const TYPES = new Set(['pageview', 'impression', 'view_listing', 'search', 'click', 'start_checkout', 'booking_placed', 'booked', 'request_sent', 'enquiry_sent', 'signup', 'signin', 'share']);
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|pingdom|preview|facebookexternalhit|whatsapp|telegram/i;
 const cut = (v, n) => (v == null || v === '' ? null : String(v).slice(0, n));
 const ID = /^[A-Za-z0-9-]{4,64}$/;
