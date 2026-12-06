@@ -734,29 +734,30 @@ tr.row-flash td, tr.row-flash th { animation: rowflash 2.2s ease; }
 .um-wrap { max-width:760px; margin:0 auto; padding:16px 18px 50px; }
 .um-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
 .um-head h3 { margin:0; }
-.um-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
-.um-weeks { display:flex; flex-direction:column; gap:4px; }
-/* One week row; booking bars are laid over it as single unbroken pieces. */
-.um-week { --um-gap:4px; --um-cw:calc((100% - 6 * var(--um-gap)) / 7); --um-bar-top:28px; --um-bar-h:22px; position:relative; gap:var(--um-gap); }
-.um-bar { position:absolute; z-index:2; top:var(--um-bar-top); height:var(--um-bar-h); background:#222; color:#fff; display:flex; align-items:center; padding:0 10px; box-sizing:border-box; overflow:hidden; cursor:pointer; }
+.um-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:0; }
+.um-weeks { display:flex; flex-direction:column; gap:8px; }
+/* One week row; booking bars are laid over it as single unbroken pieces.
+   Same look on laptop and phone (the phone only shrinks it, below). */
+.um-week { --um-gap:0px; --um-cw:calc((100% - 6 * var(--um-gap)) / 7); --um-bar-top:40px; --um-bar-h:26px; position:relative; gap:var(--um-gap); }
+.um-bar { position:absolute; z-index:2; top:var(--um-bar-top); height:var(--um-bar-h); background:#222; color:#fff; display:flex; align-items:center; padding:0 12px; box-sizing:border-box; overflow:hidden; cursor:pointer; }
 .um-bar.s { border-top-left-radius:999px; border-bottom-left-radius:999px; }
 .um-bar.e { border-top-right-radius:999px; border-bottom-right-radius:999px; }
 .um-bar.past { background:#8a8a8a; }
 .um-bar.owe { background:#b3261e; }
-.um-bar span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; font-weight:700; line-height:1; }
+.um-bar span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13px; font-weight:700; line-height:1; }
 .um-dows { margin-bottom:4px; }
-.um-dow { text-align:center; font-size:11px; color:var(--muted); font-weight:700; padding:2px 0; }
-.um-day { min-height:72px; border:1px solid var(--line); border-radius:8px; padding:4px 6px; cursor:pointer; background:#fff; display:flex; flex-direction:column; gap:2px; }
-.um-day.pad { border:0; background:transparent; cursor:default; }
-.um-day.free:hover { border-color:var(--green); }
-.um-day.booked { background:#fff; }
-.um-day.is-today .um-num { background:var(--green); color:#fff; border-radius:50%; }
-.um-num { font-size:12px; font-weight:700; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; }
-
-/* --- Month view: prices, selection, price bar --- */
+.um-dow { text-align:center; font-size:12px; color:var(--muted); font-weight:700; padding:2px 0; }
+.um-day { position:relative; min-height:92px; border:0; border-radius:10px; margin:0 3px; padding:6px 4px; cursor:pointer; background:#f4f4f4; display:flex; flex-direction:column; align-items:center; gap:2px; }
+.um-day.pad { background:transparent; cursor:default; }
 .um-day.free { justify-content:space-between; }
-.um-day.sel { border-color:var(--green); box-shadow:inset 0 0 0 2px rgba(26,122,58,.25); background:#eef6f0; }
-.um-price { font-size:11px; color:var(--muted); align-self:flex-end; }
+.um-day.free:hover { box-shadow:inset 0 0 0 2px #cfe6d6; }
+.um-day.booked { background:transparent; }
+.um-day.past.free { background:#fafafa; }
+.um-day.past .um-num { color:#9a9a9a; text-decoration:line-through; }
+.um-day.is-today .um-num { background:#e0115f; color:#fff; border-radius:50%; text-decoration:none; }
+.um-num { font-size:15px; font-weight:700; width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; }
+.um-day.sel { background:#e4f2e8; box-shadow:inset 0 0 0 2px var(--green); }
+.um-price { font-size:12px; color:var(--muted); text-align:center; line-height:1.15; }
 .um-price.ovr { color:var(--green-d); font-weight:700; }
 .um-pricebar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#eef6f0; border:1px solid #cfe6d6; border-radius:10px; padding:8px 12px; margin-bottom:12px; font-size:14px; }
 .um-pricebar .spacer { flex:1; }
@@ -1576,21 +1577,13 @@ button.bm-cancel:hover { background: #fdeaea; }
   .um-wrap { padding:10px 8px 80px; }
   .um-head h3 { font-size:22px; }
   .um-nav { font-size:22px; padding:4px 14px; }
-  .um-grid { gap:0; row-gap:6px; }
   .um-weeks { gap:6px; }
-  .um-week { --um-gap:0px; --um-bar-top:35px; --um-bar-h:22px; }
-  .um-day { position:relative; min-height:92px; border:0; border-radius:10px; margin:0 2px; background:#f4f4f4; padding:6px 2px; align-items:center; }
-  .um-day.pad { background:transparent; }
-  .um-day.free { justify-content:space-between; }
-  .um-num { font-size:15px; width:26px; height:26px; }
-  .um-day.is-today .um-num { background:#e0115f; }
-  .um-day.past.free { background:#fafafa; }
-  .um-day.past .um-num { color:#9a9a9a; text-decoration:line-through; }
-  .um-price { align-self:center; font-size:11px; line-height:1.15; text-align:center; }
-  .um-day.sel { background:#e4f2e8; box-shadow:inset 0 0 0 2px var(--green); }
-  /* booked nights: a continuous dark bar across the row */
-  .um-day.booked { background:transparent; }
+  .um-week { --um-bar-top:35px; --um-bar-h:22px; }
+  .um-day { margin:0 2px; padding:6px 2px; }
+  .um-num { width:26px; height:26px; }
+  .um-price { font-size:11px; }
   .um-bar { padding:0 8px; }
+  .um-bar span { font-size:12px; }
   .um-help { font-size:12px; }
   .um-pricebar { position:sticky; top:0; z-index:3; }
 }

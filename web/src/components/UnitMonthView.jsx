@@ -6,7 +6,9 @@ import BookingModal from './BookingModal.jsx';
 // A single-unit monthly calendar: click a unit number on the board to see just
 // that unit's bookings. Edit/create bookings in place, and select empty nights
 // to override their base price (rate-card price otherwise).
-const iso = (d) => d.toISOString().slice(0, 10);
+// Local calendar date (YYYY-MM-DD). Not toISOString(): in South Africa that
+// turns local midnight into the previous day, which shifted every box by one.
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const firstOfMonth = () => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d; };
 
 export default function UnitMonthView({ unit, propertyName, onClose, units = [], groups = [], cleaners = [], onBookingsChanged }) {
@@ -131,7 +133,7 @@ export default function UnitMonthView({ unit, propertyName, onClose, units = [],
           style={{ left: `calc(${at(n1, c1)} + ${inL}px)`, width: `calc(${at(n2 - n1, c2 - c1)} - ${inL + inR}px)` }}
           onClick={() => setEdit({ booking: b })}
           title={`${b.guestName || 'Booking'} · ${b.checkIn.slice(0, 10)} → ${b.checkOut.slice(0, 10)}`}>
-          <span>{b.guestName || '(guest)'}</span>
+          {n2 - n1 >= 1 && <span>{b.guestName || '(guest)'}</span>}{/* no name on a half-day stub */}
         </div>
       );
     });
