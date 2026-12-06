@@ -1728,3 +1728,20 @@ button.bm-cancel:hover { background: #fdeaea; }
   .hostnav-sections { flex:0 0 100%; width:100%; justify-content:space-between; padding-top:2px; }
   .hostnav-brand { font-size:20px; }
 }
+
+/* --- Board: each booking is one rounded bar laid over its row's day cells,
+   from mid check-in day to mid check-out day (changeover days don't overlap). --- */
+td.cell.bars-host { overflow: visible; }
+.stay-bar { position: absolute; z-index: 1; top: 50%; transform: translateY(-50%); height: 22px; box-sizing: border-box; background: #eaf3fc; border: 2px solid #9fc5e8; display: flex; align-items: center; overflow: hidden; cursor: pointer; text-align: left; }
+.stay-bar.s { border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
+.stay-bar.e { border-top-right-radius: 999px; border-bottom-right-radius: 999px; }
+.stay-bar.yellow { background: var(--yellow); border-color: #e6d98a; }
+.stay-bar.past { opacity: .65; }
+.stay-bar:hover { border-color: var(--green); }
+.stay-bar .src-tag { position: static; flex: 0 0 auto; margin-left: 5px; }
+.stay-bar.s .src-tag { margin-left: 8px; }
+.stay-bar .stay-name { position: static; padding: 0 8px 0 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cico.clean.after { left: 75%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); font-size: 13px; z-index: 2; }
+.cico.clean.after:hover { transform: translate(-50%, -50%) scale(1.3); }
+.cico.clean.turnover { left: 50%; top: 0; right: auto; bottom: auto; transform: translateX(-50%); font-size: 10px; z-index: 2; }
+.cico.clean.turnover:hover { transform: translateX(-50%) scale(1.3); }

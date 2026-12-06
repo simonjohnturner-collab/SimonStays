@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { range, ymd, weekday, dayMonth, isWeekend, today } from '../dates.js';
 
 // Where a booking came from, as a small letter in the block's top-left corner.
@@ -56,37 +56,23 @@ function coverage(bookings, defaultCleaner = null) {
   return map;
 }
 
-// Group the date cells into render items: a multi-night "stay" (consecutive
-// occupied nights of the same booking, merged into one block) or a single cell
-// (blue checkout day, or empty).
-function buildSegments(cov, dates, TODAY) {
-  const segs = [];
-  let i = 0;
-  while (i < dates.length) {
-    const c = cov[ymd(dates[i])];
-    const isStay = !!(c && c.name && !c.blue); // occupancy night, not a checkout cell
-    if (isStay) {
-      const bid = c.booking && c.booking.id;
-      let j = i, early = false, hasToday = false;
-      const insta = []; // { at: night index in this block, cleans }
-      while (j < dates.length) {
-        const kj = ymd(dates[j]);
-        const cj = cov[kj];
-        if (cj && cj.name && !cj.blue && cj.booking && cj.booking.id === bid) {
-          if (cj.insta && cj.insta.length) insta.push({ at: j - i, cleans: cj.insta });
-          if (cj.early) early = true;
-          if (kj === TODAY) hasToday = true;
-          j++;
-        } else break;
-      }
-      segs.push({ type: 'stay', len: j - i, c, insta, early, hasToday });
-      i = j;
-    } else {
-      segs.push({ type: 'cell', d: dates[i], c });
-      i++;
-    }
+// One bar per booking on a row, in day columns: from the middle of the check-in
+// day to the middle of the check-out day, so on a changeover day the two stays
+// meet with a gap instead of overlapping (as on the phone). Clipped to the
+// visible window, where that end is square. Day use fills its one day.
+function stayBars(bookings, keys) {
+  const first = keys[0], last = keys[keys.length - 1];
+  const out = [];
+  for (const b of bookings) {
+    if (b.status === 'cancelled') continue;
+    const ci = ymd(new Date(b.checkIn)), co = ymd(new Date(b.checkOut));
+    if (co < first || ci > last) continue;
+    const c1 = ci < first ? 0 : keys.indexOf(ci);
+    const c2 = co > last ? keys.length - 1 : keys.indexOf(co);
+    if (c1 < 0 || c2 < 0) continue;
+    out.push({ b, c1, c2, startsHere: ci >= first, endsHere: co <= last, dayUse: co <= ci });
   }
-  return segs;
+  return out;
 }
 
 export default function Board({ properties, bookingsByUnit, floatingBookings = [], start, days, focus, onNewBooking, onEditBooking, onOpenUnit, onAddUnit }) {
@@ -119,39 +105,71 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
     return () => clearTimeout(id);
   });
 
-  // Render a row's cells: multi-night stays become one bordered block with a
-  // sticky name; blue/empty days stay individual. u = the row's unit (null on a
-  // floating row, where empty cells aren't clickable-to-add).
-  function renderCells(cov, u) {
-    return buildSegments(cov, dates, TODAY).map((s, k) => {
-      if (s.type === 'stay') {
-        const c = s.c;
-        const cls = ['cell', 'stay'];
-        if (c.floating) cls.push('yellow');
-        if (s.hasToday) cls.push('has-today');
-        return (
-          <td key={k} colSpan={s.len} className={cls.join(' ')}
-            onClick={() => onEditBooking(c.booking, c.floating ? null : u)}
-            title={cellTitle(c) + (c.floating ? ' · FLOATING (does not block)' : '')}>
-            <SourceTag b={c.booking} />
-            <span className={`stay-name ${c.red ? 'red' : ''}`}>
-              {c.booking.status === 'pending' && <span className="badge-inline" title={c.booking.paymentStatus === 'paid' ? 'Marked paid, dates blocked. Press Confirm booking to confirm it and tell the guest' : "Awaiting payment — not confirmed, doesn't block the calendar"}>⏳ </span>}
-              {s.early && <span className="badge-inline" title="Early check-in">⏰ </span>}
-              {c.name}
-            </span>
-            {s.insta.map((x) => (
-              <span key={x.at} className="stay-broom" style={{ left: `calc(${((x.at + 0.5) * 100) / s.len}% - 8px)` }} title={instaTitle(x.cleans)}>🧹</span>
-            ))}
-          </td>
-        );
-      }
-      const c = s.c, d = s.d, key = ymd(d);
+  // Where each date column sits (from the header), so booking bars can be laid
+  // over a row's day cells. Re-measured when the window or the table changes.
+  const keys = useMemo(() => dates.map(ymd), [dates]);
+  const headRef = useRef(null);
+  const [cols, setCols] = useState(null); // [{ x, w }] relative to the first date column
+  useLayoutEffect(() => {
+    const tr = headRef.current;
+    if (!tr) return;
+    const measure = () => {
+      const ths = [...tr.querySelectorAll('th.dcol')];
+      if (!ths.length) return;
+      const x0 = ths[0].offsetLeft;
+      const next = ths.map((th) => ({ x: th.offsetLeft - x0, w: th.offsetWidth }));
+      setCols((prev) => (prev && prev.length === next.length && prev.every((c, i) => c.x === next[i].x && c.w === next[i].w) ? prev : next));
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(tr);
+    return () => ro && ro.disconnect();
+  }, [keys, properties]);
+
+  // A row: one cell per day (checkout colour + broom, today, click to add),
+  // with each booking drawn over them as one unbroken rounded bar.
+  // u = the row's unit (null on a floating row: empty cells don't add).
+  function renderCells(cov, u, bookings) {
+    const bars = cols ? stayBars(bookings, keys).map(({ b, c1, c2, startsHere, endsHere, dayUse }) => {
+      const GAP = 2; // half the gap between back-to-back stays
+      const left = cols[c1].x + (dayUse || !startsHere ? 0 : cols[c1].w / 2 + GAP);
+      const right = cols[c2].x + (dayUse || !endsHere ? cols[c2].w : cols[c2].w / 2 - GAP);
+      const c = { name: b.guestName || (b.source === 'manual' ? '(guest)' : 'Booked'), red: !b.paid, booking: b };
+      const floating = b.status === 'floating';
+      const cls = ['stay-bar'];
+      if (startsHere || dayUse) cls.push('s');
+      if (endsHere || dayUse) cls.push('e');
+      if (floating) cls.push('yellow');
+      if (ymd(new Date(b.checkOut)) < TODAY) cls.push('past');
+      const insta = b.status === 'confirmed' ? (b.cleans || []).filter((cl) => cl.date) : [];
+      return (
+        <div key={b.id} className={cls.join(' ')} style={{ left, width: Math.max(8, right - left) }}
+          onClick={(e) => { e.stopPropagation(); onEditBooking(b, floating ? null : u); }}
+          title={cellTitle(c) + (floating ? ' · FLOATING (does not block)' : '')}>
+          <SourceTag b={b} />
+          <span className={`stay-name ${c.red ? 'red' : ''}`}>
+            {b.status === 'pending' && <span className="badge-inline" title={b.paymentStatus === 'paid' ? 'Marked paid, dates blocked. Press Confirm booking to confirm it and tell the guest' : "Awaiting payment — not confirmed, doesn't block the calendar"}>⏳ </span>}
+            {b.earlyCheckIn && startsHere && <span className="badge-inline" title="Early check-in">⏰ </span>}
+            {c.name}
+          </span>
+          {insta.map((cl, i) => {
+            const k = keys.indexOf(ymd(new Date(cl.date)));
+            if (k < 0) return null;
+            return <span key={i} className="stay-broom" style={{ left: cols[k].x + cols[k].w / 2 - left - 8 }} title={instaTitle([{ cleaner: cl.cleaner || u?.defaultCleaner, paymentMethod: cl.paymentMethod }])}>🧹</span>;
+          })}
+        </div>
+      );
+    }) : null;
+
+    return dates.map((d, i) => {
+      const key = keys[i];
+      const c = cov[key];
       const hasGuest = !!(c && c.name);
       const cls = ['cell'];
+      if (i === 0) cls.push('bars-host');
       if (isWeekend(d)) cls.push('weekend');
       if (key === TODAY) cls.push('today');
       if (c?.blue) cls.push('blue');
-      if (c?.floating) cls.push('yellow');
       if (c?.early) cls.push('early');
       if (c?.blue && c?.lateCheckout) cls.push('late');
       if (c?.blue && !c?.cleanerCheckout) cls.push('needs-cleaner');
@@ -159,12 +177,10 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
         <td key={key} className={cls.join(' ')}
           onClick={() => (hasGuest ? onEditBooking(c.booking, c.floating ? null : u) : (u ? onNewBooking(u) : null))}
           title={hasGuest ? cellTitle(c) : c?.blue ? 'Checkout — clean needed · free for a new check-in' : (u ? 'Click to add a booking' : '')}>
-          {c?.early && <span className="badge early" title="Early check-in">⏰</span>}
-          {hasGuest && <span className={c.red ? 'name red' : 'name'}>{c.name}</span>}
-          {c?.insta?.length > 0 && <span className="cico insta" title={instaTitle(c.insta)}>🧹</span>}
+          {i === 0 && bars}
           {c?.blue && (
             <span
-              className={`cico clean ${c.cleanerCheckout ? '' : 'unassigned'} ${hasGuest ? '' : 'centered'}`}
+              className={`cico clean ${c.cleanerCheckout ? '' : 'unassigned'} ${hasGuest ? 'turnover' : 'after'}`}
               title={(c.cleanerCheckout ? `Checkout clean: ${c.cleanerCheckout}` : 'Checkout clean — click to assign a cleaner')
                 + (c.lateCheckout ? '\n⏰ Late checkout' : '')}
               onClick={(e) => { e.stopPropagation(); onEditBooking(c.checkoutBooking, u); }}
@@ -206,10 +222,10 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
     <div className="board-scroll">
       <table className="board">
         <thead>
-          <tr>
+          <tr ref={headRef}>
             <th className="corner" colSpan={2}>Unit</th>
             {dates.map((d) => (
-              <th key={ymd(d)} className={`${isWeekend(d) ? 'weekend' : ''}${ymd(d) === TODAY ? ' today' : ''}`}>
+              <th key={ymd(d)} className={`dcol${isWeekend(d) ? ' weekend' : ''}${ymd(d) === TODAY ? ' today' : ''}`}>
                 <div className="wd">{weekday(d)}</div>
                 <div className="dm">{dayMonth(d)}</div>
               </th>
@@ -230,14 +246,15 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
                 </tr>
               );
             }
-            const cov = coverage([...(bookingsByUnit[u.id] || []), ...(placedByUnit[u.id] || [])], u.defaultCleaner || null);
+            const list = [...(bookingsByUnit[u.id] || []), ...(placedByUnit[u.id] || [])];
+            const cov = coverage(list, u.defaultCleaner || null);
             return (
               <tr key={u.id} id={`urow-${u.id}`}>
                 <th className={`prop-cell ${first ? 'sep' : ''}`}>{first ? u.propertyName : ''}</th>
                 <th className="unit-cell">
                   <button className="unit-link" onClick={() => onOpenUnit(u)} title="Channels & feed">{u.name}</button>
                 </th>
-                {renderCells(cov, u)}
+                {renderCells(cov, u, list)}
               </tr>
             );
           })}
@@ -247,13 +264,14 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
           )}
           {unplaced.map((b) => {
             const cov = coverage([b]);
+            const list = [b];
             return (
               <tr key={b.id} id={`frow-${b.id}`}>
                 <th className="prop-cell">Floating</th>
                 <th className="unit-cell">
                   <button className="unit-link" onClick={() => onEditBooking(b, null)}>{b.guestName || '(guest)'}</button>
                 </th>
-                {renderCells(cov, null)}
+                {renderCells(cov, null, list)}
               </tr>
             );
           })}
