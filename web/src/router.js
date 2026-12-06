@@ -5,6 +5,7 @@
 // the move, still at the old static site's root. BASE is whichever prefix this
 // copy runs under; routes inside the app are written without it ("/calendar").
 import { useEffect, useState } from 'react';
+import { isStale } from './appVersion.js';
 
 export const BASE = window.location.pathname.startsWith('/hosting') ? '/hosting' : '';
 
@@ -17,6 +18,7 @@ export function currentPath() {
 export function navigate(to, { replace = false } = {}) {
   const url = BASE + (to.startsWith('/') ? to : '/' + to);
   if (url === window.location.pathname + window.location.search) return;
+  if (isStale()) { window.location[replace ? 'replace' : 'assign'](url); return; } // a newer deploy is live: load it
   window.history[replace ? 'replaceState' : 'pushState'](null, '', url);
   window.dispatchEvent(new Event('ss:navigate'));
   window.scrollTo(0, 0);
