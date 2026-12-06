@@ -80,33 +80,62 @@ export default function UnitMonthView({ unit, propertyName, onClose, units = [],
 
   async function onSaved() { setEdit(null); await load(); onBookingsChanged && onBookingsChanged(); }
 
-  const cells = [];
-  for (let i = 0; i < startDow; i++) cells.push(<div key={'p' + i} className="um-day pad" />);
-  for (let day = 1; day <= days; day++) {
-    const ds = iso(new Date(y, mo, day));
-    const b = nights[ds];
-    const isCheckIn = b && b.checkIn.slice(0, 10) === ds;
-    // For the phone layout: where each booking bar starts/ends on a row.
-    const dow = (startDow + day - 1) % 7;
-    const barS = b && (isCheckIn || dow === 0 || day === 1);
-    const barE = b && (nights[iso(new Date(y, mo, day + 1))] !== b || dow === 6 || day === days);
-    const isPast = ds < todayISO;
-    const nr = rates[ds];
-    const selected = sel.has(ds);
-    cells.push(
-      <div key={ds}
-        className={`um-day ${b ? 'booked' : 'free'} ${selected ? 'sel' : ''} ${ds === todayISO ? 'is-today' : ''}${barS ? ' bs' : ''}${barE ? ' be' : ''}${isPast ? ' past' : ''}${isRed(b) ? ' owe' : ''}`}
-        onClick={() => (b ? setEdit({ booking: b }) : toggle(ds))}
-        title={b ? `${b.guestName || 'Booking'} · ${b.checkIn.slice(0, 10)} → ${b.checkOut.slice(0, 10)}` : (selected ? 'Selected — set a price below' : 'Click to select this night')}>
-        <span className="um-num">{day}</span>
-        {cleanDays[ds] && <span className="um-clean" title={cleanDays[ds].join('\n')}>🧹</span>}
-        {b ? (
-          isCheckIn || (barS && day === 1) ? <span className={`um-guest ${isRed(b) ? 'owing' : ''}`}>{b.guestName || '(guest)'}</span> : <span className="um-cont">•</span>
-        ) : (
-          nr && nr.cents != null ? <span className={`um-price ${nr.overridden ? 'ovr' : ''}`}>{fmtR(nr.cents)}</span> : null
-        )}
-      </div>
-    );
+  // Day slots for the month, padded to whole weeks (null = outside the month).
+  const slots = [];
+  for (let i = 0; i < startDow; i++) slots.push(null);
+  for (let day = 1; day <= days; day++) slots.push({ day, ds: iso(new Date(y, mo, day)) });
+  while (slots.length % 7) slots.push(null);
+
+  // Each booking is one unbroken bar per week row, from the middle of the
+  // check-in day to the middle of the check-out day (rounded at both). A stay
+  // that runs past Saturday carries on, square-ended, on the next row.
+  const dsOf = (v) => iso(new Date(v.slice(0, 10) + 'T00:00:00'));
+  const stays = (bookings || []).map((b) => ({ b, ci: dsOf(b.checkIn), co: dsOf(b.checkOut) }));
+  const at = (n, c) => `calc(${n} * var(--um-cw) + ${c} * var(--um-gap))`;
+
+  const weeks = [];
+  for (let w = 0; w < slots.length / 7; w++) {
+    const row = slots.slice(w * 7, w * 7 + 7);
+    const cells = row.map((sl, col) => {
+      if (!sl) return <div key={'p' + w + '-' + col} className="um-day pad" />;
+      const { day, ds } = sl;
+      const b = nights[ds];
+      const isPast = ds < todayISO;
+      const nr = rates[ds];
+      const selected = sel.has(ds);
+      return (
+        <div key={ds}
+          className={`um-day ${b ? 'booked' : 'free'} ${selected ? 'sel' : ''} ${ds === todayISO ? 'is-today' : ''}${isPast ? ' past' : ''}`}
+          onClick={() => (b ? setEdit({ booking: b }) : toggle(ds))}
+          title={b ? `${b.guestName || 'Booking'} · ${b.checkIn.slice(0, 10)} → ${b.checkOut.slice(0, 10)}` : (selected ? 'Selected — set a price below' : 'Click to select this night')}>
+          <span className="um-num">{day}</span>
+          {cleanDays[ds] && <span className="um-clean" title={cleanDays[ds].join('\n')}>🧹</span>}
+          {!b && nr && nr.cents != null ? <span className={`um-price ${nr.overridden ? 'ovr' : ''}`}>{fmtR(nr.cents)}</span> : null}
+        </div>
+      );
+    });
+    const bars = [];
+    stays.forEach(({ b, ci, co }) => {
+      const cols = [];
+      row.forEach((sl, col) => { if (sl && sl.ds >= ci && sl.ds <= co) cols.push(col); });
+      if (!cols.length) return;
+      const c1 = cols[0], c2 = cols[cols.length - 1];
+      const startsHere = row[c1].ds === ci, endsHere = row[c2].ds === co;
+      // Bar edges in column units: .5 = middle of a day, whole = its edge.
+      let n1 = c1 + (startsHere ? 0.5 : 0), n2 = c2 + (endsHere ? 0.5 : 1);
+      if (co <= ci) { n1 = c1; n2 = c1 + 1; } // same-day use: fill the day
+      const inL = startsHere ? 3 : 0, inR = endsHere ? 3 : 0; // gap between back-to-back stays
+      const cls = `um-bar${startsHere ? ' s' : ''}${endsHere ? ' e' : ''}${co < todayISO ? ' past' : ''}${isRed(b) ? ' owe' : ''}`;
+      bars.push(
+        <div key={'bar' + b.id + '-' + w} className={cls} role="button"
+          style={{ left: `calc(${at(n1, c1)} + ${inL}px)`, width: `calc(${at(n2 - n1, c2 - c1)} - ${inL + inR}px)` }}
+          onClick={() => setEdit({ booking: b })}
+          title={`${b.guestName || 'Booking'} · ${b.checkIn.slice(0, 10)} → ${b.checkOut.slice(0, 10)}`}>
+          <span>{b.guestName || '(guest)'}</span>
+        </div>
+      );
+    });
+    weeks.push(<div key={'w' + w} className="um-grid um-week">{cells}{bars}</div>);
   }
 
   return (
@@ -141,7 +170,7 @@ export default function UnitMonthView({ unit, propertyName, onClose, units = [],
         {!bookings ? <p className="muted small">Loading…</p> : (
           <>
             <div className="um-grid um-dows">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <div key={d} className="um-dow">{d}</div>)}</div>
-            <div className="um-grid">{cells}</div>
+            <div className="um-weeks">{weeks}</div>
             <p className="muted small um-help" style={{ marginTop: 10 }}>
               Click a <b>booked</b> day to edit it, or <b>＋ Booking</b> to add one. Click <b>empty</b> days to select them, then set a custom base price (overrides the rate card for those nights only — cleaning, deposit &amp; fees are unchanged).
               {!hasPricing && <> This unit has no pricing group, so rate-card prices aren’t shown.</>}

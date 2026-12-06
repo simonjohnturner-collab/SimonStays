@@ -735,17 +735,23 @@ tr.row-flash td, tr.row-flash th { animation: rowflash 2.2s ease; }
 .um-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
 .um-head h3 { margin:0; }
 .um-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+.um-weeks { display:flex; flex-direction:column; gap:4px; }
+/* One week row; booking bars are laid over it as single unbroken pieces. */
+.um-week { --um-gap:4px; --um-cw:calc((100% - 6 * var(--um-gap)) / 7); --um-bar-top:28px; --um-bar-h:22px; position:relative; gap:var(--um-gap); }
+.um-bar { position:absolute; z-index:2; top:var(--um-bar-top); height:var(--um-bar-h); background:#222; color:#fff; display:flex; align-items:center; padding:0 10px; box-sizing:border-box; overflow:hidden; cursor:pointer; }
+.um-bar.s { border-top-left-radius:999px; border-bottom-left-radius:999px; }
+.um-bar.e { border-top-right-radius:999px; border-bottom-right-radius:999px; }
+.um-bar.past { background:#8a8a8a; }
+.um-bar.owe { background:#b3261e; }
+.um-bar span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; font-weight:700; line-height:1; }
 .um-dows { margin-bottom:4px; }
 .um-dow { text-align:center; font-size:11px; color:var(--muted); font-weight:700; padding:2px 0; }
-.um-day { min-height:64px; border:1px solid var(--line); border-radius:8px; padding:4px 6px; cursor:pointer; background:#fff; display:flex; flex-direction:column; gap:2px; }
+.um-day { min-height:72px; border:1px solid var(--line); border-radius:8px; padding:4px 6px; cursor:pointer; background:#fff; display:flex; flex-direction:column; gap:2px; }
 .um-day.pad { border:0; background:transparent; cursor:default; }
 .um-day.free:hover { border-color:var(--green); }
-.um-day.booked { background:var(--blue); border-color:#8fb8dd; }
+.um-day.booked { background:#fff; }
 .um-day.is-today .um-num { background:var(--green); color:#fff; border-radius:50%; }
 .um-num { font-size:12px; font-weight:700; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; }
-.um-guest { font-size:12px; font-weight:600; line-height:1.15; overflow:hidden; }
-.um-guest.owing { color:var(--red); }
-.um-cont { color:#4d739e; font-size:12px; }
 
 /* --- Month view: prices, selection, price bar --- */
 .um-day.free { justify-content:space-between; }
@@ -1571,25 +1577,20 @@ button.bm-cancel:hover { background: #fdeaea; }
   .um-head h3 { font-size:22px; }
   .um-nav { font-size:22px; padding:4px 14px; }
   .um-grid { gap:0; row-gap:6px; }
-  .um-day { position:relative; min-height:78px; border:0; border-radius:10px; margin:0 2px; background:#f4f4f4; padding:6px 2px; align-items:center; }
+  .um-weeks { gap:6px; }
+  .um-week { --um-gap:0px; --um-bar-top:35px; --um-bar-h:22px; }
+  .um-day { position:relative; min-height:92px; border:0; border-radius:10px; margin:0 2px; background:#f4f4f4; padding:6px 2px; align-items:center; }
   .um-day.pad { background:transparent; }
-  .um-day.free { justify-content:flex-start; gap:10px; }
-  .um-num { font-size:15px; width:28px; height:28px; }
+  .um-day.free { justify-content:space-between; }
+  .um-num { font-size:15px; width:26px; height:26px; }
   .um-day.is-today .um-num { background:#e0115f; }
   .um-day.past.free { background:#fafafa; }
   .um-day.past .um-num { color:#9a9a9a; text-decoration:line-through; }
-  .um-price { align-self:center; font-size:12px; }
+  .um-price { align-self:center; font-size:11px; line-height:1.15; text-align:center; }
   .um-day.sel { background:#e4f2e8; box-shadow:inset 0 0 0 2px var(--green); }
   /* booked nights: a continuous dark bar across the row */
-  .um-day.booked { background:transparent; margin:0; border-radius:0; }
-  .um-day.booked::after { content:''; position:absolute; left:0; right:0; top:42px; height:28px; background:#222; }
-  .um-day.booked.past::after { background:#8a8a8a; }
-  .um-day.booked.owe::after { background:#b3261e; }
-  .um-day.booked.bs::after { left:6px; border-radius:14px 0 0 14px; }
-  .um-day.booked.be::after { right:6px; border-radius:0 14px 14px 0; }
-  .um-day.booked.bs.be::after { border-radius:14px; }
-  .um-day.booked .um-cont { display:none; }
-  .um-guest, .um-guest.owing { position:absolute; z-index:1; left:12px; top:42px; height:28px; line-height:28px; color:#fff; white-space:nowrap; font-size:13px; font-weight:700; pointer-events:none; }
+  .um-day.booked { background:transparent; }
+  .um-bar { padding:0 8px; }
   .um-help { font-size:12px; }
   .um-pricebar { position:sticky; top:0; z-index:3; }
 }
