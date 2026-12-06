@@ -383,6 +383,7 @@ model Property {
   parkingBays  Int?    // number of bays
   parkingNotes String? // where they are
   cancellationPolicy String? // shown on the shopfront; falls back to the standard policy
+  houseRules     String? // the host's house rules, shown to guests on the listing
   cleanRateCents Int?    // what a cleaner is paid per checkout clean here (the day's fee), in cents
   bookingMode    String  @default("instant") // instant | rated (instant for guests rated 5 stars by hosts, else a request) | request (host approves every booking)
   // ---- Township Stays: kind 'township' is a longer rental listed on /township,

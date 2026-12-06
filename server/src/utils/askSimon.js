@@ -81,6 +81,7 @@ async function factsFor(propertyId, unitId) {
     line('Backup water', p.backupWater),
     line('Parking bays', p.parkingBays),
     line('Parking', p.parkingNotes),
+    line('House rules', p.houseRules),
     line('Cancellation policy', p.cancellationPolicy || DEFAULT_CANCELLATION_POLICY),
   ];
   for (const u of p.units) {

@@ -923,11 +923,13 @@
 
     var map='<div class="note">📍 '+esc(p.address||'Location shared on booking')+'</div><div id="detailMap" class="detail-map"></div>';
     var policy='<div class="desc policy">'+esc(p.cancellationPolicy||'')+'</div>';
+    var rules='<div class="desc policy">'+esc(p.houseRules||'')+'</div>';
 
     var tabs=[['about','About'],['reviews','Reviews'+((pr&&pr.count)?' ('+pr.count+')':'')]];
     if(hasLoc) tabs.push(['map','Map']);
+    if(p.houseRules) tabs.push(['rules','House rules']);
     if(p.cancellationPolicy) tabs.push(['policy','Cancellation']);
-    var panes={ about:about, reviews:reviews, map:map, policy:policy };
+    var panes={ about:about, reviews:reviews, map:map, rules:rules, policy:policy };
 
     overlay.innerHTML='<div class="sheet"><div class="sheet-head"><h2>'+esc(p.name)+' · Unit '+esc(u.name||'')+'</h2><button type="button" class="share-h" aria-label="Share this stay">'+SHARE_ICON+'Share</button><button class="x">&times;</button></div>'+
       '<div class="sheet-body">'+gal+summary+'<div id="dateBar"></div>'+

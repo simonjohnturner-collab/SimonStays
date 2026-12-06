@@ -6,7 +6,7 @@ import { navigate } from '../router.js';
 // off from what's set up, and links to where it's done. Hidden once every
 // required step is done, or when the host closes it.
 const GUIDE = 'https://simonstays.co.za/host/guide';
-const HIDE_KEY = 'ss_onboarding_hidden';
+const HIDE_KEY = 'ss_onboarding_hidden_v2'; // bumped when steps are added, so hosts who closed it see the new ones
 
 export default function GettingStarted() {
   const [data, setData] = useState(null);

@@ -189,6 +189,7 @@ router.get('/properties/:id', async (req, res, next) => {
         reviews: await require('../utils/ratings').propertyReviews(p.id), // latest written reviews
         latitude: p.latitude ?? null, longitude: p.longitude ?? null,
         cancellationPolicy: p.cancellationPolicy || DEFAULT_CANCELLATION_POLICY,
+        houseRules: p.houseRules || null,
         bookingMode: require('../utils/bookingMode').modeOf(p), // instant | rated | request
         photos: p.photos.map((ph) => ({ id: ph.id })),
         units: p.units.map((u) => ({

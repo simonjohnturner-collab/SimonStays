@@ -191,6 +191,7 @@ export default function ListingsView({ onClose }) {
       name: p.name, address: p.address || '', description: p.description || '',
       latitude: p.latitude ?? null, longitude: p.longitude ?? null,
       cancellationPolicy: p.cancellationPolicy ?? '',
+      houseRules: p.houseRules ?? '',
       defaultCleaner: p.defaultCleaner || '',
       bookingMode: p.bookingMode || 'instant',
       ...(p.kind === 'township' ? {
@@ -529,6 +530,13 @@ export default function ListingsView({ onClose }) {
                     </select>
                     {p.defaultCleaner && !cleanerNames.includes(p.defaultCleaner) && <div className="muted small">⚠️ {p.defaultCleaner} isn’t in your Service Providers, so they won’t get WhatsApp reminders.</div>}
                     {!cleanerNames.length && <div className="muted small">Add your cleaners (with their phone numbers) under Service providers first.</div>}
+                  </div>
+
+                  <div className="attr-section">
+                    <div className="attr-head">House rules <span className="muted small">— shown to guests on SimonStays</span></div>
+                    <textarea className="listing-desc" rows={4} placeholder={'e.g. No smoking inside\nNo parties or events\nQuiet after 22:00\nNo extra guests without asking'}
+                      value={p.houseRules || ''}
+                      onChange={(e) => editProp(p.id, { houseRules: e.target.value })} onBlur={() => autoSaveProp(p)} />
                   </div>
 
                   <div className="attr-section">
