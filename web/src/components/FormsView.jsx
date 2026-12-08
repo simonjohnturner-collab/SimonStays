@@ -1,4 +1,5 @@
 import GuestReports from './GuestReports.jsx';
+import PhotoViewer from './PhotoViewer.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, photoUrl, formLink } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -65,6 +66,14 @@ function Thumb({ ph, onOpen, picking, picked, onPick }) {
       {picking && <span className="thumb-tick">{picked ? '✓' : ''}</span>}
     </button>
   );
+}
+
+// A report's photos in the order they're shown: grouped by question, in the
+// order each question first appears (so the viewer's arrows follow the page).
+function inScreenOrder(photos) {
+  const g = new Map();
+  photos.forEach((p) => { const k = p.fieldId || ''; if (!g.has(k)) g.set(k, []); g.get(k).push(p); });
+  return [...g.values()].flat();
 }
 
 // Fetch a photo's bytes as a File with a readable name (property-unit-type-date-N.jpg).
@@ -140,7 +149,7 @@ function Submissions({ properties, labelById, forms, initialSubmissionId, onBack
   const [q, setQ] = useState('');
   const [rows, setRows] = useState(null);
   const [sel, setSel] = useState(null); // full submission
-  const [zoom, setZoom] = useState(null); // photo url open in the lightbox
+  const [zoom, setZoom] = useState(null); // { urls, i }: photos open in the viewer
   const [selMode, setSelMode] = useState(false); // bulk-select on/off
   const [picked, setPicked] = useState(() => new Set()); // ids ticked for deletion
   const [busy, setBusy] = useState(false);
@@ -192,7 +201,7 @@ function Submissions({ properties, labelById, forms, initialSubmissionId, onBack
   }
 
   useEffect(() => {
-    if (!zoom) return;
+    if (!zoom || zoom.urls) return; // the photo viewer handles its own keys
     const onKey = (e) => { if (e.key === 'Escape') setZoom(null); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -363,7 +372,7 @@ function Submissions({ properties, labelById, forms, initialSubmissionId, onBack
             </div>
 
             <div id="secjump-purchases">
-              <GuestReports reports={sel.guestReports} onOpen={(id) => open(id)} />
+              <GuestReports reports={sel.guestReports} onOpen={(id) => open(id)} onZoom={(id, list) => setZoom({ urls: list.map((p) => photoUrl(p.id)), i: Math.max(0, list.findIndex((p) => p.id === id)) })} />
               <PurchaseSummaryCard sub={sel} onUpdate={(patch) => setSel((x) => (x ? { ...x, ...patch } : x))} />
             </div>
 
@@ -377,7 +386,7 @@ function Submissions({ properties, labelById, forms, initialSubmissionId, onBack
               (sel.photos || []).forEach((ph) => { const k = ph.fieldId || ''; (byField[k] = byField[k] || []).push(ph); });
               const Gallery = ({ photos }) => (
                 <div className="sub-photo-grid">
-                  {photos.map((ph) => <Thumb key={ph.id} ph={ph} onOpen={(u) => setZoom(u || photoUrl(ph.id))}
+                  {photos.map((ph) => <Thumb key={ph.id} ph={ph} onOpen={() => { const all = inScreenOrder(sel.photos || []); setZoom({ urls: all.map((p) => photoUrl(p.id) + '?v=2'), i: Math.max(0, all.findIndex((p) => p.id === ph.id)) }); }}
                     picking={!!photoPick} picked={!!photoPick?.has(ph.id)} onPick={togglePhoto} />)}
                 </div>
               );
@@ -584,7 +593,8 @@ function Submissions({ properties, labelById, forms, initialSubmissionId, onBack
     {history && sel && (
       <UnitHistory sub={sel} forms={forms} labelById={labelById} onOpen={open} onZoom={setZoom} onClose={() => setHistory(false)} />
     )}
-    {zoom && (
+    {zoom && zoom.urls && <PhotoViewer urls={zoom.urls} index={zoom.i} onClose={() => setZoom(null)} />}
+    {zoom && !zoom.urls && (
       <div className="img-lightbox" onClick={() => setZoom(null)}>
         <button className="img-lightbox-close" onClick={() => setZoom(null)} aria-label="Close image">×</button>
         <img src={zoom} alt="" onClick={(e) => e.stopPropagation()} />
@@ -692,7 +702,7 @@ function UnitHistory({ sub, forms, labelById, onOpen, onZoom, onClose }) {
 
   useEffect(() => {
     // Esc closes a zoomed photo first, then this panel.
-    const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('.img-lightbox')) onClose(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('.img-lightbox, .pv')) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
@@ -800,7 +810,7 @@ function UnitHistory({ sub, forms, labelById, onOpen, onZoom, onClose }) {
                           <td key={s.id} className={s.id === sub.id ? 'uh-this' : ''}>
                             {ph.length ? (
                               <span className="uh-thumbs">
-                                {ph.slice(0, 3).map((p) => <img key={p.id} src={photoUrl(p.id) + '?w=200&v=2'} alt="" loading="lazy" onClick={() => onZoom(photoUrl(p.id) + '?v=2')} />)}
+                                {ph.slice(0, 3).map((p) => <img key={p.id} src={photoUrl(p.id) + '?w=200&v=2'} alt="" loading="lazy" onClick={() => onZoom({ urls: ph.map((x) => photoUrl(x.id) + '?v=2'), i: ph.indexOf(p) })} />)}
                                 {ph.length > 3 && <span className="muted small">+{ph.length - 3}</span>}
                               </span>
                             ) : <span className="muted">—</span>}

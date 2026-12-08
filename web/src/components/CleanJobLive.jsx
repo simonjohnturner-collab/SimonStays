@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, photoUrl } from '../api.js';
 import GuestReports from './GuestReports.jsx';
+import PhotoViewer from './PhotoViewer.jsx';
 
 // One clean, live, as the cleaner fills in her report (from the Cleaners tab):
 // arrival, every question with her answer (typed answers also in English), photos
@@ -14,7 +15,7 @@ const GUESTS = { no: 'No guests there', packing: 'Guests still there, packing to
 export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
-  const [zoom, setZoom] = useState(null);
+  const [zoom, setZoom] = useState(null); // { ids, i }: photos open in the viewer
   useEffect(() => {
     let live = true;
     const load = () => api.cleaningJob(jobKey).then((x) => { if (live) { setD(x); setErr(''); } }).catch((e) => { if (live) setErr((e.data && e.data.message) || e.message); });
@@ -37,7 +38,7 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
   (d.followups || []).forEach((f) => { (fusBy[f.fieldId || ''] = fusBy[f.fieldId || ''] || []).push(f); });
   const general = fusBy[''] || [];
   const thumbs = (list) => (list && list.length ? (
-    <div className="cl-thumbs">{list.map((p) => <button key={p.id} type="button" onClick={() => setZoom(p.id)}><img src={`${photoUrl(p.id)}?w=320`} alt="" loading="lazy" /></button>)}</div>
+    <div className="cl-thumbs">{list.map((p) => <button key={p.id} type="button" onClick={() => { const all = Object.values(photosBy).flat(); setZoom({ ids: all.map((x) => x.id), i: Math.max(0, all.indexOf(p)) }); }}><img src={`${photoUrl(p.id)}?w=320`} alt="" loading="lazy" /></button>)}</div>
   ) : null);
   const followup = (f) => (f.kind === 'help' ? (
     <div key={f.id} className="cl-fu cl-help">
@@ -91,7 +92,7 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
           {d.submissionId && <button className="mini" onClick={() => onOpenReport(d.submissionId, j.date)}>Open the submitted report →</button>}
         </section>
 
-        <GuestReports reports={d.guestReports} onZoom={setZoom} onOpen={(id) => onOpenReport(id, j.date)} />
+        <GuestReports reports={d.guestReports} onZoom={(id, list) => setZoom({ ids: list.map((x) => x.id), i: Math.max(0, list.findIndex((x) => x.id === id)) })} onOpen={(id) => onOpenReport(id, j.date)} />
         {general.length > 0 && <section className="cl-card">{general.map(followup)}</section>}
 
         {!draft.sections ? <p className="muted">She hasn’t started the report yet.</p> : draft.sections.map((s, si) => {
@@ -130,7 +131,7 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
           </section>
         )}
       </div>
-      {zoom && <div className="cl-zoom" onClick={() => setZoom(null)}><img src={photoUrl(zoom)} alt="" /></div>}
+      {zoom && <PhotoViewer urls={zoom.ids.map((id) => photoUrl(id))} index={zoom.i} onClose={() => setZoom(null)} />}
     </div>
   );
 }

@@ -16,7 +16,7 @@ export default function GuestReports({ reports, onOpen, onZoom }) {
           {r.photos && r.photos.length > 0 && (
             <div className="gr-thumbs">
               {r.photos.map((p) => (
-                <button key={p.id} type="button" onClick={() => (onZoom ? onZoom(p.id) : window.open(photoUrl(p.id), '_blank'))}>
+                <button key={p.id} type="button" onClick={() => (onZoom ? onZoom(p.id, r.photos) : window.open(photoUrl(p.id), '_blank'))}>
                   <img src={`${photoUrl(p.id)}?w=320`} alt="" loading="lazy" />
                 </button>
               ))}
