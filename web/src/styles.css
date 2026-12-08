@@ -1732,7 +1732,7 @@ button.bm-cancel:hover { background: #fdeaea; }
 /* --- Board: each booking is one rounded bar laid over its row's day cells,
    from mid check-in day to mid check-out day (changeover days don't overlap). --- */
 td.cell.bars-host { overflow: visible; }
-.stay-bar { position: absolute; z-index: 1; top: 50%; transform: translateY(-50%); height: 22px; box-sizing: border-box; background: #eaf3fc; border: 2px solid #9fc5e8; display: flex; align-items: center; overflow: hidden; cursor: pointer; text-align: left; }
+.stay-bar { position: absolute; z-index: 1; top: 50%; transform: translateY(-50%); height: 22px; box-sizing: border-box; background: #eaf3fc; border: 2px solid #9fc5e8; display: flex; align-items: center; overflow: visible; cursor: pointer; text-align: left; }
 .stay-bar.s { border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
 .stay-bar.e { border-top-right-radius: 999px; border-bottom-right-radius: 999px; }
 .stay-bar.yellow { background: var(--yellow); border-color: #e6d98a; }
@@ -1762,3 +1762,12 @@ td.cell.bars-host { overflow: visible; }
   .pv-nav.prev { left:calc(50% - 64px); }
   .pv-nav.next { right:calc(50% - 64px); }
 }
+/* The checkout clean: the bar's rounded end on the checkout day holds the broom;
+   red outline on just that end while no cleaner is allocated; purple = late checkout. */
+.stay-bar .bar-end { position: absolute; top: -2px; bottom: -2px; right: -2px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1; border: 2px solid #9fc5e8; border-left: 0; border-radius: 0 999px 999px 0; background: inherit; }
+.stay-bar .bar-end.unassigned { border-color: var(--red); }
+.stay-bar .bar-end.late { background: #e3d4f7; }
+.stay-bar .bar-end:hover { transform: none; }
+.sw.bar-end-sw { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 16px; font-size: 9px; font-style: normal; background: #eaf3fc; border: 2px solid #9fc5e8; border-radius: 0 999px 999px 0; vertical-align: middle; }
+.sw.bar-end-sw.unassigned { border-color: var(--red); }
+.sw.bar-end-sw.late { background: #e3d4f7; }

@@ -142,8 +142,13 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
       if (floating) cls.push('yellow');
       if (ymd(new Date(b.checkOut)) < TODAY) cls.push('past');
       const insta = b.status === 'confirmed' ? (b.cleans || []).filter((cl) => cl.date) : [];
+      // The checkout clean lives in the bar's rounded end on the checkout day:
+      // a broom, and a red outline on just that end while no cleaner is allocated.
+      const cap = endsHere && !floating;
+      const capW = cap ? Math.max(14, cols[c2].w / 2 - GAP) : 0;
+      const cleaner = b.cleaner || u?.defaultCleaner || null;
       return (
-        <div key={b.id} className={cls.join(' ')} style={{ left, width: Math.max(8, right - left) }}
+        <div key={b.id} className={cls.join(' ')} style={{ left, width: Math.max(8, right - left), paddingRight: capW }}
           onClick={(e) => { e.stopPropagation(); onEditBooking(b, floating ? null : u); }}
           title={cellTitle(c) + (floating ? ' · FLOATING (does not block)' : '')}>
           <SourceTag b={b} />
@@ -157,6 +162,11 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
             if (k < 0) return null;
             return <span key={i} className="stay-broom" style={{ left: cols[k].x + cols[k].w / 2 - left - 8 }} title={instaTitle([{ cleaner: cl.cleaner || u?.defaultCleaner, paymentMethod: cl.paymentMethod }])}>🧹</span>;
           })}
+          {cap && (
+            <span className={`bar-end${cleaner ? '' : ' unassigned'}${b.lateCheckOut ? ' late' : ''}`} style={{ width: capW + 2 }}
+              title={(cleaner ? `Checkout clean: ${cleaner}` : 'Checkout clean — no cleaner allocated. Click to choose one')
+                + (b.lateCheckOut ? '\n⏰ Late checkout' : '')}>🧹</span>
+          )}
         </div>
       );
     }) : null;
@@ -169,23 +179,12 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
       if (i === 0) cls.push('bars-host');
       if (isWeekend(d)) cls.push('weekend');
       if (key === TODAY) cls.push('today');
-      if (c?.blue) cls.push('blue');
       if (c?.early) cls.push('early');
-      if (c?.blue && c?.lateCheckout) cls.push('late');
-      if (c?.blue && !c?.cleanerCheckout) cls.push('needs-cleaner');
       return (
         <td key={key} className={cls.join(' ')}
           onClick={() => (hasGuest ? onEditBooking(c.booking, c.floating ? null : u) : (u ? onNewBooking(u) : null))}
-          title={hasGuest ? cellTitle(c) : c?.blue ? 'Checkout — clean needed · free for a new check-in' : (u ? 'Click to add a booking' : '')}>
+          title={hasGuest ? cellTitle(c) : c?.blue ? 'Checkout day · free for a new check-in' : (u ? 'Click to add a booking' : '')}>
           {i === 0 && bars}
-          {c?.blue && (
-            <span
-              className={`cico clean ${c.cleanerCheckout ? '' : 'unassigned'} ${hasGuest ? 'turnover' : 'after'}`}
-              title={(c.cleanerCheckout ? `Checkout clean: ${c.cleanerCheckout}` : 'Checkout clean — click to assign a cleaner')
-                + (c.lateCheckout ? '\n⏰ Late checkout' : '')}
-              onClick={(e) => { e.stopPropagation(); onEditBooking(c.checkoutBooking, u); }}
-            >🧹</span>
-          )}
         </td>
       );
     });
@@ -279,11 +278,11 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
       </table>
 
       <div className="legend">
-        <span><i className="sw blue" /> Checkout — clean needed</span>
-        <span><i className="sw needs-cleaner-sw" /> cleaner not allocated</span>
-        <span>🧹 clean: checkout or in-stay <span className="muted">(hover for the cleaner)</span></span>
+        <span><i className="sw bar-end-sw">🧹</i> checkout clean (end of the bar)</span>
+        <span><i className="sw bar-end-sw unassigned">🧹</i> no cleaner allocated</span>
+        <span>🧹 mid-bar: in-stay clean <span className="muted">(hover for the cleaner)</span></span>
         <span><i className="sw early-sw" /> ⏰ early check-in</span>
-        <span><i className="sw late-sw" /> late checkout</span>
+        <span><i className="sw bar-end-sw late">🧹</i> late checkout</span>
         <span><i className="sw red-text">Aa</i> unpaid</span>
         <span>⏳ awaiting payment</span>
         <span><b className="src-tag src-airbnb static">A</b> Airbnb <b className="src-tag src-website static">SS</b> SimonStays <b className="src-tag src-manual static">D</b> direct</span>
