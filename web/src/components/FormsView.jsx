@@ -702,7 +702,7 @@ function UnitHistory({ sub, forms, labelById, onOpen, onZoom, onClose }) {
 
   useEffect(() => {
     // Esc closes a zoomed photo first, then this panel.
-    const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('.img-lightbox, .pv')) onClose(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('.img-lightbox, .photo-viewer')) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);

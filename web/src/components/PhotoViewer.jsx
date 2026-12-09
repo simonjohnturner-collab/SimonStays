@@ -37,7 +37,7 @@ export default function PhotoViewer({ urls, index = 0, onClose }) {
 
   if (!n) return null;
   return (
-    <div className="pv" onClick={onClose} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} role="dialog" aria-label="Photos">
+    <div className="photo-viewer" onClick={onClose} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} role="dialog" aria-label="Photos">
       <img key={urls[i]} src={urls[i]} alt={`Photo ${i + 1} of ${n}`} onClick={(e) => e.stopPropagation()} />
       {n > 1 && <div className="pv-count">{i + 1} / {n}</div>}
       <button type="button" className="pv-close" onClick={(e) => { e.stopPropagation(); onClose(); }} aria-label="Close">×</button>
