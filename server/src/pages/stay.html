@@ -242,11 +242,18 @@
   .stan-row .stan-ad b{ color:#8a5a00; }
   .stan-opt{ display:flex; align-items:center; gap:6px; font-weight:700; color:#8a5a00; cursor:pointer; white-space:nowrap; }
   .stan-opt input{ width:18px; height:18px; accent-color:#c27c00; }
+  .stan-group{ flex-basis:100%; display:flex; align-items:center; gap:8px; flex-wrap:wrap; color:#3f3a2a; font-weight:600; }
+  .stan-group[hidden]{ display:none; }
+  .stan-group select{ width:auto; min-width:0; flex:none; padding:6px 8px; border-radius:8px; border:1px solid #e2cf96; background:#fff; font-size:14px; }
+  .stan-room{ border:1px solid #f0e3bd; border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:6px; }
+  .stan-room-h{ font-size:12px; font-weight:800; color:#8a5a00; text-transform:uppercase; letter-spacing:.3px; }
+  .stan-fit{ display:inline-block; margin-left:6px; font-size:11px; font-weight:700; border-radius:999px; padding:1px 7px; background:#eef6f0; color:#1a7a3a; text-transform:none; letter-spacing:0; }
+  .stan-fit.near{ background:#fff1e6; color:#b45309; }
   .stan-block{ grid-column:1/-1; }
   .empty .stan-try{ margin-top:12px; padding:9px 16px; font-weight:700; background:#c27c00; }
   .stan-block h3{ margin:6px 0 2px; font-size:18px; }
   .stan-block > p{ margin:0 0 10px; color:var(--muted); font-size:14px; }
-  .stan-plans{ display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; }
+  .stan-plans{ display:grid; grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr)); gap:14px; }
   .stan-plan{ background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:10px; box-shadow:0 2px 10px rgba(0,0,0,.04); }
   .stan-top{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
   .stan-top b{ font-size:15px; }
@@ -256,6 +263,7 @@
   .stan-leg .tx{ font-size:13px; line-height:1.4; min-width:0; }
   .stan-leg .tx b{ font-size:14px; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .stan-move{ font-size:12px; font-weight:700; color:#8a5a00; padding-left:74px; }
+  .stan-room .stan-move{ padding-left:66px; }
   .stan-tot{ display:flex; justify-content:space-between; align-items:center; gap:10px; border-top:1px solid var(--line); padding-top:10px; }
   .stan-tot .price{ margin:0; }
   .stan-tot button{ padding:9px 14px; font-weight:700; }
@@ -551,6 +559,10 @@
     <div class="stan-row">
       <span class="stan-ad">🧩 <b>Struggling to find the dates you want?</b> Try <b>Make a Plan Stan</b>: if no one home is free for your whole stay, we’ll split it across nearby homes.</span>
       <label class="stan-opt"><input type="checkbox" id="stan" /> Include Make a Plan Stan</label>
+      <span class="stan-group" id="stanGroup" hidden>Booking for a group?
+        <select id="stanRooms" aria-label="Homes needed"><option value="1">1 home</option><option value="2">2 homes</option><option value="3">3 homes</option><option value="4">4 homes</option><option value="5">5 homes</option><option value="6">6 homes</option><option value="7">7 homes</option><option value="8">8 homes</option></select>
+        <select id="stanBeds" aria-label="Bedrooms in each home"><option value="0">any size</option><option value="1">1 bedroom each</option><option value="2">2 bedrooms each</option><option value="3">3 bedrooms each</option><option value="4">4 bedrooms each</option></select>
+      </span>
     </div>
   </div>
   <div class="promos">
@@ -669,12 +681,14 @@
   // ---- Make a Plan Stan: split a stay across homes in the same area ----
   var PLANS=[], PLANS_LOADING=false;
   function stanOn(){ var ci=$('#ci').value, co=$('#co').value; return $('#stan').checked && ci && co && co>ci; }
+  function stanRooms(){ return $('#stan').checked ? (Number($('#stanRooms').value)||1) : 1; }
+  function stanGroupQs(){ var n=stanRooms(); return n>1 ? ('&rooms='+n+'&bedrooms='+(Number($('#stanBeds').value)||0)) : ''; }
   async function loadPlans(){
     PLANS=[];
     if(!stanOn()) return;
     PLANS_LOADING=true; render();
     try{
-      var r=await fetch(API+'/public/plans?'+qs(),{headers:authHeaders()}); var d=await r.json();
+      var r=await fetch(API+'/public/plans?'+qs()+stanGroupQs(),{headers:authHeaders()}); var d=await r.json();
       PLANS=(r.ok&&d.plans)||[];
     }catch(e){ PLANS=[]; }
     PLANS_LOADING=false; render();
@@ -689,22 +703,38 @@
     return '<div class="stan-leg"><div class="th" style="'+img+'" data-leg="1"></div><div class="tx"><b>'+esc(l.propertyName)+' · Unit '+esc(l.unitName)+'</b>'+
       fmtDay(l.checkIn)+' → '+fmtDay(l.checkOut)+' · '+l.nights+' night'+(l.nights===1?'':'s')+' · '+rand(l.rentalCents)+'</div></div>';
   }
+  function runHtml(legs){
+    return legs.map(function(l,i){ return (i?'<div class="stan-move">🧳 Move on '+fmtDay(l.checkIn)+'</div>':'')+legHtml(l); }).join('');
+  }
+  var FIT={ bigger:'bigger home', smaller:'fewer bedrooms' };
   function legsHtml(pl){
-    return pl.legs.map(function(l,i){ return (i?'<div class="stan-move">🧳 Move on '+fmtDay(l.checkIn)+'</div>':'')+legHtml(l); }).join('');
+    var rooms=pl.rooms||[{legs:pl.legs}];
+    if(rooms.length<2) return runHtml(rooms[0].legs);
+    return rooms.map(function(r,i){
+      var fit=r.legs[0].fit, beds=r.legs.every(function(l){ return l.bedrooms===r.legs[0].bedrooms; })?r.legs[0].bedrooms:null;
+      return '<div class="stan-room"><div class="stan-room-h">Home '+(i+1)+(beds?(' · '+beds+' bed'):'')+(FIT[fit]?'<span class="stan-fit near">'+FIT[fit]+'</span>':'')+(r.legs.length>1?'<span class="stan-fit near">moves</span>':'')+'</div>'+runHtml(r.legs)+'</div>';
+    }).join('');
+  }
+  function planTag(pl){
+    var bits=[];
+    if(pl.kind==='group'){ bits.push(pl.rooms.length+' homes'); if(pl.sameBuilding) bits.push('same building'); if(pl.match==='near') bits.push('near match'); }
+    if(pl.moves||pl.kind!=='group') bits.push(pl.moves+' move'+(pl.moves===1?'':'s'));
+    if(pl.area) bits.push(esc(pl.area));
+    return bits.join(' · ');
   }
   function stanBlock(listEmpty){
     var b=el('div','stan-block');
-    var plans=PLANS.filter(planMatches);
+    var plans=PLANS.filter(planMatches), n=stanRooms();
     if(PLANS_LOADING){ b.innerHTML='<h3>🧩 Make a Plan Stan</h3><p>Stan is making a plan…</p>'; return b; }
     if(!plans.length){
-      b.innerHTML='<h3>🧩 Make a Plan Stan</h3><p>'+(listEmpty?'Stan couldn’t make a plan for these dates either. Try moving your dates by a day or two.':'No split stays needed: the homes above are free for your whole stay.')+'</p>';
+      b.innerHTML='<h3>🧩 Make a Plan Stan</h3><p>'+(n>1?('Stan couldn’t find '+n+' homes together for these dates. Try fewer homes, any size, or moving your dates by a day or two.'):listEmpty?'Stan couldn’t make a plan for these dates either. Try moving your dates by a day or two.':'No split stays needed: the homes above are free for your whole stay.')+'</p>';
       return b;
     }
-    b.innerHTML='<h3>🧩 Make a Plan Stan</h3><p>'+(listEmpty?'No single home is free for all your dates, but Stan made a plan. You’d move once or twice, to a home nearby.':'Or split your stay across homes nearby:')+'</p><div class="stan-plans"></div>';
+    b.innerHTML='<h3>🧩 Make a Plan Stan</h3><p>'+(n>1?('Homes for your group of '+n+', booked together in one checkout:'):listEmpty?'No single home is free for all your dates, but Stan made a plan. You’d move once or twice, to a home nearby.':'Or split your stay across homes nearby:')+'</p><div class="stan-plans"></div>';
     var grid=b.querySelector('.stan-plans');
     plans.forEach(function(pl,i){
       var c=el('div','stan-plan');
-      c.innerHTML='<div class="stan-top"><b>Plan '+(i+1)+'</b><span class="muted">'+pl.moves+' move'+(pl.moves===1?'':'s')+(pl.area?(' · '+esc(pl.area)):'')+'</span></div>'+legsHtml(pl)+
+      c.innerHTML='<div class="stan-top"><b>Plan '+(i+1)+'</b><span class="muted">'+planTag(pl)+'</span></div>'+legsHtml(pl)+
         '<div class="stan-tot"><span class="price">'+rand(pl.rentalCents)+' <small>total for your dates</small></span><button type="button">Book this plan</button></div>';
       c.querySelector('button').onclick=function(){ openPlanCheckout(pl); };
       c.querySelectorAll('[data-leg]').forEach(function(t,k){ t.onclick=function(){ var l=pl.legs[k]; openUnit({ propertyId:l.propertyId, unitId:l.unitId }); }; });
@@ -713,10 +743,12 @@
     return b;
   }
   $('#stan').addEventListener('change',function(){
+    $('#stanGroup').hidden=!this.checked;
     if(this.checked && !($('#ci').value&&$('#co').value)){ $('#count').textContent='Pick your check-in and check-out dates, then press Search to see Make a Plan Stan options.'; $('#ci').focus(); return; }
     if(window.ssTrack&&this.checked) ssTrack('search',{label:'Make a Plan Stan',meta:{checkIn:$('#ci').value||null,checkOut:$('#co').value||null}});
     loadPlans().then(render);
   });
+  ['stanRooms','stanBeds'].forEach(function(id){ $('#'+id).addEventListener('change',function(){ if(stanOn()) loadPlans(); }); });
 
   function openPlanCheckout(pl){
     if(window.ssTrack) ssTrack('start_checkout',{unitId:pl.legs[0].unitId,propertyId:pl.legs[0].propertyId,label:'Make a Plan Stan',meta:{legs:pl.legs.length,totalCents:pl.totalCents}});
@@ -726,7 +758,7 @@
     var overlay=el('div','overlay');
     overlay.innerHTML='<div class="sheet"><div class="sheet-head"><h2>🧩 Book this plan</h2><button class="x">&times;</button></div>'+
       '<div class="sheet-body">'+
-        '<div class="note">Your stay is split across '+pl.legs.length+' homes'+(pl.area?(' in '+esc(pl.area)):'')+'. Check out of one by its checkout time and check in to the next from its check-in time.</div>'+
+        '<div class="note">'+(pl.kind==='group'?('Your group has '+pl.rooms.length+' homes'+(pl.area?(' in '+esc(pl.area)):'')+', all booked together.'+(pl.moves?' Where a home moves, check out by its checkout time and check in to the next from its check-in time.':'')):('Your stay is split across '+pl.legs.length+' homes'+(pl.area?(' in '+esc(pl.area)):'')+'. Check out of one by its checkout time and check in to the next from its check-in time.'))+'</div>'+
         '<div class="stan-sum">'+legsHtml(pl)+'</div>'+
         '<div class="qbox" style="margin-top:10px">'+pl.legs.map(function(l){ return '<div class="qrow"><span>Unit '+esc(l.unitName)+' · '+l.nights+' night'+(l.nights===1?'':'s')+'</span><span>'+rand(l.rentalCents)+'</span></div>'; }).join('')+
           (dep?'<div class="qrow"><span>Refundable breakage deposit'+(pl.legs.length>1?'s':'')+'</span><span>'+rand(dep)+'</span></div>':'')+
@@ -770,7 +802,7 @@
     var btn=overlay.querySelector('#confirmBtn'); btn.disabled=true; btn.textContent='Booking…'; cm.innerHTML='';
     var fail=function(m){ cm.innerHTML='<div class="msg err">'+esc(m)+'</div>'; btn.disabled=false; btn.textContent='Confirm plan'; };
     try{
-      var body={ legs:pl.legs.map(function(l){ return { unitId:l.unitId, checkIn:l.checkIn, checkOut:l.checkOut }; }),
+      var body={ rooms:(pl.rooms||[{legs:pl.legs}]).map(function(r){ return { legs:r.legs.map(function(l){ return { unitId:l.unitId, checkIn:l.checkIn, checkOut:l.checkOut }; }) }; }),
         guestName:name, guestEmail:email, guestPhone:phone, guests:v('#gGuests')||undefined, message:v('#gMsg')||undefined, billing:v('#gBiz')||undefined, recommendedBy:v('#gRecommend')||undefined,
         paymentMethod:method, acceptedTerms:true };
       var r=await fetch(API+'/public/book-plan',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)});
@@ -790,7 +822,7 @@
 
   function showPlanDone(d, g, method){
     var host=$('#detail'), pay=d.payment||{}, eft=method==='eft'&&pay.eft;
-    var legs=d.legs.map(function(l,i){ return (i?'<br>🧳 then ':'')+'<b>'+esc(l.property)+' · Unit '+esc(l.unit)+'</b> '+esc(fmtDay(l.checkIn))+' → '+esc(fmtDay(l.checkOut))+' <span class="muted">('+esc(l.ref)+')</span>'; }).join('');
+    var legs=d.legs.map(function(l,i){ return (i?'<br>':'')+'<b>'+esc(l.property)+' · Unit '+esc(l.unit)+'</b> '+esc(fmtDay(l.checkIn))+' → '+esc(fmtDay(l.checkOut))+' <span class="muted">('+esc(l.ref)+')</span>'; }).join('');
     var mNote=method==='eft'
       ? 'Please pay <b>'+rand(d.amountCents)+'</b> by EFT, bank transfer or deposit using exactly this reference: <b>'+esc(d.ref)+'</b>. Then send us your proof of payment. <b>Your dates aren’t held until your payment reaches the host’s account.</b>'
       : 'This is a <b>test confirmation</b> — online card payment is being finalised, so no charge was taken.';
@@ -866,7 +898,8 @@
     $('#count').textContent=list.length+' '+(list.length===1?'stay':'stays')+(GEO?(' within '+radiusKm()+' km of '+shortLabel(GEO.label)):'')+(($('#ci').value&&$('#co').value)?' available for your dates':'');
     var box=$('#results'); box.innerHTML='';
     var stan=stanOn();
-    if(list.length===0 && stan){ box.appendChild(stanBlock(true)); }
+    if(stan && stanRooms()>1){ box.appendChild(stanBlock(false)); }
+    else if(list.length===0 && stan){ box.appendChild(stanBlock(true)); }
     else if(list.length===0){ box.appendChild(el('div','empty', GEO ? ('No stays within '+radiusKm()+' km of '+shortLabel(GEO.label)+'. Try a larger distance or clear the dates.') : 'No stays match your search. Type an area and press Search, widen the distance, or clear the dates.'));
       if($('#ci').value&&$('#co').value){ var tb=el('button','stan-try','🧩 Try Make a Plan Stan'); tb.type='button'; tb.onclick=function(){ $('#stan').checked=true; $('#stan').dispatchEvent(new Event('change')); }; box.lastChild.appendChild(el('br')); box.lastChild.appendChild(tb); }
     }
@@ -882,7 +915,7 @@
       c._u=u; if(IMPR_OBS) IMPR_OBS.observe(c);
       box.appendChild(c);
     });
-    if(list.length && stan && (PLANS_LOADING||PLANS.filter(planMatches).length)) box.appendChild(stanBlock(false));
+    if(list.length && stan && stanRooms()<2 && (PLANS_LOADING||PLANS.filter(planMatches).length)) box.appendChild(stanBlock(false));
     if(VIEW==='map') drawMap(list);
   }
 

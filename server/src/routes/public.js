@@ -435,14 +435,16 @@ router.get('/plans', optionalGuest, async (req, res, next) => {
     if (!checkIn || !checkOut) return res.status(400).json({ error: 'dates_required' });
     const { instantAllowed } = require('../utils/bookingMode');
     const allowed = new Map();
-    const plans = await require('../utils/plans').findPlans({
-      checkIn: iso(checkIn), checkOut: iso(checkOut), guests: Number(guests) || 0,
-      quoteLeg: planLegQuote,
-      allowUnit: async (u) => {
-        if (!allowed.has(u.propertyId)) allowed.set(u.propertyId, (await instantAllowed(u.property, req.guestId)).ok);
-        return allowed.get(u.propertyId);
-      },
-    });
+    const allowUnit = async (u) => {
+      if (!allowed.has(u.propertyId)) allowed.set(u.propertyId, (await instantAllowed(u.property, req.guestId)).ok);
+      return allowed.get(u.propertyId);
+    };
+    // ?rooms=3&bedrooms=2 — a group wanting several units at once.
+    const rooms = Math.min(8, Math.max(1, Number(req.query.rooms) || 1));
+    const stan = require('../utils/plans');
+    const plans = rooms > 1
+      ? await stan.findGroupPlans({ checkIn: iso(checkIn), checkOut: iso(checkOut), rooms, bedrooms: Math.max(0, Number(req.query.bedrooms) || 0), quoteLeg: planLegQuote, allowUnit })
+      : await stan.findPlans({ checkIn: iso(checkIn), checkOut: iso(checkOut), guests: Number(guests) || 0, quoteLeg: planLegQuote, allowUnit });
     res.json({ plans });
   } catch (e) { next(e); }
 });
@@ -454,8 +456,13 @@ router.get('/plans', optionalGuest, async (req, res, next) => {
 router.post('/book-plan', optionalGuest, async (req, res, next) => {
   try {
     const b = req.body || {};
-    const legsIn = Array.isArray(b.legs) ? b.legs : [];
-    if (legsIn.length < 2 || legsIn.length > 4) return res.status(400).json({ error: 'bad_plan', message: 'A plan has 2 to 4 stays.' });
+    // rooms: [{legs}] — units the guest has at the same time, each a run of
+    // stays that follow on (a move). A plain split stay sends one room as legs.
+    const roomsIn = Array.isArray(b.rooms) ? b.rooms.map((r) => (r && Array.isArray(r.legs) ? r.legs : [])) : [Array.isArray(b.legs) ? b.legs : []];
+    const group = roomsIn.length > 1;
+    const legsIn = [];
+    roomsIn.forEach((r, ri) => r.forEach((l, i) => legsIn.push({ ...l, room: ri, first: i === 0 })));
+    if (legsIn.length < 2 || legsIn.length > 16 || roomsIn.length > 8 || roomsIn.some((r) => !r.length || r.length > 4)) return res.status(400).json({ error: 'bad_plan', message: 'This plan can’t be booked. Please search again.' });
     if (!b.guestName || !(b.guestEmail || b.guestPhone)) {
       return res.status(400).json({ error: 'guest_contact_required', message: 'Please give your name and an email or phone number.' });
     }
@@ -466,12 +473,13 @@ router.post('/book-plan', optionalGuest, async (req, res, next) => {
       const l = legsIn[i];
       if (!l || !l.unitId || !l.checkIn || !l.checkOut) return res.status(400).json({ error: 'bad_plan' });
       const ci = iso(l.checkIn), co = iso(l.checkOut);
-      if (i > 0 && ci !== legs[i - 1].checkOut) return res.status(400).json({ error: 'bad_plan', message: 'The stays in a plan must follow on from each other.' });
+      if (!l.first && ci !== legs[i - 1].checkOut) return res.status(400).json({ error: 'bad_plan', message: 'The stays in a plan must follow on from each other.' });
+      if (legs.some((x) => x.unit.id === l.unitId && x.checkIn < co && ci < x.checkOut)) return res.status(400).json({ error: 'bad_plan', message: 'This plan uses the same home twice on one night.' });
       const unit = await prisma.unit.findFirst({ where: { id: l.unitId }, include: { pricingGroup: true, property: true, bubbleMember: true } });
       if (!unit || !unit.pricingGroup || !unit.bubbleMember) return res.status(400).json({ error: 'bad_plan', message: 'One of these homes can no longer be booked online.' });
       if (bubbleId && unit.bubbleMember.bubbleId !== bubbleId) return res.status(400).json({ error: 'bad_plan', message: 'A plan can only mix homes in the same area.' });
       bubbleId = unit.bubbleMember.bubbleId;
-      if (b.guests && unit.capacity && unit.capacity < Number(b.guests)) return res.status(400).json({ error: 'capacity', message: `Unit ${unit.name} sleeps ${unit.capacity}.` });
+      if (!group && b.guests && unit.capacity && unit.capacity < Number(b.guests)) return res.status(400).json({ error: 'capacity', message: `Unit ${unit.name} sleeps ${unit.capacity}.` });
       const ok = await instantAllowed(unit.property, req.guestId);
       if (!ok.ok) return res.status(409).json({ error: 'request_required', message: `${unit.property.name} · Unit ${unit.name}: ${ok.reason}` });
       const avail = await checkAvailability(unit.id, ci, co, null);
@@ -498,13 +506,13 @@ router.post('/book-plan', optionalGuest, async (req, res, next) => {
       if (acct) guestAccountId = acct.id;
     }
     const where = (l) => `${l.unit.property.name} · Unit ${l.unit.name} ${l.checkIn}→${l.checkOut}`;
-    const route = legs.map(where).join(' then ');
+    const route = legs.map(where).join(group ? ' + ' : ' then ');
     const bookings = [];
     for (let i = 0; i < legs.length; i++) {
       const l = legs[i];
       const ref = i === 0 ? baseRef : `${baseRef}-${i + 1}`;
       const depoTxt = l.q.depositCents ? ` · Refundable deposit R${(l.q.depositCents / 100).toFixed(2)}` : '';
-      const comments = `Website booking ${ref} (awaiting payment) · Make a Plan Stan: stay ${i + 1} of ${legs.length} (${route}) · Contact: ${contact} · Guests: ${b.guests || '—'} · Rental R${(l.q.rentalCents / 100).toFixed(2)}${depoTxt} · Payable R${(l.q.totalCents / 100).toFixed(2)} · Pay: ${method}${b.message ? ` · Note: ${b.message}` : ''}`;
+      const comments = `Website booking ${ref} (awaiting payment) · Make a Plan Stan${group ? ` group (${roomsIn.length} homes at once)` : ''}: booking ${i + 1} of ${legs.length} (${route}) · Contact: ${contact} · Guests: ${b.guests || '—'} · Rental R${(l.q.rentalCents / 100).toFixed(2)}${depoTxt} · Payable R${(l.q.totalCents / 100).toFixed(2)} · Pay: ${method}${b.message ? ` · Note: ${b.message}` : ''}`;
       bookings.push(await prisma.booking.create({
         data: {
           unitId: l.unit.id, hostId: l.unit.property.hostId, source: 'website', status: 'pending',
@@ -653,7 +661,7 @@ router.post('/book/:id/checkout', async (req, res, next) => {
       if (b.planId) {
         // Make a Plan Stan: the whole plan is paid on its first stay's booking.
         const legs = await payments.planLegs(b.planId);
-        if (legs[0].id !== b.id || legs.some((l) => l.status !== 'pending')) return res.status(400).json({ error: 'not_pending', message: 'This plan can no longer be paid here. Please message us.' });
+        if (/-\d+$/.test(b.ref || '') || legs.some((l) => l.status !== 'pending')) return res.status(400).json({ error: 'not_pending', message: 'This plan can no longer be paid here. Please message us.' });
         for (const l of legs) {
           const av = await checkAvailability(l.unitId, iso(l.checkIn), iso(l.checkOut), l.id);
           if (!av.available) return res.status(409).json({ error: 'dates_unavailable', message: 'Sorry — part of this plan has since been booked. Please search again.' });
