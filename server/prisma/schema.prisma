@@ -679,6 +679,7 @@ model Booking {
   amountPaidCents Int? // how much the guest has actually paid so far
   amountOwingCents Int? // outstanding = quoted − paid (derived; kept for the board/invoice)
   ref           String? // human-friendly booking reference (website bookings), used as the EFT payment reference
+  planId        String? // Make a Plan Stan: the legs of one stay split across units share this (paid in one checkout)
   billingDetails String? // optional business/billing details the guest entered for their invoice
   termsAcceptedAt DateTime? // when the guest ticked the T&Cs + cancellation policy at checkout (chargeback evidence)
   depositCents  Int?    // refundable breakage deposit collected on the shopfront
@@ -731,6 +732,7 @@ model Booking {
   @@index([hostId, status])
   @@index([guestAccountId])
   @@index([guestEmail])
+  @@index([planId])
 }
 
 // ---- Guest messaging ----

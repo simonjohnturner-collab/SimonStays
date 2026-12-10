@@ -236,6 +236,31 @@
   .date-bar-price small{ color:var(--muted); font-size:12px; }
   .date-bar-go{ padding:10px 16px; font-weight:700; }
   .surge-tag{ display:inline-block; margin-left:6px; font-size:12px; font-weight:700; color:#b45309; background:#fff1e6; border-radius:999px; padding:2px 8px; }
+  /* Make a Plan Stan: the advert + option under the search, and the plan cards */
+  .stan-row{ display:flex; align-items:center; gap:10px 14px; flex-wrap:wrap; margin-top:10px; padding:9px 12px; border-radius:10px; background:#fff8e6; border:1px solid #f3dfa6; font-size:14px; }
+  .stan-row .stan-ad{ flex:1; min-width:220px; color:#3f3a2a; }
+  .stan-row .stan-ad b{ color:#8a5a00; }
+  .stan-opt{ display:flex; align-items:center; gap:6px; font-weight:700; color:#8a5a00; cursor:pointer; white-space:nowrap; }
+  .stan-opt input{ width:18px; height:18px; accent-color:#c27c00; }
+  .stan-block{ grid-column:1/-1; }
+  .empty .stan-try{ margin-top:12px; padding:9px 16px; font-weight:700; background:#c27c00; }
+  .stan-block h3{ margin:6px 0 2px; font-size:18px; }
+  .stan-block > p{ margin:0 0 10px; color:var(--muted); font-size:14px; }
+  .stan-plans{ display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; }
+  .stan-plan{ background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:10px; box-shadow:0 2px 10px rgba(0,0,0,.04); }
+  .stan-top{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .stan-top b{ font-size:15px; }
+  .stan-top .muted{ font-size:13px; }
+  .stan-leg{ display:flex; gap:10px; align-items:center; }
+  .stan-leg .th{ width:64px; height:52px; border-radius:8px; background:#eef1f4 center/cover no-repeat; flex:none; cursor:pointer; }
+  .stan-leg .tx{ font-size:13px; line-height:1.4; min-width:0; }
+  .stan-leg .tx b{ font-size:14px; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .stan-move{ font-size:12px; font-weight:700; color:#8a5a00; padding-left:74px; }
+  .stan-tot{ display:flex; justify-content:space-between; align-items:center; gap:10px; border-top:1px solid var(--line); padding-top:10px; }
+  .stan-tot .price{ margin:0; }
+  .stan-tot button{ padding:9px 14px; font-weight:700; }
+  .stan-sum{ background:#f6f7f9; border-radius:10px; padding:10px 12px; margin-top:10px; }
+  .stan-sum .stan-leg + .stan-move{ margin:4px 0; }
   /* The growth placard */
   .grow{ margin:16px 0 4px; padding:18px 20px; border-radius:16px; background:linear-gradient(135deg,#eef6f0,#f7fbf8); border:1px solid #cfe6d6; display:grid; grid-template-columns:minmax(220px,1fr) 2fr; gap:18px; align-items:center; }
   .grow-head{ display:flex; gap:12px; align-items:center; }
@@ -523,6 +548,10 @@
       <div class="fld r"><label>Distance</label><select id="radius"><option value="1">Within 1 km</option><option value="5">Within 5 km</option><option value="10">Within 10 km</option><option value="25" selected>Within 25 km</option><option value="50">Within 50 km</option><option value="200">Within 200 km</option></select></div>
       <div class="fld sb"><label>&nbsp;</label><button id="searchBtn">Search</button></div>
     </div>
+    <div class="stan-row">
+      <span class="stan-ad">🧩 <b>Struggling to find the dates you want?</b> Try <b>Make a Plan Stan</b>: if no one home is free for your whole stay, we’ll split it across nearby homes.</span>
+      <label class="stan-opt"><input type="checkbox" id="stan" /> Include Make a Plan Stan</label>
+    </div>
   </div>
   <div class="promos">
   <section class="grow" id="grow" aria-labelledby="growTitle">
@@ -631,8 +660,153 @@
     $('#count').textContent='Loading stays…';
     try{
       var r=await fetch(API+'/public/units'+(qs()?'?'+qs():''));
-      var d=await r.json(); UNITS=d.units||[]; render();
+      var d=await r.json(); UNITS=d.units||[]; PLANS=[];
+      render();
+      await loadPlans();
     }catch(e){ $('#count').textContent='Could not load stays. Please refresh.'; }
+  }
+
+  // ---- Make a Plan Stan: split a stay across homes in the same area ----
+  var PLANS=[], PLANS_LOADING=false;
+  function stanOn(){ var ci=$('#ci').value, co=$('#co').value; return $('#stan').checked && ci && co && co>ci; }
+  async function loadPlans(){
+    PLANS=[];
+    if(!stanOn()) return;
+    PLANS_LOADING=true; render();
+    try{
+      var r=await fetch(API+'/public/plans?'+qs(),{headers:authHeaders()}); var d=await r.json();
+      PLANS=(r.ok&&d.plans)||[];
+    }catch(e){ PLANS=[]; }
+    PLANS_LOADING=false; render();
+  }
+  function fmtDay(s){ try{ return new Date(s+'T12:00:00').toLocaleDateString('en-ZA',{weekday:'short',day:'numeric',month:'short'}); }catch(e){ return s; } }
+  function planMatches(pl){
+    var q=$('#q').value.trim(); if(!q) return true;
+    return pl.legs.some(function(l){ return textMatch(l,q) || geoNear(l); }) || (pl.area||'').toLowerCase().indexOf(q.toLowerCase())>=0;
+  }
+  function legHtml(l){
+    var img=l.coverPhotoId?('background-image:url('+API+'/photos/'+l.coverPhotoId+'?w=320)'):'';
+    return '<div class="stan-leg"><div class="th" style="'+img+'" data-leg="1"></div><div class="tx"><b>'+esc(l.propertyName)+' · Unit '+esc(l.unitName)+'</b>'+
+      fmtDay(l.checkIn)+' → '+fmtDay(l.checkOut)+' · '+l.nights+' night'+(l.nights===1?'':'s')+' · '+rand(l.rentalCents)+'</div></div>';
+  }
+  function legsHtml(pl){
+    return pl.legs.map(function(l,i){ return (i?'<div class="stan-move">🧳 Move on '+fmtDay(l.checkIn)+'</div>':'')+legHtml(l); }).join('');
+  }
+  function stanBlock(listEmpty){
+    var b=el('div','stan-block');
+    var plans=PLANS.filter(planMatches);
+    if(PLANS_LOADING){ b.innerHTML='<h3>🧩 Make a Plan Stan</h3><p>Stan is making a plan…</p>'; return b; }
+    if(!plans.length){
+      b.innerHTML='<h3>🧩 Make a Plan Stan</h3><p>'+(listEmpty?'Stan couldn’t make a plan for these dates either. Try moving your dates by a day or two.':'No split stays needed: the homes above are free for your whole stay.')+'</p>';
+      return b;
+    }
+    b.innerHTML='<h3>🧩 Make a Plan Stan</h3><p>'+(listEmpty?'No single home is free for all your dates, but Stan made a plan. You’d move once or twice, to a home nearby.':'Or split your stay across homes nearby:')+'</p><div class="stan-plans"></div>';
+    var grid=b.querySelector('.stan-plans');
+    plans.forEach(function(pl,i){
+      var c=el('div','stan-plan');
+      c.innerHTML='<div class="stan-top"><b>Plan '+(i+1)+'</b><span class="muted">'+pl.moves+' move'+(pl.moves===1?'':'s')+(pl.area?(' · '+esc(pl.area)):'')+'</span></div>'+legsHtml(pl)+
+        '<div class="stan-tot"><span class="price">'+rand(pl.rentalCents)+' <small>total for your dates</small></span><button type="button">Book this plan</button></div>';
+      c.querySelector('button').onclick=function(){ openPlanCheckout(pl); };
+      c.querySelectorAll('[data-leg]').forEach(function(t,k){ t.onclick=function(){ var l=pl.legs[k]; openUnit({ propertyId:l.propertyId, unitId:l.unitId }); }; });
+      grid.appendChild(c);
+    });
+    return b;
+  }
+  $('#stan').addEventListener('change',function(){
+    if(this.checked && !($('#ci').value&&$('#co').value)){ $('#count').textContent='Pick your check-in and check-out dates, then press Search to see Make a Plan Stan options.'; $('#ci').focus(); return; }
+    if(window.ssTrack&&this.checked) ssTrack('search',{label:'Make a Plan Stan',meta:{checkIn:$('#ci').value||null,checkOut:$('#co').value||null}});
+    loadPlans().then(render);
+  });
+
+  function openPlanCheckout(pl){
+    if(window.ssTrack) ssTrack('start_checkout',{unitId:pl.legs[0].unitId,propertyId:pl.legs[0].propertyId,label:'Make a Plan Stan',meta:{legs:pl.legs.length,totalCents:pl.totalCents}});
+    var host=$('#detail'), dep=pl.legs.reduce(function(s,l){ return s+(l.depositCents||0); },0);
+    var policies=[], seenPol={};
+    pl.legs.forEach(function(l){ var k=l.propertyName+'|'+l.cancellationPolicy; if(!seenPol[k]){ seenPol[k]=1; policies.push('<div class="desc policy small"><b>'+esc(l.propertyName)+' cancellation policy:</b> '+esc(l.cancellationPolicy||'')+'</div>'); } });
+    var overlay=el('div','overlay');
+    overlay.innerHTML='<div class="sheet"><div class="sheet-head"><h2>🧩 Book this plan</h2><button class="x">&times;</button></div>'+
+      '<div class="sheet-body">'+
+        '<div class="note">Your stay is split across '+pl.legs.length+' homes'+(pl.area?(' in '+esc(pl.area)):'')+'. Check out of one by its checkout time and check in to the next from its check-in time.</div>'+
+        '<div class="stan-sum">'+legsHtml(pl)+'</div>'+
+        '<div class="qbox" style="margin-top:10px">'+pl.legs.map(function(l){ return '<div class="qrow"><span>Unit '+esc(l.unitName)+' · '+l.nights+' night'+(l.nights===1?'':'s')+'</span><span>'+rand(l.rentalCents)+'</span></div>'; }).join('')+
+          (dep?'<div class="qrow"><span>Refundable breakage deposit'+(pl.legs.length>1?'s':'')+'</span><span>'+rand(dep)+'</span></div>':'')+
+          '<div class="qrow qtot"><span>Total</span><span>'+rand(pl.totalCents)+'</span></div></div>'+
+        (dep?('<div class="note" style="margin:8px 0">🔒 Breakage deposits are refunded after each checkout, subject to no damage.</div>'):'')+
+        '<h3 class="sec">Your details</h3>'+
+        '<div class="frm"><input id="gName" placeholder="Full name" /><div class="two"><input id="gEmail" type="email" placeholder="Email — we’ll send your invoices here" /><input id="gPhone" type="tel" autocomplete="tel" placeholder="WhatsApp number — we’ll send your confirmation here" /></div><input id="gGuests" type="number" min="1" placeholder="Number of guests" /><textarea id="gBiz" placeholder="Business / billing details for your invoice (optional) — company name, VAT no., address"></textarea><input id="gMsg" placeholder="Anything we should know? (optional)" /><input id="gRecommend" placeholder="Who recommended us? (optional) — so we can thank them" /></div>'+
+        '<h3 class="sec">How would you like to pay?</h3>'+
+        '<div class="pay-opts">'+
+          '<label class="pay-opt"><input type="radio" name="pm" value="card" checked> 💳 Card (online)</label>'+
+          (pl.oneHost?'<label class="pay-opt"><input type="radio" name="pm" value="eft"> 🏦 EFT bank transfer or deposit</label>':'')+
+        '</div>'+
+        '<div class="note small" style="margin-top:6px">You’ll pay the full <b>'+rand(pl.totalCents)+'</b> now, in one payment, and every stay in the plan is booked together.</div>'+
+        '<h3 class="sec">Terms &amp; conditions</h3>'+policies.join('')+
+        '<label class="tnc"><input type="checkbox" id="agree"> <span>I confirm that <b>SimonStays accepts no responsibility whatsoever</b> for anything that happens at the properties. I have read, reviewed and understood the <b>cancellation policies</b> above, and I accept that <b>no refunds</b> will be granted outside of them.</span></label>'+
+        '<label class="tnc"><input type="checkbox" id="agreeTnc"> <span>I have read and accept the <a href="/terms" target="_blank" rel="noreferrer"><b>Terms &amp; Conditions</b> ↗</a>.</span></label>'+
+        '<div id="cmsg"></div>'+
+        ((HOST&&HOST.cardOnline)?'':'<div class="todo">💳 Online card payment is being finalised — for now this places a booking request and gives a test confirmation.</div>')+
+        '<button id="confirmBtn" class="cta-btn" disabled>Confirm plan</button>'+
+      '</div></div>';
+    host.innerHTML=''; host.appendChild(overlay);
+    overlay.onclick=function(e){ if(e.target===overlay) host.innerHTML=''; };
+    overlay.querySelector('.x').onclick=function(){ host.innerHTML=''; };
+    var syncAgree=function(){ overlay.querySelector('#confirmBtn').disabled=!(overlay.querySelector('#agree').checked && overlay.querySelector('#agreeTnc').checked); };
+    overlay.querySelector('#agree').onchange=syncAgree; overlay.querySelector('#agreeTnc').onchange=syncAgree;
+    if($('#g').value) overlay.querySelector('#gGuests').value=$('#g').value;
+    if(GUEST){
+      if(GUEST.name) overlay.querySelector('#gName').value=GUEST.name;
+      if(GUEST.email) overlay.querySelector('#gEmail').value=GUEST.email;
+      if(GUEST.phone) overlay.querySelector('#gPhone').value=GUEST.phone;
+    }
+    overlay.querySelector('#confirmBtn').onclick=function(){ confirmPlan(overlay, pl); };
+  }
+
+  async function confirmPlan(overlay, pl){
+    var v=function(id){ return (overlay.querySelector(id).value||'').trim(); };
+    var name=v('#gName'), email=v('#gEmail'), phone=v('#gPhone'), cm=overlay.querySelector('#cmsg');
+    if(!name){ cm.innerHTML='<div class="msg err">Please enter your name.</div>'; return; }
+    if(!email && !phone){ cm.innerHTML='<div class="msg err">Please give an email or phone number.</div>'; return; }
+    var method=overlay.querySelector('input[name=pm]:checked').value;
+    var btn=overlay.querySelector('#confirmBtn'); btn.disabled=true; btn.textContent='Booking…'; cm.innerHTML='';
+    var fail=function(m){ cm.innerHTML='<div class="msg err">'+esc(m)+'</div>'; btn.disabled=false; btn.textContent='Confirm plan'; };
+    try{
+      var body={ legs:pl.legs.map(function(l){ return { unitId:l.unitId, checkIn:l.checkIn, checkOut:l.checkOut }; }),
+        guestName:name, guestEmail:email, guestPhone:phone, guests:v('#gGuests')||undefined, message:v('#gMsg')||undefined, billing:v('#gBiz')||undefined, recommendedBy:v('#gRecommend')||undefined,
+        paymentMethod:method, acceptedTerms:true };
+      var r=await fetch(API+'/public/book-plan',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)});
+      var d=await r.json();
+      if(!r.ok) return fail(d.message||'Could not book this plan.');
+      if(window.ssTrack) ssTrack('booking_placed',{unitId:pl.legs[0].unitId,propertyId:pl.legs[0].propertyId,label:'Make a Plan Stan',meta:{bookingId:d.bookingId,totalCents:d.amountCents}});
+      if(d.payment && d.payment.mode==='form'){ btn.textContent='Taking you to secure payment…'; goToGateway(d.payment); return; }
+      if(d.payment && d.payment.mode!=='eft'){
+        btn.textContent='Confirming…';
+        var pr=await fetch(API+'/public/book/'+d.bookingId+'/pay',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+        var pd=await pr.json();
+        if(!pr.ok) return fail(pd.message||'Could not confirm.');
+      }
+      showPlanDone(d, { name:name, email:email }, method);
+    }catch(e){ fail('Something went wrong. Please try again.'); }
+  }
+
+  function showPlanDone(d, g, method){
+    var host=$('#detail'), pay=d.payment||{}, eft=method==='eft'&&pay.eft;
+    var legs=d.legs.map(function(l,i){ return (i?'<br>🧳 then ':'')+'<b>'+esc(l.property)+' · Unit '+esc(l.unit)+'</b> '+esc(fmtDay(l.checkIn))+' → '+esc(fmtDay(l.checkOut))+' <span class="muted">('+esc(l.ref)+')</span>'; }).join('');
+    var mNote=method==='eft'
+      ? 'Please pay <b>'+rand(d.amountCents)+'</b> by EFT, bank transfer or deposit using exactly this reference: <b>'+esc(d.ref)+'</b>. Then send us your proof of payment. <b>Your dates aren’t held until your payment reaches the host’s account.</b>'
+      : 'This is a <b>test confirmation</b> — online card payment is being finalised, so no charge was taken.';
+    var eftHtml=method!=='eft'?'':('<div class="eft-box" style="text-align:left">'+(eft?[eft.accountName&&('Account name: '+esc(eft.accountName)),eft.bankName&&('Bank: '+esc(eft.bankName)),eft.accountNumber&&('Account no.: '+esc(eft.accountNumber)),eft.branch&&('Branch: '+esc(eft.branch)),('<b>Reference: '+esc(d.ref)+'</b>')].filter(Boolean).join('<br>'):'Please message your host for the bank details, and quote <b>'+esc(d.ref)+'</b>.')+
+      '<br><a href="/proof/'+encodeURIComponent(d.bookingId)+'" target="_blank" rel="noopener"><b>📎 Upload your proof of payment</b></a></div>');
+    var overlay=el('div','overlay');
+    overlay.innerHTML='<div class="sheet"><div class="sheet-head"><h2>Plan booked</h2><button class="x">&times;</button></div>'+
+      '<div class="sheet-body"><div class="done"><div class="big">'+(method==='eft'?'⏳':'✅')+'</div>'+
+      '<h3>Thanks'+(g.name?(', '+esc(g.name)):'')+'!</h3>'+
+      '<div class="ref-badge">Booking reference<br><b>'+esc(d.ref)+'</b></div>'+
+      '<p class="note" style="text-align:left">'+legs+'</p>'+
+      (g.email?('<p class="note">📧 Your invoices have been emailed to <b>'+esc(g.email)+'</b>.</p>'):'')+
+      '<div class="todo" style="text-align:left">'+mNote+'</div>'+eftHtml+
+      '<button id="doneBtn" class="cta-btn">Done</button></div></div></div>';
+    host.innerHTML=''; host.appendChild(overlay);
+    overlay.querySelector('.x').onclick=overlay.querySelector('#doneBtn').onclick=function(){ host.innerHTML=''; load(); };
   }
 
   // A unit matches if its text matches the query, or (when we geocoded the
@@ -691,7 +865,11 @@
     var list=filtered();
     $('#count').textContent=list.length+' '+(list.length===1?'stay':'stays')+(GEO?(' within '+radiusKm()+' km of '+shortLabel(GEO.label)):'')+(($('#ci').value&&$('#co').value)?' available for your dates':'');
     var box=$('#results'); box.innerHTML='';
-    if(list.length===0){ box.appendChild(el('div','empty', GEO ? ('No stays within '+radiusKm()+' km of '+shortLabel(GEO.label)+'. Try a larger distance or clear the dates.') : 'No stays match your search. Type an area and press Search, widen the distance, or clear the dates.')); }
+    var stan=stanOn();
+    if(list.length===0 && stan){ box.appendChild(stanBlock(true)); }
+    else if(list.length===0){ box.appendChild(el('div','empty', GEO ? ('No stays within '+radiusKm()+' km of '+shortLabel(GEO.label)+'. Try a larger distance or clear the dates.') : 'No stays match your search. Type an area and press Search, widen the distance, or clear the dates.'));
+      if($('#ci').value&&$('#co').value){ var tb=el('button','stan-try','🧩 Try Make a Plan Stan'); tb.type='button'; tb.onclick=function(){ $('#stan').checked=true; $('#stan').dispatchEvent(new Event('change')); }; box.lastChild.appendChild(el('br')); box.lastChild.appendChild(tb); }
+    }
     list.forEach(function(u){
       var c=el('div','card');
       var img=u.coverPhotoId?('background-image:url('+API+'/photos/'+u.coverPhotoId+'?w=960)'):'';
@@ -704,6 +882,7 @@
       c._u=u; if(IMPR_OBS) IMPR_OBS.observe(c);
       box.appendChild(c);
     });
+    if(list.length && stan && (PLANS_LOADING||PLANS.filter(planMatches).length)) box.appendChild(stanBlock(false));
     if(VIEW==='map') drawMap(list);
   }
 
@@ -1741,7 +1920,9 @@
     overlay.querySelector('.x').onclick=function(){ host.innerHTML=''; };
     var body=overlay.querySelector('.sheet-body'), head=overlay.querySelector('h2');
     async function status(){ var r=await fetch(API+'/public/book/'+encodeURIComponent(bookingId)+'/status'); if(!r.ok) throw new Error(); return r.json(); }
-    function summary(s){ return '<div class="ref-badge">Booking reference <b>'+esc(s.ref||'')+'</b></div><p>'+esc(s.property||'')+(s.unit?(' · Unit '+esc(s.unit)):'')+'<br>📅 '+esc(s.checkIn)+' → '+esc(s.checkOut)+'</p>'; }
+    function summary(s){
+      if(s.legs&&s.legs.length>1) return '<div class="ref-badge">Booking reference <b>'+esc(s.ref||'')+'</b></div><p>🧩 Make a Plan Stan<br>'+s.legs.map(function(l){ return esc(l.property||'')+' · Unit '+esc(l.unit||'')+': '+esc(l.checkIn)+' → '+esc(l.checkOut); }).join('<br>')+'</p>';
+      return '<div class="ref-badge">Booking reference <b>'+esc(s.ref||'')+'</b></div><p>'+esc(s.property||'')+(s.unit?(' · Unit '+esc(s.unit)):'')+'<br>📅 '+esc(s.checkIn)+' → '+esc(s.checkOut)+'</p>'; }
     var s;
     try{ s=await status(); }catch(e){ body.innerHTML='<div class="msg err">We couldn’t find that booking. If you paid, please contact us with your payment receipt.</div>'; return; }
     if(cancelled && s.status==='pending'){

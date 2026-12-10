@@ -419,6 +419,138 @@ router.post('/book', optionalGuest, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// ---- Make a Plan Stan: a stay split across units of one pricing bubble ----
+
+async function planLegQuote(unit, checkIn, checkOut) {
+  if (!unit.pricingGroup) return null;
+  const overrides = await require('../utils/nightPrices').overridesFor(unit.id, checkIn, checkOut);
+  return shopQuote(unit.id, unit.pricingGroup, { checkIn, checkOut, cleans: 1, overrides });
+}
+
+// GET /public/plans?checkIn=&checkOut=&guests= — up to 4 plans that move the
+// guest between units of the same bubble when no one unit is free throughout.
+router.get('/plans', optionalGuest, async (req, res, next) => {
+  try {
+    const { checkIn, checkOut, guests } = req.query;
+    if (!checkIn || !checkOut) return res.status(400).json({ error: 'dates_required' });
+    const { instantAllowed } = require('../utils/bookingMode');
+    const allowed = new Map();
+    const plans = await require('../utils/plans').findPlans({
+      checkIn: iso(checkIn), checkOut: iso(checkOut), guests: Number(guests) || 0,
+      quoteLeg: planLegQuote,
+      allowUnit: async (u) => {
+        if (!allowed.has(u.propertyId)) allowed.set(u.propertyId, (await instantAllowed(u.property, req.guestId)).ok);
+        return allowed.get(u.propertyId);
+      },
+    });
+    res.json({ plans });
+  } catch (e) { next(e); }
+});
+
+// POST /public/book-plan — { legs:[{unitId,checkIn,checkOut}], guest details,
+// paymentMethod }. Every leg becomes a pending booking sharing one planId (each
+// leg stays with its own host); the whole plan is paid in one checkout, on the
+// first leg's booking. Card or, when one host has every leg, EFT. No 50/50 split.
+router.post('/book-plan', optionalGuest, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const legsIn = Array.isArray(b.legs) ? b.legs : [];
+    if (legsIn.length < 2 || legsIn.length > 4) return res.status(400).json({ error: 'bad_plan', message: 'A plan has 2 to 4 stays.' });
+    if (!b.guestName || !(b.guestEmail || b.guestPhone)) {
+      return res.status(400).json({ error: 'guest_contact_required', message: 'Please give your name and an email or phone number.' });
+    }
+    const { instantAllowed } = require('../utils/bookingMode');
+    const legs = [];
+    let bubbleId = null;
+    for (let i = 0; i < legsIn.length; i++) {
+      const l = legsIn[i];
+      if (!l || !l.unitId || !l.checkIn || !l.checkOut) return res.status(400).json({ error: 'bad_plan' });
+      const ci = iso(l.checkIn), co = iso(l.checkOut);
+      if (i > 0 && ci !== legs[i - 1].checkOut) return res.status(400).json({ error: 'bad_plan', message: 'The stays in a plan must follow on from each other.' });
+      const unit = await prisma.unit.findFirst({ where: { id: l.unitId }, include: { pricingGroup: true, property: true, bubbleMember: true } });
+      if (!unit || !unit.pricingGroup || !unit.bubbleMember) return res.status(400).json({ error: 'bad_plan', message: 'One of these homes can no longer be booked online.' });
+      if (bubbleId && unit.bubbleMember.bubbleId !== bubbleId) return res.status(400).json({ error: 'bad_plan', message: 'A plan can only mix homes in the same area.' });
+      bubbleId = unit.bubbleMember.bubbleId;
+      if (b.guests && unit.capacity && unit.capacity < Number(b.guests)) return res.status(400).json({ error: 'capacity', message: `Unit ${unit.name} sleeps ${unit.capacity}.` });
+      const ok = await instantAllowed(unit.property, req.guestId);
+      if (!ok.ok) return res.status(409).json({ error: 'request_required', message: `${unit.property.name} · Unit ${unit.name}: ${ok.reason}` });
+      const avail = await checkAvailability(unit.id, ci, co, null);
+      if (avail.error) return res.status(400).json({ error: avail.error });
+      if (!avail.available) return res.status(409).json({ error: 'dates_unavailable', message: `Sorry — ${unit.property.name} · Unit ${unit.name} was just booked for ${ci} to ${co}. Please search again.` });
+      const q = await planLegQuote(unit, ci, co);
+      if (!q) return res.status(400).json({ error: 'invalid_dates' });
+      if (unit.minNights && q.nights < unit.minNights) return res.status(400).json({ error: 'min_nights', message: `Unit ${unit.name} has a ${unit.minNights}-night minimum.` });
+      legs.push({ unit, checkIn: ci, checkOut: co, q });
+    }
+
+    const oneHost = new Set(legs.map((l) => l.unit.property.hostId)).size === 1;
+    const method = b.paymentMethod === 'eft' && oneHost ? 'EFT' : 'Card';
+    const totalCents = legs.reduce((s, l) => s + l.q.totalCents, 0);
+    const baseRef = await nextRef();
+    const planId = require('crypto').randomUUID();
+    const contact = [b.guestEmail, b.guestPhone].filter(Boolean).join(' · ');
+    const billing = (b.billing || b.billingDetails || '').trim() || null;
+    const guestEmail = (b.guestEmail || '').trim().toLowerCase() || null;
+    const guestPhone = (b.guestPhone || '').trim() || null;
+    let guestAccountId = req.guestId || null;
+    if (!guestAccountId && guestEmail) {
+      const acct = await prisma.guestAccount.findUnique({ where: { email: guestEmail }, select: { id: true } });
+      if (acct) guestAccountId = acct.id;
+    }
+    const where = (l) => `${l.unit.property.name} · Unit ${l.unit.name} ${l.checkIn}→${l.checkOut}`;
+    const route = legs.map(where).join(' then ');
+    const bookings = [];
+    for (let i = 0; i < legs.length; i++) {
+      const l = legs[i];
+      const ref = i === 0 ? baseRef : `${baseRef}-${i + 1}`;
+      const depoTxt = l.q.depositCents ? ` · Refundable deposit R${(l.q.depositCents / 100).toFixed(2)}` : '';
+      const comments = `Website booking ${ref} (awaiting payment) · Make a Plan Stan: stay ${i + 1} of ${legs.length} (${route}) · Contact: ${contact} · Guests: ${b.guests || '—'} · Rental R${(l.q.rentalCents / 100).toFixed(2)}${depoTxt} · Payable R${(l.q.totalCents / 100).toFixed(2)} · Pay: ${method}${b.message ? ` · Note: ${b.message}` : ''}`;
+      bookings.push(await prisma.booking.create({
+        data: {
+          unitId: l.unit.id, hostId: l.unit.property.hostId, source: 'website', status: 'pending',
+          guestName: b.guestName, ref, planId, billingDetails: billing,
+          guestEmail, guestPhone, recommendedBy: (b.recommendedBy || '').trim() || null,
+          totalCents: l.q.totalCents, guestAccountId,
+          termsAcceptedAt: b.acceptedTerms ? new Date() : null,
+          checkIn: dateOnly(l.checkIn), checkOut: dateOnly(l.checkOut),
+          comments, paymentStatus: 'unpaid',
+          depositCents: l.q.depositCents || null, depositStatus: l.q.depositCents ? 'held' : null,
+          paymentLines: require('../utils/paymentInvoice').quoteLines(l.q, 0),
+        },
+      }));
+    }
+    const lead = bookings[0];
+    const proofUrl = `${siteBase(req)}/proof/${lead.id}`;
+    let checkout = { mode: 'eft', ref: baseRef, amountCents: totalCents, proofUrl, eft: method === 'EFT' ? await eftFor(legs[0].unit.property.hostId) : null };
+    if (method === 'Card') {
+      try { checkout = await payments.createCheckout(lead, totalCents, { base: siteBase(req), returnTo: b.appReturn }); }
+      catch (e) {
+        console.error('[paygate] plan checkout failed for', baseRef, '-', e.message);
+        await prisma.booking.updateMany({ where: { planId }, data: { status: 'cancelled' } }).catch(() => {});
+        return res.status(502).json({ error: 'payment_unavailable', message: 'Card payments are temporarily unavailable. Please try again a little later.' });
+      }
+    }
+    if (b.guestEmail) {
+      for (let i = 0; i < legs.length; i++) {
+        const l = legs[i];
+        emailInvoice({
+          hostId: l.unit.property.hostId, to: b.guestEmail, ref: bookings[i].ref, awaitingPayment: checkout.mode !== 'simulate',
+          propertyName: l.unit.property.name, unitName: l.unit.name, checkIn: l.checkIn, checkOut: l.checkOut,
+          checkInTime: l.unit.checkInTime || '15:00', checkOutTime: l.unit.checkOutTime || '10:00',
+          cancellationPolicy: l.unit.property.cancellationPolicy || DEFAULT_CANCELLATION_POLICY,
+          guestName: b.guestName, guestEmail: b.guestEmail, guestPhone: b.guestPhone,
+          billing, quote: l.q, method, proofUrl, split: false, owingCents: null, adminFeeCents: 0,
+        }).catch((e) => console.error('[invoice email] failed:', e.message));
+      }
+    }
+    res.status(201).json({
+      bookingId: lead.id, ref: baseRef, planId, amountCents: totalCents,
+      legs: legs.map((l, i) => ({ ref: bookings[i].ref, property: l.unit.property.name, unit: l.unit.name, checkIn: l.checkIn, checkOut: l.checkOut, totalCents: l.q.totalCents })),
+      payment: checkout,
+    });
+  } catch (e) { next(e); }
+});
+
 // POST /public/book/:id/pay — confirm a pending booking once paid. In simulate
 // mode this succeeds immediately; with a live vendor a validated webhook drives it.
 router.post('/book/:id/pay', async (req, res, next) => {
@@ -435,6 +567,11 @@ router.post('/book/:id/pay', async (req, res, next) => {
 
     const paid = await payments.verifyPayment(booking, req.body);
     if (!paid.ok) return res.status(402).json({ error: 'payment_incomplete', message: paid.message || 'Payment not completed.' });
+    if (booking.planId) {
+      const r = await payments.confirmPlan(booking.planId, { method: 'card' });
+      if (r.outcome !== 'confirmed') return res.status(409).json({ error: 'dates_unavailable', message: 'Part of your plan was taken while paying — please contact us to sort out a refund.' });
+      return res.json({ confirmed: true, booking: { id: booking.id, checkIn: iso(booking.checkIn), checkOut: iso(booking.checkOut) }, property: booking.unit.property.name, unit: booking.unit.name });
+    }
 
     // Re-check the calendar right before blocking it — the hold didn't reserve it.
     const avail = await checkAvailability(booking.unitId, iso(booking.checkIn), iso(booking.checkOut), booking.id);
@@ -480,6 +617,7 @@ router.get('/book/:id/status', async (req, res, next) => {
       property: b.unit ? b.unit.property.name : null, unit: b.unit ? b.unit.name : null,
       checkIn: iso(b.checkIn), checkOut: iso(b.checkOut),
       amountOwingCents: b.amountOwingCents || 0, guestEmail: b.guestEmail || null,
+      legs: b.planId ? (await payments.planLegs(b.planId)).map((l) => ({ ref: l.ref, status: l.status, property: l.unit ? l.unit.property.name : null, unit: l.unit ? l.unit.name : null, checkIn: iso(l.checkIn), checkOut: iso(l.checkOut) })) : null,
     });
   } catch (e) { next(e); }
 });
@@ -512,10 +650,21 @@ router.post('/book/:id/checkout', async (req, res, next) => {
       amount = b.amountOwingCents;
     } else {
       if (b.status !== 'pending') return res.status(400).json({ error: 'not_pending', message: b.status === 'confirmed' ? 'This booking is already paid and confirmed.' : 'This booking can no longer be paid.' });
-      const avail = await checkAvailability(b.unitId, iso(b.checkIn), iso(b.checkOut), b.id);
-      if (!avail.available) return res.status(409).json({ error: 'dates_unavailable', message: 'Sorry — those dates have since been booked. Please choose different dates.' });
-      // What's due now: the whole stay, or the first half on a 50/50 split.
-      amount = b.paymentStatus === 'partial' && b.amountOwingCents ? (b.totalCents || 0) - b.amountOwingCents : (b.totalCents || 0);
+      if (b.planId) {
+        // Make a Plan Stan: the whole plan is paid on its first stay's booking.
+        const legs = await payments.planLegs(b.planId);
+        if (legs[0].id !== b.id || legs.some((l) => l.status !== 'pending')) return res.status(400).json({ error: 'not_pending', message: 'This plan can no longer be paid here. Please message us.' });
+        for (const l of legs) {
+          const av = await checkAvailability(l.unitId, iso(l.checkIn), iso(l.checkOut), l.id);
+          if (!av.available) return res.status(409).json({ error: 'dates_unavailable', message: 'Sorry — part of this plan has since been booked. Please search again.' });
+        }
+        amount = legs.reduce((s, l) => s + (l.totalCents || 0), 0);
+      } else {
+        const avail = await checkAvailability(b.unitId, iso(b.checkIn), iso(b.checkOut), b.id);
+        if (!avail.available) return res.status(409).json({ error: 'dates_unavailable', message: 'Sorry — those dates have since been booked. Please choose different dates.' });
+        // What's due now: the whole stay, or the first half on a 50/50 split.
+        amount = b.paymentStatus === 'partial' && b.amountOwingCents ? (b.totalCents || 0) - b.amountOwingCents : (b.totalCents || 0);
+      }
     }
     if (!(amount > 0)) return res.status(400).json({ error: 'no_amount' });
     res.json({ payment: await payments.createCheckout(b, amount, { base: siteBase(req), kind, returnTo: (req.body || {}).appReturn }) });

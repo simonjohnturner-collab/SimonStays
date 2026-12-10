@@ -89,6 +89,7 @@ async function applyPaid(payment, txId) {
   const { onBookingConfirmed } = require('./bookingConfirmed');
   let booking = await prisma.booking.findUnique({ where: { id: payment.bookingId }, include: { unit: { include: { property: true } } } });
   if (!booking) return { ok: true, outcome: 'booking_gone' };
+  if (booking.planId && payment.kind !== 'balance') return confirmPlan(booking.planId, { txId, method: 'card' });
   const offers = require('./offers');
   const offer = payment.offerId ? await prisma.priceOffer.findUnique({ where: { id: payment.offerId } }) : null;
   if (offer) booking = await applyOfferTerms(offer, booking);
@@ -174,6 +175,11 @@ async function confirmByHost(bookingId) {
   const messaging = require('./messaging');
   let booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: { unit: { include: { property: true } } } });
   if (!booking || booking.status !== 'pending' || !booking.unitId) return { error: 'not_pending', status: 409, message: 'Only a booking awaiting payment can be confirmed.' };
+  if (booking.planId) {
+    const r = await confirmPlan(booking.planId, { method: 'EFT' });
+    if (r.outcome !== 'confirmed') return { error: 'dates_unavailable', status: 409, message: 'Part of this Make a Plan Stan stay has since been booked by someone else. Refund or move this guest.' };
+    return { ok: true, booking: await prisma.booking.findUnique({ where: { id: booking.id } }) };
+  }
 
   // An invoice the guest chose to pay by EFT sets the dates and the units.
   const offer = await prisma.priceOffer.findFirst({ where: { bookingId, status: 'open', kind: { not: 'change' } }, orderBy: { createdAt: 'desc' } });
@@ -277,7 +283,62 @@ async function expireAbandoned({ hours = 24, now = new Date() } = {}) {
   for (const b of stale) {
     await prisma.booking.update({ where: { id: b.id }, data: { status: 'cancelled', comments: `${b.comments || ''} · Auto-cancelled: card payment not completed within ${hours}h.` } });
   }
-  return stale.length;
+  return stale.length + await expireOrphanLegs();
+}
+
+// ---- Make a Plan Stan: one payment covers every leg of the plan ----
+
+// Every booking in the plan, first stay first.
+function planLegs(planId) {
+  return prisma.booking.findMany({ where: { planId }, orderBy: { checkIn: 'asc' }, include: { unit: { include: { property: true } } } });
+}
+
+// Confirm all legs of a plan once it is paid (card) or the host has seen the
+// EFT. Every leg is re-checked first: if any was taken meanwhile, none are
+// confirmed and the hosts are told to refund or move the guest.
+async function confirmPlan(planId, { txId = null, method = 'card' } = {}) {
+  const { checkAvailability } = require('./sync');
+  const { onBookingConfirmed } = require('./bookingConfirmed');
+  const legs = await planLegs(planId);
+  const open = legs.filter((l) => l.status === 'pending');
+  if (!open.length) return { ok: true, outcome: legs.some((l) => l.status === 'confirmed') ? 'payment_recorded' : 'booking_gone' };
+  const paidData = (l) => ({ amountPaidCents: l.totalCents || 0, amountOwingCents: 0, paid: true, paymentStatus: 'paid' });
+  if (legs.some((l) => l.status === 'cancelled')) {
+    for (const l of open) await prisma.booking.update({ where: { id: l.id }, data: { ...paidData(l), comments: `${l.comments || ''} · ⚠ PAID (${method}${txId ? ` ${txId}` : ''}) but part of this plan was cancelled — refund or re-book the guest.` } });
+    alertHost(legs[0], `⚠ Payment for a CANCELLED Make a Plan Stan booking — ${placeOf(legs[0])}\n👤 ${legs[0].guestName || 'Guest'} · ${legs[0].ref || ''}\nRefund the guest (or re-book them).`);
+    return { ok: true, outcome: 'paid_but_cancelled' };
+  }
+  for (const l of open) {
+    const avail = await checkAvailability(l.unitId, iso(l.checkIn), iso(l.checkOut), l.id);
+    if (!avail.available) {
+      for (const x of open) await prisma.booking.update({ where: { id: x.id }, data: { ...paidData(x), comments: `${x.comments || ''} · ⚠ PAID (${method}${txId ? ` ${txId}` : ''}) but ${placeOf(l)} was booked by someone else before payment completed — refund or move this guest.` } });
+      for (const x of open) alertHost(x, `⚠ PAID but NOT confirmed — ${placeOf(x)}\n👤 ${x.guestName || 'Guest'} · ${x.ref || ''}\nPart of this Make a Plan Stan stay (${placeOf(l)}) was booked while they were paying. Refund or move them.`);
+      return { ok: true, outcome: 'paid_but_clash' };
+    }
+  }
+  for (const l of open) {
+    const claimed = await prisma.booking.updateMany({ where: { id: l.id, status: 'pending' }, data: { ...paidData(l), quotedCents: l.totalCents, status: 'confirmed' } });
+    if (!claimed.count) continue;
+    try { await require('./locks').issueGuestCode({ ...l, status: 'confirmed' }, l.unit); } catch (e) { /* stubbed until smart locks are live */ }
+    await onBookingConfirmed(l.id, { invoiceFollows: true });
+    await sendInvoice(l.id, { method, receivedCents: l.totalCents || 0 });
+  }
+  return { ok: true, outcome: 'confirmed' };
+}
+
+// Pending Make a Plan Stan legs whose lead booking was cancelled (e.g. its card
+// payment was abandoned) go too.
+async function expireOrphanLegs() {
+  const legs = await prisma.booking.findMany({ where: { planId: { not: null }, status: 'pending' }, select: { id: true, planId: true, comments: true } });
+  let n = 0;
+  for (const l of legs) {
+    const live = await prisma.booking.count({ where: { planId: l.planId, status: { not: 'cancelled' } } });
+    const all = await prisma.booking.count({ where: { planId: l.planId } });
+    if (live === all) continue;
+    await prisma.booking.update({ where: { id: l.id }, data: { status: 'cancelled', comments: `${l.comments || ''} · Auto-cancelled: the rest of this Make a Plan Stan booking was cancelled.` } });
+    n++;
+  }
+  return n;
 }
 
 // A WhatsApp template variable can't hold line breaks, tabs or long runs of spaces.
@@ -308,4 +369,4 @@ async function alertHost(booking, body) {
   } catch (e) { console.error('[payments] host alert failed', e.message); }
 }
 
-module.exports = { alertHost, confirmByHost, completeSimulatedOffer, appReturn, createCheckout, verifyPayment, reconcile, reconcileBooking, handleNotify, expireAbandoned, isOnline, MODE };
+module.exports = { alertHost, confirmByHost, confirmPlan, planLegs, completeSimulatedOffer, appReturn, createCheckout, verifyPayment, reconcile, reconcileBooking, handleNotify, expireAbandoned, isOnline, MODE };
