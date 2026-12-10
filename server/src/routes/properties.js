@@ -74,6 +74,97 @@ router.patch('/:id', requireOwnedProperty, async (req, res) => {
   res.json({ property });
 });
 
+// POST /properties/:id/copy-from { fromId } — copy another of the host's listings
+// into this one, so a similar unit is set up in one go: the listing details,
+// photos, house documents, saved guest answers and cleaners, and its unit's
+// details and prices. A property with no unit gets one (named from the listing,
+// e.g. "Unit 322 - The Vantage" → "322"). Not copied: the name, bookings, the
+// channel calendar links and smart-lock links. Photos and documents are added
+// to any already there; nothing of this listing's is deleted.
+const COPY_PROPERTY = ['description', 'latitude', 'longitude', 'security', 'access', 'checkInTime', 'checkOutTime', 'backupPower',
+  'backupWater', 'parkingBays', 'parkingNotes', 'cancellationPolicy', 'houseRules', 'cleanRateCents', 'bookingMode', 'defaultCleaner'];
+const COPY_UNIT = ['capacity', 'minNights', 'bedrooms', 'bathrooms', 'wifiName', 'wifiPassword', 'checkInTime', 'checkOutTime',
+  'security', 'access', 'accessMethod', 'backupPower', 'backupWater', 'parkingBays', 'parkingNotes', 'description', 'pricingGroupId'];
+const unitNameFrom = (propertyName) => (String(propertyName || '').match(/\b(\d{1,5}[A-Za-z]?)\b/) || [])[1] || 'Main';
+
+// Copy photos across, skipping any already there (so copying twice doesn't double them).
+async function copyPhotos(where, to, startSort) {
+  const hash = (buf) => require('crypto').createHash('sha256').update(buf).digest('hex');
+  const have = new Set((await prisma.photo.findMany({ where: to, select: { data: true } })).map((p) => hash(p.data)));
+  const photos = await prisma.photo.findMany({ where, orderBy: { sort: 'asc' }, select: { data: true, contentType: true, filename: true } });
+  let n = 0;
+  for (const ph of photos) {
+    if (have.has(hash(ph.data))) continue;
+    await prisma.photo.create({ data: { ...to, ...ph, sort: startSort + n } });
+    n++;
+  }
+  return n;
+}
+const nextSort = async (where) => ((await prisma.photo.aggregate({ where, _max: { sort: true } }))._max.sort ?? -1) + 1;
+
+router.post('/:id/copy-from', requireOwnedProperty, async (req, res, next) => {
+  try {
+    const target = req.property;
+    const src = await prisma.property.findFirst({
+      where: { id: String(req.body?.fromId || ''), hostId: req.hostId },
+      include: { units: { orderBy: { createdAt: 'asc' } } },
+    });
+    if (!src || src.id === target.id) return res.status(400).json({ error: 'Choose another of your listings to copy.' });
+    if (src.kind !== 'stay' || target.kind !== 'stay') return res.status(400).json({ error: 'Only holiday listings can be copied.' });
+
+    // 1. The listing's own details (the address only if this one has none yet).
+    const data = {};
+    COPY_PROPERTY.forEach((k) => { data[k] = src[k]; });
+    if (!target.address && src.address) data.address = src.address;
+    await prisma.property.update({ where: { id: target.id }, data });
+    const out = { photos: 0, unitPhotos: 0, documents: 0, answers: 0, cleaners: 0, unitsCreated: [] };
+    out.photos = await copyPhotos({ propertyId: src.id }, { propertyId: target.id }, await nextSort({ propertyId: target.id }));
+
+    // 2. Units: details and prices from the source's first unit.
+    const srcUnit = src.units[0] || null;
+    let units = await prisma.unit.findMany({ where: { propertyId: target.id }, orderBy: { createdAt: 'asc' } });
+    if (!units.length && srcUnit) {
+      const u = await prisma.unit.create({ data: { propertyId: target.id, name: unitNameFrom(target.name) } });
+      units = [u]; out.unitsCreated.push(u.name);
+    }
+    if (srcUnit) {
+      const udata = {};
+      COPY_UNIT.forEach((k) => { udata[k] = srcUnit[k]; });
+      for (const u of units) {
+        await prisma.unit.update({ where: { id: u.id }, data: udata });
+        out.unitPhotos += await copyPhotos({ unitId: srcUnit.id }, { unitId: u.id }, await nextSort({ unitId: u.id }));
+      }
+    }
+
+    // 3. House documents and saved answers for guests' questions (skipping any already there).
+    const haveDocs = new Set((await prisma.document.findMany({ where: { propertyId: target.id }, select: { name: true } })).map((d) => d.name));
+    const docs = await prisma.document.findMany({ where: { propertyId: src.id } });
+    for (const d of docs) {
+      if (haveDocs.has(d.name)) continue;
+      await prisma.document.create({ data: { hostId: req.hostId, propertyId: target.id, name: d.name, contentType: d.contentType, sizeBytes: d.sizeBytes, data: d.data } });
+      out.documents++;
+    }
+    const haveQs = new Set((await prisma.knowledgeEntry.findMany({ where: { propertyId: target.id }, select: { question: true } })).map((k) => k.question));
+    const answers = await prisma.knowledgeEntry.findMany({ where: { propertyId: src.id } });
+    for (const k of answers) {
+      if (haveQs.has(k.question)) continue;
+      await prisma.knowledgeEntry.create({ data: { hostId: req.hostId, propertyId: target.id, question: k.question, answer: k.answer } });
+      out.answers++;
+    }
+
+    // 4. Cleaners and other team members who work at the source work here too.
+    const team = await prisma.serviceProvider.findMany({ where: { hostId: req.hostId } });
+    for (const p of team) {
+      const ids = Array.isArray(p.propertyIds) ? p.propertyIds : [];
+      if (ids.includes(src.id) && !ids.includes(target.id)) {
+        await prisma.serviceProvider.update({ where: { id: p.id }, data: { propertyIds: [...ids, target.id] } });
+        out.cleaners++;
+      }
+    }
+    res.json({ ok: true, copied: out });
+  } catch (e) { next(e); }
+});
+
 // DELETE /properties/:id
 router.delete('/:id', requireOwnedProperty, async (req, res) => {
   await prisma.property.delete({ where: { id: req.property.id } });

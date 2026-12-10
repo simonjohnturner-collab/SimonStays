@@ -136,6 +136,7 @@ export const api = {
   setCleanRate: (id, cleanRateCents) => req('PATCH', `/properties/${id}`, { cleanRateCents }),
   reorderProperties: (ids) => req('PUT', '/properties/reorder', { ids }),
   deleteProperty: (id) => req('DELETE', `/properties/${id}`),
+  copyListing: (id, fromId) => req('POST', `/properties/${id}/copy-from`, { fromId }), // copy another listing into this one
   createUnit: (propertyId, name, capacity) => req('POST', '/units', { propertyId, name, capacity }),
   getUnit: (id) => req('GET', `/units/${id}`),
   deleteUnit: (id) => req('DELETE', `/units/${id}`),

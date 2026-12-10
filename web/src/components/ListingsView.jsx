@@ -169,6 +169,7 @@ export default function ListingsView({ onClose }) {
   const [calBusy, setCalBusy] = useState(null); // unit id whose calendar is saving
   const [ts, setTs] = useState(null); // Township Stays status (plan, which listings are live)
   const [cleanerNames, setCleanerNames] = useState([]); // Service Providers who are cleaners
+  const [copy, setCopy] = useState(null); // { forId, fromId, busy, err, done }: "Copy from another listing"
 
   async function load() {
     const r = await api.getListings();
@@ -314,6 +315,24 @@ export default function ListingsView({ onClose }) {
     try { await api.createUnit(pid, name.trim()); await load(); flash('Unit added.'); }
     catch (e) { setMsg(e.message); }
   }
+  // Copy another listing's details, photos, unit and prices into this one.
+  async function copyListing(p) {
+    const src = properties.find((x) => x.id === copy?.fromId);
+    if (!src) { setCopy({ ...copy, err: 'Choose the listing to copy.' }); return; }
+    if (!window.confirm(`Copy everything from “${src.name}” into “${p.name}”?
+
+The description, map pin, details, house rules, policies, photos, house documents, cleaner, unit details and prices are copied over. This listing's own photos stay. Then just add the Airbnb calendar link.`)) return;
+    setCopy({ ...copy, busy: true, err: '' });
+    try {
+      const r = await api.copyListing(p.id, src.id);
+      await load(); setDirty(false);
+      const c = r.copied || {};
+      const parts = [`${c.photos + c.unitPhotos} photo${c.photos + c.unitPhotos === 1 ? '' : 's'}`, c.documents ? `${c.documents} house document${c.documents === 1 ? '' : 's'}` : null,
+        c.unitsCreated && c.unitsCreated.length ? `unit ${c.unitsCreated.join(', ')} created` : null].filter(Boolean);
+      setCopy({ forId: p.id, done: `Copied from “${src.name}”: details, prices and ${parts.join(', ')}.` });
+    } catch (e) { setCopy({ ...copy, busy: false, err: e.message }); }
+  }
+
   async function removeProperty(p) {
     if (!window.confirm(`Delete property “${p.name}” and ALL its units, bookings and photos? This cannot be undone.`)) return;
     try { await api.deleteProperty(p.id); setSelectedId(null); await load(); flash('Property deleted.'); }
@@ -484,8 +503,31 @@ export default function ListingsView({ onClose }) {
                       <button className="mini" title="Move down" disabled={pi >= properties.length - 1} onClick={() => moveProp(pi, 1)}>▼ down</button>
                     </>); })()}
                     <span className="spacer" />
+                    {properties.filter((x) => x.kind !== 'township' && x.id !== p.id).length > 0 && (
+                      <button className="mini" onClick={() => setCopy(copy && copy.forId === p.id ? null : { forId: p.id, fromId: '' })}>📋 Copy from another listing</button>
+                    )}
                     <button className="mini danger" onClick={() => removeProperty(p)}>🗑 Delete property</button>
                   </div>
+                  {copy && copy.forId === p.id && (
+                    <div className="copy-panel">
+                      {copy.done ? (<>
+                        <div><b>✅ {copy.done}</b></div>
+                        <div className="small">Last step: add the <b>Airbnb calendar link</b> for {p.units.length === 1 ? `unit ${p.units[0].name}` : 'each unit'} below. Then check the Wi-Fi details and how guests get in, in case this unit's are different.</div>
+                        <div><button className="mini" onClick={() => setCopy(null)}>Done</button></div>
+                      </>) : (<>
+                        <div className="small">Set this listing up like one you already have: its description, map pin, details, house rules, photos, house documents, cleaner, unit details and prices are copied in. Nothing here is deleted, and the Airbnb calendar link is left for you to add.</div>
+                        <div className="copy-row">
+                          <select value={copy.fromId} onChange={(e) => setCopy({ ...copy, fromId: e.target.value, err: '' })}>
+                            <option value="">Copy from…</option>
+                            {properties.filter((x) => x.kind !== 'township' && x.id !== p.id).map((x) => <option key={x.id} value={x.id}>{x.name}{x.units.length ? ` (${x.units.map((u) => u.name).join(', ')})` : ''}</option>)}
+                          </select>
+                          <button disabled={copy.busy || !copy.fromId} onClick={() => copyListing(p)}>{copy.busy ? 'Copying…' : 'Copy'}</button>
+                          <button className="ghost dark" disabled={copy.busy} onClick={() => setCopy(null)}>Cancel</button>
+                        </div>
+                        {copy.err && <div className="msg-warn small">{copy.err}</div>}
+                      </>)}
+                    </div>
+                  )}
                   <textarea className="listing-desc" placeholder="Property description — paste from your Airbnb listing…"
                     value={p.description || ''} onChange={(e) => editProp(p.id, { description: e.target.value })} onBlur={() => autoSaveProp(p)} />
                   <PhotoGrid photos={p.photos} busy={busyPhoto === p.id}

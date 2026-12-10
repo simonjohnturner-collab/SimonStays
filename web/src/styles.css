@@ -1771,3 +1771,8 @@ td.cell.bars-host { overflow: visible; }
 .sw.bar-end-sw { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 16px; font-size: 9px; font-style: normal; background: #eaf3fc; border: 2px solid #9fc5e8; border-radius: 0 999px 999px 0; vertical-align: middle; }
 .sw.bar-end-sw.unassigned { border-color: var(--red); }
 .sw.bar-end-sw.late { background: #e3d4f7; }
+
+/* Listings: "Copy from another listing" */
+.copy-panel { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 12px; padding: 10px 12px; border: 1px solid #cfe6d6; background: #f3faf5; border-radius: 10px; }
+.copy-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.copy-row select { flex: 1 1 220px; min-width: 0; }
