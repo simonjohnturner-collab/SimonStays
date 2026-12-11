@@ -1817,3 +1817,5 @@ td.cell.bars-host { overflow: visible; }
 .st-pickbk { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; padding: 8px 10px; margin-top: 6px; cursor: pointer; color: inherit; }
 .st-pickbk:hover { background: #f6f8f6; }
 @media (max-width: 640px) { .st-line .st-amt { width: 100px; } .st-dep input { width: 100%; } }
+
+.st-addline { width: 100%; margin-top: 4px; }

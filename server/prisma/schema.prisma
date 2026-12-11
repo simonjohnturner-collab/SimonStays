@@ -512,17 +512,20 @@ model NightPrice {
 // A listing photo for a Property or a Unit. Bytes are stored in Postgres so
 // images persist across Render redeploys (the free-tier filesystem is ephemeral).
 model Photo {
-  id               String          @id @default(uuid())
+  id               String            @id @default(uuid())
   propertyId       String?
-  property         Property?       @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  property         Property?         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   unitId           String?
-  unit             Unit?           @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unit             Unit?             @relation(fields: [unitId], references: [id], onDelete: Cascade)
   // A photo can instead belong to a form submission (guest/cleaner uploads).
   formSubmissionId String?
-  formSubmission   FormSubmission? @relation(fields: [formSubmissionId], references: [id], onDelete: Cascade)
+  formSubmission   FormSubmission?   @relation(fields: [formSubmissionId], references: [id], onDelete: Cascade)
   // …or be a host's profile photo ("Hosted by").
   hostId           String?
-  hostProfile      Host?           @relation("HostPhotos", fields: [hostId], references: [id], onDelete: Cascade)
+  hostProfile      Host?             @relation("HostPhotos", fields: [hostId], references: [id], onDelete: Cascade)
+  // …or was uploaded by the host onto a statement of account (deposit less repairs).
+  statementId      String?
+  statement        DepositStatement? @relation(fields: [statementId], references: [id], onDelete: Cascade)
   fieldId          String? // which form question this photo answers
   // …or was sent in the cleaning helper chat on arrival (the clean's key), and is
   // attached to that clean's report when it's submitted.
@@ -532,8 +535,8 @@ model Photo {
   fingerprint      String? // looks-the-same check for report photos (utils/photoFingerprint), so a re-saved or re-picked copy isn't kept twice
   contentType      String
   filename         String?
-  sort             Int             @default(0) // lower = earlier; the cover is the lowest
-  createdAt        DateTime        @default(now())
+  sort             Int               @default(0) // lower = earlier; the cover is the lowest
+  createdAt        DateTime          @default(now())
 
   @@index([propertyId])
   @@index([unitId])
@@ -1103,6 +1106,7 @@ model DepositStatement {
   guestAt      DateTime?
   outcome      String? // what happened when the guest agreed (refund started, EFT by host, guest owes)
   files        StatementFile[]
+  photos       Photo[]
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 

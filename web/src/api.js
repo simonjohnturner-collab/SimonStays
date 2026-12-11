@@ -321,6 +321,7 @@ export const api = {
   statementFor: (bookingId) => req('GET', `/statements/booking/${bookingId}`),
   saveStatement: (bookingId, body) => req('PUT', `/statements/booking/${bookingId}`, body),
   addStatementFile: (id, file) => req('POST', `/statements/${id}/files`, file),
+  addStatementPhoto: (id, file) => req('POST', `/statements/${id}/photos`, file),
   removeStatementFile: (id, fileId) => req('DELETE', `/statements/${id}/files/${fileId}`),
   sendStatement: (id, message = true) => req('POST', `/statements/${id}/send`, { message }),
   deleteStatement: (id) => req('DELETE', `/statements/${id}`),

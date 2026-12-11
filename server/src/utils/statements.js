@@ -159,11 +159,31 @@ async function forBooking(hostId, bookingId) {
   };
 }
 
-// Photos on a statement must be from this host's own reports.
-async function checkPhotos(hostId, ids) {
+// Photos on a statement must be from this host's own reports, or uploaded onto
+// this statement.
+async function checkPhotos(hostId, ids, statementId = null) {
   if (!ids.length) return true;
-  const found = await prisma.photo.findMany({ where: { id: { in: ids } }, select: { id: true, formSubmission: { select: { hostId: true } } } });
-  return found.length === ids.length && found.every((p) => p.formSubmission && p.formSubmission.hostId === hostId);
+  const found = await prisma.photo.findMany({ where: { id: { in: ids } }, select: { id: true, statementId: true, formSubmission: { select: { hostId: true } } } });
+  return found.length === ids.length && found.every((p) => (p.formSubmission && p.formSubmission.hostId === hostId) || (statementId && p.statementId === statementId));
+}
+
+// A photo the host uploads onto a statement line (one not in any report).
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+async function addPhoto(hostId, statementId, f = {}) {
+  const s = await prisma.depositStatement.findUnique({ where: { id: statementId }, include: { _count: { select: { photos: true } } } });
+  if (!s || s.hostId !== hostId) return { error: 'not_found', status: 404, message: 'Statement not found.' };
+  if (s.status === 'agreed') return { error: 'agreed', status: 409, message: 'The guest has agreed this statement.' };
+  if (s._count.photos >= MAX_PHOTOS) return { error: 'too_many_photos', status: 400, message: `Upload at most ${MAX_PHOTOS} photos.` };
+  let { filename, contentType, dataBase64 } = f;
+  const m = /^data:([^;]+);base64,(.*)$/s.exec(String(dataBase64 || ''));
+  if (m) { contentType = contentType || m[1]; dataBase64 = m[2]; }
+  contentType = String(contentType || '').toLowerCase();
+  if (!PHOTO_TYPES.includes(contentType)) return { error: 'bad_photo', status: 400, message: `${filename || 'That file'} isn’t a JPEG, PNG or WebP photo.` };
+  const data = Buffer.from(String(dataBase64 || ''), 'base64');
+  if (!data.length) return { error: 'bad_photo', status: 400, message: 'That photo is empty.' };
+  if (data.length > MAX_FILE_BYTES) return { error: 'file_too_big', status: 400, message: `${filename || 'That photo'} is over 6 MB.` };
+  const photo = await prisma.photo.create({ data: { statementId, data, contentType, filename: String(filename || 'photo').slice(0, 120) } });
+  return { ok: true, photo: { id: photo.id } };
 }
 
 async function save(hostId, bookingId, body = {}) {
@@ -191,7 +211,7 @@ async function save(hostId, bookingId, body = {}) {
   }
   const allPhotos = [...new Set(lines.flatMap((l) => l.photoIds))];
   if (allPhotos.length > MAX_PHOTOS) return { error: 'too_many_photos', status: 400, message: `Attach at most ${MAX_PHOTOS} photos.` };
-  if (!(await checkPhotos(hostId, allPhotos))) return { error: 'bad_photo', status: 400, message: 'Some of those photos aren’t from your reports.' };
+  if (!(await checkPhotos(hostId, allPhotos, b.depositStatement && b.depositStatement.id))) return { error: 'bad_photo', status: 400, message: 'Some of those photos aren’t from your reports.' };
   const note = String(body.note || '').trim().slice(0, 2000) || null;
   const data = { depositCents, lines, note };
   const s = b.depositStatement
@@ -385,4 +405,4 @@ async function bookingsForRepair(hostId, submissionId) {
   return { bookings: bookings.filter((b) => hostOf(b) === hostId).map((b) => ({ id: b.id, guestName: b.guestName, ref: b.ref, place: placeOf(b), checkIn: iso(b.checkIn), checkOut: iso(shownCheckOut(b)), statement: b.depositStatement ? b.depositStatement.status : null })) };
 }
 
-module.exports = { bookingsForRepair, forBooking, save, addFile, removeFile, remove, send, statementIdOf, guestView, guestFile, guestAnswer, totals, messageFor };
+module.exports = { bookingsForRepair, forBooking, save, addFile, addPhoto, removeFile, remove, send, statementIdOf, guestView, guestFile, guestAnswer, totals, messageFor };

@@ -23,6 +23,10 @@ router.put('/booking/:bookingId', async (req, res, next) => {
 router.post('/:id/files', express.json({ limit: '10mb' }), async (req, res, next) => {
   try { reply(res, await st.addFile(req.hostId, req.params.id, req.body || {})); } catch (e) { next(e); }
 });
+// POST /statements/:id/photos { filename, contentType, dataBase64 } — a photo for a line.
+router.post('/:id/photos', async (req, res, next) => {
+  try { reply(res, await st.addPhoto(req.hostId, req.params.id, req.body || {})); } catch (e) { next(e); }
+});
 router.delete('/:id/files/:fileId', async (req, res, next) => {
   try { reply(res, await st.removeFile(req.hostId, req.params.id, req.params.fileId)); } catch (e) { next(e); }
 });

@@ -51,9 +51,9 @@ export default function StatementModal({ bookingId, onClose }) {
   const addBlank = () => setLines((ls) => [...ls, { id: newId(), submissionId: null, date: new Date().toISOString().slice(0, 10), description: '', amount: '', photoIds: [] }]);
   const togglePhoto = (lineId, pid) => setLines((ls) => ls.map((l) => (l.id !== lineId ? l : { ...l, photoIds: l.photoIds.includes(pid) ? l.photoIds.filter((x) => x !== pid) : [...l.photoIds, pid] })));
 
-  const body = () => ({ depositCents, note, lines: lines.map((l) => ({ id: l.id, submissionId: l.submissionId, sourceKey: l.sourceKey || null, date: l.date, description: l.description, amountCents: randToCents(l.amount), photoIds: l.photoIds })) });
-  const save = async () => {
-    const r = await api.saveStatement(bookingId, body());
+  const body = (ls = lines) => ({ depositCents, note, lines: ls.map((l) => ({ id: l.id, submissionId: l.submissionId, sourceKey: l.sourceKey || null, date: l.date, description: l.description, amountCents: randToCents(l.amount), photoIds: l.photoIds })) });
+  const save = async (ls) => {
+    const r = await api.saveStatement(bookingId, body(ls));
     setData((d) => ({ ...d, statement: r.statement }));
     return r.statement;
   };
@@ -73,6 +73,19 @@ export default function StatementModal({ bookingId, onClose }) {
     const st = s || await save();
     for (const f of files) await api.addStatementFile(st.id, await readFile(f));
     await load(); setMsg({ kind: 'ok', text: 'Attached.' });
+  });
+  // Photos from the host's phone or computer, onto one line (saved straight away).
+  const onLinePhotos = (lineId, files) => run(async () => {
+    const st = s || await save();
+    const ids = [];
+    for (const f of files) {
+      const up = await api.addStatementPhoto(st.id, await readFile(f));
+      ids.push(up.photo.id);
+    }
+    const next = lines.map((l) => (l.id === lineId ? { ...l, photoIds: [...l.photoIds, ...ids] } : l));
+    setLines(next);
+    await save(next);
+    setMsg({ kind: 'ok', text: `${ids.length} photo${ids.length === 1 ? '' : 's'} added.` });
   });
   const onRemoveFile = (fid) => run(async () => { await api.removeStatementFile(s.id, fid); await load(); });
   const onDelete = () => { if (window.confirm('Delete this statement?')) run(async () => { await api.deleteStatement(s.id); onClose(); }); };
@@ -152,7 +165,12 @@ export default function StatementModal({ bookingId, onClose }) {
                   {!locked && <button type="button" title="Remove photo" onClick={() => togglePhoto(l.id, pid)}>×</button>}
                 </span>
               ))}
-              {!locked && photoGroups.length > 0 && <button type="button" className="mini" onClick={() => setPicking(picking === l.id ? null : l.id)}>{picking === l.id ? 'Done' : '📷 Photos'}</button>}
+              {!locked && photoGroups.length > 0 && <button type="button" className="mini" onClick={() => setPicking(picking === l.id ? null : l.id)}>{picking === l.id ? 'Done' : '📷 From reports'}</button>}
+              {!locked && (
+                <label className="mini st-upload" title="Upload photos from your phone or computer">📤 Upload photos
+                  <input type="file" accept="image/*" multiple hidden disabled={busy} onChange={(e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) onLinePhotos(l.id, fs); }} />
+                </label>
+              )}
             </div>
             {picking === l.id && (
               <div className="st-pick">
@@ -170,7 +188,7 @@ export default function StatementModal({ bookingId, onClose }) {
             )}
           </div>
         ))}
-        {!locked && <button type="button" className="mini" onClick={addBlank}>+ Add a line</button>}
+        {!locked && <button type="button" className="secondary st-addline" onClick={addBlank}>+ Add your own line item</button>}
       </div>
 
       <div className="st-sec">
