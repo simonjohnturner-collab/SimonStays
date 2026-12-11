@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { api, apiBaseUrl, getToken } from '../api.js';
 import { fmtR, centsToRand, randToCents } from '../money.js';
 import { GuestRatingChip } from './RatingsView.jsx';
+import StatementModal from './StatementModal.jsx';
 
 export default function BookingModal({ unit, booking, floating, units = [], groups = [], cleaners = [], onClose, onSaved, onInvoice, onMessage }) {
   const editing = !!booking;
@@ -37,6 +38,7 @@ export default function BookingModal({ unit, booking, floating, units = [], grou
   const [hairDryer, setHairDryer] = useState(booking?.hairDryer || false);
   const addonCount = [earlyCheckIn, lateCheckOut, extraMattress, hairDryer].filter(Boolean).length;
   const [tab, setTab] = useState('guest');
+  const [statementOpen, setStatementOpen] = useState(false);
   // A channel booking (Airbnb etc.): its dates come from the channel's calendar and
   // every sync resets them, so they can't be edited here. Extra nights become a
   // separate direct booking, which the sync never touches.
@@ -271,6 +273,7 @@ export default function BookingModal({ unit, booking, floating, units = [], grou
   ];
 
   return (
+    <>
     <div className="overlay" onClick={onClose}>
       <div className="modal bm" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
@@ -542,6 +545,7 @@ export default function BookingModal({ unit, booking, floating, units = [], grou
             <div className="bm-actions-sub">
               {onInvoice && <button className="secondary" disabled={busy} onClick={() => onInvoice(booking)}>🧾 Invoice</button>}
               {booking.unitId && onMessage && <button className="secondary" disabled={busy} onClick={() => onMessage(booking)}>💬 Message</button>}
+              {booking.unitId && <button className="secondary" disabled={busy} onClick={() => setStatementOpen(true)} title="Deposit less repairs, with photos, to share with the guest">📄 Statement</button>}
               {booking.unitId && booking.source !== 'airbnb' && <button className="secondary" disabled={busy} onClick={makeFloating}>↩ Make floating</button>}
             </div>
           )}
@@ -553,5 +557,7 @@ export default function BookingModal({ unit, booking, floating, units = [], grou
         </div>
       </div>
     </div>
+    {statementOpen && <StatementModal bookingId={booking.id} onClose={() => setStatementOpen(false)} />}
+    </>
   );
 }

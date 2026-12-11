@@ -38,6 +38,7 @@ app.use('/public/account/messages', require('./routes/guestMessages'));
 app.use('/public/thread', require('./routes/guestThread'));
 app.use('/public/rate', require('./routes/guestRating'));
 app.use('/public/deposit', require('./routes/guestDeposit'));
+app.use('/public/statement', require('./routes/guestStatement'));
 app.use('/public/cleaning', require('./routes/cleanerJob'));
 app.use('/public/translate', require('./routes/publicTranslate'));
 app.use('/public/documents', require('./routes/documents').publicRouter);
@@ -208,6 +209,15 @@ app.get('/deposit/:token', (req, res) => {
   res.setHeader('X-Robots-Tag', 'noindex');
   res.type('html').send(depositHtml);
 });
+// A guest's statement of account (deposit less repairs), from the host's link.
+const statementHtml = fs.readFileSync(path.join(__dirname, 'pages/statement.html'), 'utf8');
+app.get('/statement/:token', (req, res) => {
+  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Robots-Tag', 'noindex');
+  res.type('html').send(statementHtml);
+});
 // Privacy Policy — same plain self-contained style as the terms page.
 const privacyHtml = fs.readFileSync(path.join(__dirname, 'pages/privacy.html'), 'utf8');
 app.get(['/privacy', '/privacy.html', '/privacy-policy'], (req, res) => {
@@ -268,6 +278,7 @@ app.use('/teach', require('./routes/teach'));
 app.use('/smartlocks', require('./routes/smartlocks'));
 app.use('/groups', require('./routes/groups'));
 app.use('/bubbles', require('./routes/bubbles')); // pricing bubbles (host)
+app.use('/statements', require('./routes/statements')); // statements of account (deposit less repairs)
 app.use('/onboarding', require('./routes/onboarding')); // a new host's Getting started checklist
 app.use('/traffic', require('./routes/hostTraffic')); // a host's own listing traffic
 app.use('/properties', require('./routes/properties'));

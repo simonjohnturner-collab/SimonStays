@@ -8,7 +8,7 @@ const fmtDT = (d) => new Date(d).toLocaleString('en-ZA', { day: 'numeric', month
 const TYPE = { clean: 'Checkout clean', damage: 'Damage report', repair: 'Repair' };
 
 // A phone photo of an invoice can be 5 MB: shrink images before upload. PDFs go as they are.
-function readFile(file) {
+export function readFile(file) {
   return new Promise((resolve, reject) => {
     const asData = () => { const fr = new FileReader(); fr.onload = () => resolve({ filename: file.name, contentType: file.type, dataBase64: fr.result }); fr.onerror = reject; fr.readAsDataURL(file); };
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return asData();

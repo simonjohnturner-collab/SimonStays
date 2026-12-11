@@ -316,4 +316,12 @@ export const api = {
   confirmBooking: (id) => req('POST', `/bookings/${id}/confirm`),
   searchBookings: (q) => req('GET', `/bookings/search?q=${encodeURIComponent(q)}`),
   deleteBooking: (id) => req('DELETE', `/bookings/${id}`),
+  // Statements of account (deposit less repairs)
+  statementBookingsForRepair: (submissionId) => req('GET', `/statements/repair/${submissionId}`),
+  statementFor: (bookingId) => req('GET', `/statements/booking/${bookingId}`),
+  saveStatement: (bookingId, body) => req('PUT', `/statements/booking/${bookingId}`, body),
+  addStatementFile: (id, file) => req('POST', `/statements/${id}/files`, file),
+  removeStatementFile: (id, fileId) => req('DELETE', `/statements/${id}/files/${fileId}`),
+  sendStatement: (id, message = true) => req('POST', `/statements/${id}/send`, { message }),
+  deleteStatement: (id) => req('DELETE', `/statements/${id}`),
 };

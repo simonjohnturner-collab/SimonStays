@@ -19,6 +19,9 @@ const rateLink = (bookingId) => `${siteBase()}/rate/${bookingId}.${mac(bookingId
 // The link a guest uses to agree (or not) to a reduced deposit refund. Its own key.
 const depositLink = (bookingId) => `${siteBase()}/deposit/${bookingId}.${mac(bookingId, 'guest-deposit')}`;
 
+// The link to a statement of account (deposit less repairs). Its own key.
+const statementLink = (statementId) => `${siteBase()}/statement/${statementId}.${mac(statementId, 'guest-statement')}`;
+
 // The booking id a token is for, or null if it isn't genuine.
 function bookingIdOf(token, purpose = 'guest-thread') {
   const [id, given] = String(token || '').split('.');
@@ -29,4 +32,4 @@ function bookingIdOf(token, purpose = 'guest-thread') {
 
 const linkExpired = (booking, now = Date.now()) => new Date(booking.checkOut).getTime() + LINK_DAYS_AFTER_STAY * 864e5 < now;
 
-module.exports = { threadLink, rateLink, depositLink, bookingIdOf, linkExpired };
+module.exports = { threadLink, rateLink, depositLink, statementLink, bookingIdOf, linkExpired };

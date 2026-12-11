@@ -1,5 +1,6 @@
 import GuestReports from './GuestReports.jsx';
 import PhotoViewer from './PhotoViewer.jsx';
+import StatementModal from './StatementModal.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, photoUrl, formLink } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -377,6 +378,7 @@ function Submissions({ properties, labelById, forms, initialSubmissionId, onBack
             </div>
 
             <ResolutionLink sub={sel} onOpen={open} onChanged={() => { open(sel.id); load(); }} />
+            {sel.type === 'repair' && <RepairStatement sub={sel} />}
 
             {(() => {
               const answers = sel.answers || {};
@@ -1071,6 +1073,37 @@ function DaySettlement({ sub, spentCents, onUpdate }) {
       {sub.cleanerFeeCents == null && sub.propertyCleanRateCents == null && (
         <p className="muted small" style={{ margin: '4px 0 0' }}>Tip: set this property’s per-clean rate under Menu › Team to pre-fill the daily fee.</p>
       )}
+    </div>
+  );
+}
+
+// On a repair report: put it on a guest's statement of account (deposit less
+// repairs). Lists the recent stays in the repaired unit(s) to choose from.
+function RepairStatement({ sub }) {
+  const [list, setList] = useState(null);
+  const [openId, setOpenId] = useState(null);
+  const [err, setErr] = useState('');
+  const show = () => { setErr(''); fetchList(); };
+  const fetchList = () => api.statementBookingsForRepair(sub.id).then((r) => setList(r.bookings || [])).catch((e) => setErr(e.message || 'Could not load stays.'));
+  const day = (s) => new Date(`${s}T12:00:00`).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
+  const label = { draft: 'draft', sent: 'sent', queried: 'query', agreed: 'agreed' };
+  return (
+    <div className="st-from-repair">
+      {list == null
+        ? <button type="button" className="mini" onClick={show}>📄 Statement of account for a guest</button>
+        : (
+          <div>
+            <div className="small"><b>Whose deposit does this repair come off?</b></div>
+            {list.length === 0 && <div className="muted small">No stays in this unit around the repair date.</div>}
+            {list.map((b) => (
+              <button key={b.id} type="button" className="st-pickbk" onClick={() => setOpenId(b.id)}>
+                <b>{b.guestName || 'Guest'}</b> <span className="muted small">{b.place} · {day(b.checkIn)} → {day(b.checkOut)}{b.statement ? ` · statement ${label[b.statement]}` : ''}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      {err && <div className="msg err">{err}</div>}
+      {openId && <StatementModal bookingId={openId} onClose={() => { setOpenId(null); fetchList(); }} />}
     </div>
   );
 }

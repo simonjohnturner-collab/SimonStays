@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Statement of account · SimonStays</title>
+<style>
+  :root { --green:#1a7a3a; --green-d:#14622f; --ink:#1f2430; --muted:#6b7280; --line:#e3e6ea; --bg:#f4f6f4; --red:#b3261e; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; }
+  body { font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.5; }
+  .wrap { max-width:760px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; }
+  .top { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; align-items:flex-start; }
+  .brand { font-size:22px; font-weight:800; color:var(--green); }
+  .brand span { color:var(--ink); }
+  .doc { text-align:right; }
+  .doc h1 { font-size:20px; margin:0; }
+  .muted { color:var(--muted); font-size:14px; }
+  .parties { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:18px 0 6px; }
+  .box { background:#f7f8f7; border-radius:10px; padding:10px 12px; font-size:14px; }
+  .box b.h { display:block; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; margin-bottom:2px; }
+  table { width:100%; border-collapse:collapse; margin:16px 0 4px; font-size:15px; }
+  th { text-align:left; font-size:12px; color:var(--muted); font-weight:600; padding:6px 0; border-bottom:2px solid var(--line); }
+  td { padding:8px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  td.d { color:var(--muted); white-space:nowrap; padding-right:10px; width:92px; }
+  td.n, th.n { text-align:right; white-space:nowrap; }
+  tr.sub td { font-weight:600; }
+  tr.total td { border-bottom:0; font-size:18px; font-weight:800; padding-top:12px; }
+  tr.total.owe td { color:var(--red); }
+  .note { background:#fbf7ec; border:1px solid #efe2bf; border-radius:10px; padding:10px 12px; margin:12px 0; font-size:14px; white-space:pre-wrap; }
+  h2 { font-size:16px; margin:22px 0 8px; }
+  .ev { margin:12px 0 16px; page-break-inside:avoid; }
+  .ev b { font-size:14px; }
+  .shots { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:6px; }
+  .shots a { display:block; aspect-ratio:1; border-radius:8px; overflow:hidden; background:#eee; }
+  .shots img { width:100%; height:100%; object-fit:cover; display:block; }
+  .files a { display:flex; align-items:center; gap:8px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; margin-top:6px; color:var(--ink); text-decoration:none; font-weight:600; font-size:14px; }
+  .eft { border:1px solid #cfe6d6; background:#eef6f0; border-radius:10px; padding:10px 12px; font-size:14px; margin:12px 0; }
+  .banner { border-radius:10px; padding:10px 12px; margin:0 0 14px; font-weight:600; font-size:14px; }
+  .banner.ok { background:#eef6f0; border:1px solid #cfe6d6; color:var(--green-d); }
+  .banner.q { background:#fff4e5; border:1px solid #f3d7a8; color:#8a5300; }
+  .actions { margin-top:18px; border-top:1px solid var(--line); padding-top:14px; }
+  button { padding:12px 16px; font:inherit; font-weight:600; color:#fff; background:var(--green); border:0; border-radius:10px; cursor:pointer; }
+  button:hover { background:var(--green-d); }
+  button.alt { background:#fff; color:var(--ink); border:1px solid #cfd4da; }
+  button:disabled { opacity:.6; cursor:default; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .row button { flex:1; min-width:160px; }
+  textarea { width:100%; font:inherit; padding:10px; border:1px solid #d6dbd8; border-radius:8px; margin-top:10px; min-height:80px; }
+  .err { color:var(--red); font-size:14px; margin-top:8px; }
+  .zoom { position:fixed; inset:0; background:rgba(0,0,0,.88); display:flex; align-items:center; justify-content:center; z-index:9; }
+  .zoom img { max-width:96vw; max-height:92vh; border-radius:6px; }
+  @media (max-width:560px){ .parties{ grid-template-columns:1fr; } .shots{ grid-template-columns:repeat(3,1fr); } .doc{ text-align:left; } }
+  @media print {
+    body { background:#fff; }
+    .wrap { max-width:none; padding:0; }
+    .card { border:0; padding:0; }
+    .actions, .noprint { display:none !important; }
+    .shots { grid-template-columns:repeat(4,1fr); }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="card" id="app"><p class="muted">Loading…</p></div>
+</main>
+<script>
+(function(){
+  var token = location.pathname.split('/').pop();
+  var api = '/public/statement/' + encodeURIComponent(token);
+  var app = document.getElementById('app');
+  function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function R(c){ return (c < 0 ? '-' : '') + 'R' + (Math.abs(c) / 100).toLocaleString('en-ZA', { minimumFractionDigits:2, maximumFractionDigits:2 }); }
+  function day(s){ try { return new Date(s + 'T12:00:00').toLocaleDateString('en-ZA', { day:'numeric', month:'short', year:'numeric' }); } catch (e) { return s; } }
+  function row(t, cells, cls){ var tr = el('tr', cls); cells.forEach(function(c){ var td = el('td', c[1] || null, c[0]); if (c[2]) td.colSpan = c[2]; tr.appendChild(td); }); t.appendChild(tr); }
+  function zoom(src){ var z = el('div', 'zoom noprint'); var i = el('img'); i.src = src; z.appendChild(i); z.onclick = function(){ document.body.removeChild(z); }; document.body.appendChild(z); }
+  function shots(ids){
+    var g = el('div', 'shots');
+    ids.forEach(function(id){ var a = el('a'); a.href = '/photos/' + encodeURIComponent(id); var i = el('img'); i.src = '/photos/' + encodeURIComponent(id) + '?w=480'; i.alt = 'Photo'; i.loading = 'lazy'; a.appendChild(i);
+      a.onclick = function(e){ e.preventDefault(); zoom('/photos/' + encodeURIComponent(id) + '?w=1600'); }; g.appendChild(a); });
+    return g;
+  }
+
+  function show(d){
+    app.textContent = '';
+    var top = el('div', 'top');
+    top.appendChild(el('div', 'brand')).innerHTML = 'Simon<span>Stays</span>';
+    var doc = el('div', 'doc'); doc.appendChild(el('h1', null, 'Statement of account'));
+    doc.appendChild(el('div', 'muted', d.number + ' · ' + day(d.issued)));
+    top.appendChild(doc); app.appendChild(top);
+
+    if (d.state === 'draft') app.appendChild(el('div', 'banner q noprint', 'Preview: this statement hasn’t been sent to the guest yet.'));
+    if (d.state === 'agreed') app.appendChild(el('div', 'banner ok', '✓ You agreed this statement. Thank you.' + (d.balanceCents > 0 ? ' Your refund of ' + R(d.balanceCents) + ' is on its way.' : '')));
+    if (d.state === 'queried') app.appendChild(el('div', 'banner q', 'You sent a query: “' + (d.guestComment || '') + '”. Your host will look at it and send you an updated statement.'));
+
+    var parties = el('div', 'parties');
+    var from = el('div', 'box'); from.appendChild(el('b', 'h', 'From')); from.appendChild(el('div', null, d.from.name));
+    if (d.from.email || d.from.phone) from.appendChild(el('div', 'muted', [d.from.email, d.from.phone].filter(Boolean).join(' · ')));
+    var to = el('div', 'box'); to.appendChild(el('b', 'h', 'To')); to.appendChild(el('div', null, d.guestName || 'Guest'));
+    to.appendChild(el('div', 'muted', d.place + ' · ' + day(d.checkIn) + ' → ' + day(d.checkOut) + (d.ref ? ' · ' + d.ref : '')));
+    parties.appendChild(from); parties.appendChild(to); app.appendChild(parties);
+
+    var t = el('table');
+    var hr = el('tr'); hr.appendChild(el('th', null, 'Date')); hr.appendChild(el('th', null, 'Description')); hr.appendChild(el('th', 'n', 'Amount')); t.appendChild(hr);
+    row(t, [['', 'd'], ['Deposit paid'], [R(d.depositCents), 'n']], 'sub');
+    d.lines.forEach(function(l){ row(t, [[l.date ? day(l.date) : '', 'd'], ['Less: ' + l.description], ['-' + R(l.amountCents).replace('-', ''), 'n']]); });
+    if (d.lines.length) row(t, [['', 'd'], ['Total deductions'], ['-' + R(d.deductCents), 'n']], 'sub');
+    var label = d.balanceCents > 0 ? 'Balance to be refunded to you' : d.balanceCents < 0 ? 'Balance owing by you' : 'Balance';
+    row(t, [['', 'd'], [label], [R(Math.abs(d.balanceCents)), 'n']], 'total' + (d.balanceCents < 0 ? ' owe' : ''));
+    app.appendChild(t);
+
+    if (d.note) app.appendChild(el('div', 'note', d.note));
+    if (d.eft && d.state !== 'agreed') {
+      var e = el('div', 'eft');
+      e.innerHTML = '<b>To pay the balance owing</b><br>';
+      [['Account name', d.eft.accountName], ['Bank', d.eft.bankName], ['Account no.', d.eft.accountNumber], ['Branch', d.eft.branch], ['Reference', d.eft.reference]].forEach(function(p){ if (p[1]) e.appendChild(el('div', null, p[0] + ': ' + p[1])); });
+      app.appendChild(e);
+    }
+
+    var withPhotos = d.lines.filter(function(l){ return l.photoIds && l.photoIds.length; });
+    if (withPhotos.length || d.files.length) app.appendChild(el('h2', null, 'Photos and receipts'));
+    withPhotos.forEach(function(l){ var ev = el('div', 'ev'); ev.appendChild(el('b', null, l.description)); ev.appendChild(shots(l.photoIds)); app.appendChild(ev); });
+    if (d.files.length) {
+      var imgs = d.files.filter(function(f){ return /^image\/(jpeg|png|webp)$/.test(f.contentType); });
+      var others = d.files.filter(function(f){ return imgs.indexOf(f) < 0; });
+      var ev = el('div', 'ev'); ev.appendChild(el('b', null, 'Receipts and invoices'));
+      if (imgs.length) {
+        var g = el('div', 'shots');
+        imgs.forEach(function(f){ var src = api + '/file/' + encodeURIComponent(f.id); var a = el('a'); a.href = src; var i = el('img'); i.src = src; i.alt = f.filename; a.appendChild(i); a.onclick = function(ev2){ ev2.preventDefault(); zoom(src); }; g.appendChild(a); });
+        ev.appendChild(g);
+      }
+      var fl = el('div', 'files');
+      others.forEach(function(f){ var a = el('a', null, '📄 ' + f.filename); a.href = api + '/file/' + encodeURIComponent(f.id); a.target = '_blank'; a.rel = 'noopener'; fl.appendChild(a); });
+      ev.appendChild(fl); app.appendChild(ev);
+    }
+
+    var act = el('div', 'actions');
+    var r1 = el('div', 'row');
+    var pdf = el('button', 'alt', '⬇ Download / print PDF'); pdf.onclick = function(){ window.print(); };
+    r1.appendChild(pdf);
+    if (d.state !== 'agreed' && d.state !== 'draft') {
+      var yes = el('button', null, '✓ I agree'); r1.appendChild(yes);
+      var no = el('button', 'alt', 'I have a query'); r1.appendChild(no);
+      var box = el('div'); var err = el('div', 'err');
+      act.appendChild(r1); act.appendChild(box); act.appendChild(err);
+      yes.onclick = function(){
+        if (!confirm('Agree this statement: ' + label.toLowerCase() + ' ' + R(Math.abs(d.balanceCents)) + '?')) return;
+        answer({ answer:'agree' }, yes, err);
+      };
+      no.onclick = function(){
+        box.textContent = '';
+        var ta = el('textarea'); ta.placeholder = 'What would you like to query?';
+        var send = el('button', null, 'Send my query'); send.style.marginTop = '8px';
+        send.onclick = function(){ answer({ answer:'query', comment: ta.value }, send, err); };
+        box.appendChild(ta); box.appendChild(send); ta.focus();
+      };
+    } else act.appendChild(r1);
+    app.appendChild(act);
+  }
+
+  function answer(body, btn, err){
+    btn.disabled = true; err.textContent = '';
+    fetch(api, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body) })
+      .then(function(r){ return r.json().then(function(j){ return { ok:r.ok, j:j }; }); })
+      .then(function(x){ if (!x.ok) { err.textContent = x.j.message || 'Something went wrong.'; btn.disabled = false; return; } load(); })
+      .catch(function(){ err.textContent = 'Something went wrong. Please try again.'; btn.disabled = false; });
+  }
+  function load(){
+    fetch(api).then(function(r){ return r.json().then(function(j){ return { ok:r.ok, j:j }; }); })
+      .then(function(x){ if (!x.ok) { app.textContent = ''; app.appendChild(el('h1', null, 'Link not valid')); app.appendChild(el('p', 'muted', x.j.message || 'This link isn’t valid.')); return; } show(x.j); })
+      .catch(function(){ app.textContent = 'Could not load the statement. Please refresh.'; });
+  }
+  load();
+})();
+</script>
+</body>
+</html>

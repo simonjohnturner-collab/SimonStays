@@ -489,4 +489,4 @@ async function cancelRefund(id) {
   return { ok: true };
 }
 
-module.exports = { keptForHost, keptLabel, evidenceOptions, addEvidence, removeEvidence, evidenceFile, refundWhatsApp, WAIT_DAYS, listRefunds, startRefund, askGuest, guestView, guestAnswer, approveRefund, markRefundPaid, sendToPaygate, resolveCheck, cancelRefund, cardPaymentOf };
+module.exports = { refundableOf, dueOn, today, keptForHost, keptLabel, evidenceOptions, addEvidence, removeEvidence, evidenceFile, refundWhatsApp, WAIT_DAYS, listRefunds, startRefund, askGuest, guestView, guestAnswer, approveRefund, markRefundPaid, sendToPaygate, resolveCheck, cancelRefund, cardPaymentOf };

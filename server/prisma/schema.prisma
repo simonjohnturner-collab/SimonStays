@@ -12,13 +12,13 @@ datasource db {
 }
 
 model Host {
-  id           String     @id @default(uuid())
-  email        String        @unique
-  passwordHash String
-  name         String?
-  contactPhone String?
-  cleaners     Json          @default("[]") // list of cleaner names for dropdowns
-  referralCode String?       @unique // their link for referring a new host: /host?ref=CODE
+  id                  String            @id @default(uuid())
+  email               String            @unique
+  passwordHash        String
+  name                String?
+  contactPhone        String?
+  cleaners            Json              @default("[]") // list of cleaner names for dropdowns
+  referralCode        String?           @unique // their link for referring a new host: /host?ref=CODE
   // Payout details — where SimonStays pays this host out for the bookings it collects.
   payoutMethod        String? // e.g. "Bank transfer (EFT)"
   payoutBankName      String?
@@ -26,36 +26,36 @@ model Host {
   payoutAccountNumber String?
   payoutBranchCode    String?
   payoutNotes         String?
-  createdAt    DateTime      @default(now())
-  properties    Property[]
-  documents     Document[]
-  guestLookups  GuestLookup[]
-  biller        BillerProfile?
-  invoices      Invoice[]
-  pricingGroups PricingGroup[]
-  bookings      Booking[]
-  formTemplates   FormTemplate[]
-  formSubmissions FormSubmission[]
-  serviceProviders ServiceProvider[]
-  guests           Guest[]
-  photos           Photo[]           @relation("HostPhotos")
-  lockProvider     LockProvider?
-  competitors      Competitor[]
-  messageTemplates MessageTemplate[]
-  messageSchedules MessageSchedule[]
-  messages         Message[]
-  knowledge        KnowledgeEntry[]
-  askQuestions     AskQuestion[]
+  createdAt           DateTime          @default(now())
+  properties          Property[]
+  documents           Document[]
+  guestLookups        GuestLookup[]
+  biller              BillerProfile?
+  invoices            Invoice[]
+  pricingGroups       PricingGroup[]
+  bookings            Booking[]
+  formTemplates       FormTemplate[]
+  formSubmissions     FormSubmission[]
+  serviceProviders    ServiceProvider[]
+  guests              Guest[]
+  photos              Photo[]           @relation("HostPhotos")
+  lockProvider        LockProvider?
+  competitors         Competitor[]
+  messageTemplates    MessageTemplate[]
+  messageSchedules    MessageSchedule[]
+  messages            Message[]
+  knowledge           KnowledgeEntry[]
+  askQuestions        AskQuestion[]
   // ---- Township Stays billing (see utils/township.js) ----
-  tsPlan            String? // monthly (a fee per listing per month) | click (prepaid credit, each contact click costs)
-  tsCreditCents     Int       @default(0) // prepaid credit for the click plan
-  tsMonthlyCapCents Int? // no longer used (2026-11-23: click hosts spend whatever credit they have)
-  tsActivatedAt     DateTime? // first successful payment: listings can go live from here
-  tsVaultId         String? // Paygate vault token of a saved card (not used since monthly became prepaid months)
-  tsCardLabel       String? // e.g. "Visa 4242", for the host's screen
-  tsCapNotified     String? // 'YYYY-MM' the host was last told their clicks are switched off
-  townshipLeads     TownshipLead[]
-  townshipPayments  TownshipPayment[]
+  tsPlan              String? // monthly (a fee per listing per month) | click (prepaid credit, each contact click costs)
+  tsCreditCents       Int               @default(0) // prepaid credit for the click plan
+  tsMonthlyCapCents   Int? // no longer used (2026-11-23: click hosts spend whatever credit they have)
+  tsActivatedAt       DateTime? // first successful payment: listings can go live from here
+  tsVaultId           String? // Paygate vault token of a saved card (not used since monthly became prepaid months)
+  tsCardLabel         String? // e.g. "Visa 4242", for the host's screen
+  tsCapNotified       String? // 'YYYY-MM' the host was last told their clicks are switched off
+  townshipLeads       TownshipLead[]
+  townshipPayments    TownshipPayment[]
 }
 
 // A host's connection to a smart-lock cloud provider (RemoteLock). Holds the
@@ -80,20 +80,20 @@ model LockProvider {
 // A service provider the host works with — cleaners, electricians, plumbers,
 // handymen, etc. (Cleaners here feed the checkout-cleaner dropdowns.)
 model ServiceProvider {
-  id        String   @id @default(uuid())
-  hostId    String
-  host      Host     @relation(fields: [hostId], references: [id], onDelete: Cascade)
-  name        String
-  role        String   @default("Cleaner") // Cleaner | Electrician | Plumber | Handyman | Other…
-  phone       String?
-  notes       String?
-  propertyIds Json     @default("[]") // ids of properties this provider works in
+  id                  String    @id @default(uuid())
+  hostId              String
+  host                Host      @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  name                String
+  role                String    @default("Cleaner") // Cleaner | Electrician | Plumber | Handyman | Other…
+  phone               String?
+  notes               String?
+  propertyIds         Json      @default("[]") // ids of properties this provider works in
   // A cleaner's language for their report and helper, once they've confirmed it.
   language            String? // e.g. 'zu'
   languageName        String? // e.g. 'isiZulu'
   languageConfirmedAt DateTime?
-  unitIds     Json     @default("[]") // (dormant) previously per-unit allocation
-  createdAt   DateTime @default(now())
+  unitIds             Json      @default("[]") // (dormant) previously per-unit allocation
+  createdAt           DateTime  @default(now())
 
   @@index([hostId])
 }
@@ -122,22 +122,22 @@ model Guest {
 // may book across hosts, so this is NOT host-scoped. Bookings are linked to it
 // explicitly (guestAccountId, stamped when booking while signed in) and by email.
 model GuestAccount {
-  id           String    @id @default(uuid())
-  email        String    @unique
-  passwordHash String
-  name         String?
-  phone        String?
-  resetTokenHash String? // SHA-256 of the emailed reset link's token; never the token itself
-  resetExpiresAt DateTime?
+  id              String          @id @default(uuid())
+  email           String          @unique
+  passwordHash    String
+  name            String?
+  phone           String?
+  resetTokenHash  String? // SHA-256 of the emailed reset link's token; never the token itself
+  resetExpiresAt  DateTime?
   emailVerifiedAt DateTime? // until set, this account can't see trips booked with its email
-  referralCode String? @unique // their link for referring a new host: /host?ref=CODE
+  referralCode    String?         @unique // their link for referring a new host: /host?ref=CODE
   verifyTokenHash String? // SHA-256 of the emailed confirmation link's token
   verifySentAt    DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  bookings     Booking[]
-  sharedTrips  TripGuest[]
-  documents    GuestDocument[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  bookings        Booking[]
+  sharedTrips     TripGuest[]
+  documents       GuestDocument[]
 }
 
 // A rating left after a stay. `kind` is who's being rated: 'host' (by the guest) or
@@ -318,28 +318,28 @@ model BillerProfile {
 // A saved invoice. Line items + biller details are snapshotted as JSON so a
 // historical invoice never changes when the profile is later edited.
 model Invoice {
-  id              String   @id @default(uuid())
-  hostId          String
-  host            Host     @relation(fields: [hostId], references: [id], onDelete: Cascade)
-  number          String
-  date            DateTime @default(now())
-  invoiceType     String   @default("Accommodation")
-  bookingId       String?
-  billToName      String?
-  billToAddress   String?
-  billToAttention String?
-  billToEmail     String?
-  billToPhone     String?
-  lineItems       Json // [{description,dateIn,dateOut,qty,nightlyCents,amountCents}]
-  discountPercent Float    @default(0)
-  totalCents      Int      @default(0)
-  dueNowCents     Int      @default(0)
-  paidCents       Int      @default(0) // amount already paid; outstanding = total - paid
+  id                String   @id @default(uuid())
+  hostId            String
+  host              Host     @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  number            String
+  date              DateTime @default(now())
+  invoiceType       String   @default("Accommodation")
+  bookingId         String?
+  billToName        String?
+  billToAddress     String?
+  billToAttention   String?
+  billToEmail       String?
+  billToPhone       String?
+  lineItems         Json // [{description,dateIn,dateOut,qty,nightlyCents,amountCents}]
+  discountPercent   Float    @default(0)
+  totalCents        Int      @default(0)
+  dueNowCents       Int      @default(0)
+  paidCents         Int      @default(0) // amount already paid; outstanding = total - paid
   specialConditions String?
-  billerSnapshot  Json?
-  status          String   @default("draft")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  billerSnapshot    Json?
+  status            String   @default("draft")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   @@index([hostId])
 }
@@ -361,55 +361,55 @@ model GuestLookup {
 }
 
 model Property {
-  id          String   @id @default(uuid())
-  hostId      String
-  host        Host     @relation(fields: [hostId], references: [id], onDelete: Cascade)
-  name        String
+  id                 String           @id @default(uuid())
+  hostId             String
+  host               Host             @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  name               String
   // The cleaner who always cleans here: used for any clean whose booking has no
   // cleaner chosen (calendar, Cleaners tab, the cleaner's WhatsApp reminders).
-  defaultCleaner String?
-  address     String?
-  description String? // listing description (for the public booking site)
-  documents   Document[]
+  defaultCleaner     String?
+  address            String?
+  description        String? // listing description (for the public booking site)
+  documents          Document[]
   // ---- listing attributes (populated on the Listings page) ----
-  latitude     Float?  // map pin
-  longitude    Float?
-  security     String? // what security is available
-  access       String? // how you reach the units: Stairs | Lift | Stairs & lift
-  checkInTime  String? // e.g. "14:00"
-  checkOutTime String? // e.g. "10:00"
-  backupPower  String? // e.g. "Yes — inverter runs lights & wifi"
-  backupWater  String? // e.g. "Yes — 2500L tank"
-  parkingBays  Int?    // number of bays
-  parkingNotes String? // where they are
+  latitude           Float? // map pin
+  longitude          Float?
+  security           String? // what security is available
+  access             String? // how you reach the units: Stairs | Lift | Stairs & lift
+  checkInTime        String? // e.g. "14:00"
+  checkOutTime       String? // e.g. "10:00"
+  backupPower        String? // e.g. "Yes — inverter runs lights & wifi"
+  backupWater        String? // e.g. "Yes — 2500L tank"
+  parkingBays        Int? // number of bays
+  parkingNotes       String? // where they are
   cancellationPolicy String? // shown on the shopfront; falls back to the standard policy
-  houseRules     String? // the host's house rules, shown to guests on the listing
-  cleanRateCents Int?    // what a cleaner is paid per checkout clean here (the day's fee), in cents
-  bookingMode    String  @default("instant") // instant | rated (instant for guests rated 5 stars by hosts, else a request) | request (host approves every booking)
+  houseRules         String? // the host's house rules, shown to guests on the listing
+  cleanRateCents     Int? // what a cleaner is paid per checkout clean here (the day's fee), in cents
+  bookingMode        String           @default("instant") // instant | rated (instant for guests rated 5 stars by hosts, else a request) | request (host approves every booking)
   // ---- Township Stays: kind 'township' is a longer rental listed on /township,
   // with no units or bookings. Tenants pay nothing; the host pays to be found. ----
-  kind              String    @default("stay") // stay | township
-  areaName          String? // e.g. "Soweto, Orlando West"
-  areaDescription   String? // the neighbourhood: transport, shops, schools, safety
-  monthlyRentCents  Int?
-  weeklyRentCents   Int?
-  depositCents      Int?
-  contactName       String? // shown to a tenant who asks for contact details
-  contactPhone      String?
-  contactEmail      String?
-  tsHidden          Boolean   @default(false) // the host has taken it off Township Stays
-  tsMonthlyFeeCents Int? // admin override of the monthly listing fee
-  tsClickFeeCents   Int? // admin override of the per-click fee
-  tsPaidUntil       DateTime? // monthly plan: contact details open until then (the listing stays up after)
-  availableFrom     DateTime? // Township Stay: the date it can be moved into (shown to tenants; listing can go up before)
-  townshipLeads     TownshipLead[]
-  sortOrder   Int      @default(0) // manual order on the board (lower = higher up)
-  createdAt   DateTime @default(now())
-  units       Unit[]
-  photos      Photo[]
-  formSubmissions FormSubmission[]
-  knowledge       KnowledgeEntry[]
-  askQuestions    AskQuestion[]
+  kind               String           @default("stay") // stay | township
+  areaName           String? // e.g. "Soweto, Orlando West"
+  areaDescription    String? // the neighbourhood: transport, shops, schools, safety
+  monthlyRentCents   Int?
+  weeklyRentCents    Int?
+  depositCents       Int?
+  contactName        String? // shown to a tenant who asks for contact details
+  contactPhone       String?
+  contactEmail       String?
+  tsHidden           Boolean          @default(false) // the host has taken it off Township Stays
+  tsMonthlyFeeCents  Int? // admin override of the monthly listing fee
+  tsClickFeeCents    Int? // admin override of the per-click fee
+  tsPaidUntil        DateTime? // monthly plan: contact details open until then (the listing stays up after)
+  availableFrom      DateTime? // Township Stay: the date it can be moved into (shown to tenants; listing can go up before)
+  townshipLeads      TownshipLead[]
+  sortOrder          Int              @default(0) // manual order on the board (lower = higher up)
+  createdAt          DateTime         @default(now())
+  units              Unit[]
+  photos             Photo[]
+  formSubmissions    FormSubmission[]
+  knowledge          KnowledgeEntry[]
+  askQuestions       AskQuestion[]
 
   @@index([hostId])
 }
@@ -417,80 +417,80 @@ model Property {
 // A pricing group: units assigned to the same group share one set of prices.
 // Shared by the booking form and invoices (and later guest self-booking).
 model PricingGroup {
-  id                   String @id @default(uuid())
-  hostId               String
-  host                 Host   @relation(fields: [hostId], references: [id], onDelete: Cascade)
-  name                 String
-  units                Unit[]
-  breakageDepositCents Int    @default(0)
+  id                     String    @id @default(uuid())
+  hostId                 String
+  host                   Host      @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  name                   String
+  units                  Unit[]
+  breakageDepositCents   Int       @default(0)
   // nightly rate: first night, then every night thereafter (cents)
-  firstNightCents      Int?
-  additionalNightCents Int?
-  weekendNightCents    Int? // optional Fri/Sat nightly rate — overrides the nightly rate on weekend nights when set
-  weeklyDiscountPercent  Float @default(10) // 7+ nights
-  monthlyDiscountPercent Float @default(20) // 28+ nights
+  firstNightCents        Int?
+  additionalNightCents   Int?
+  weekendNightCents      Int? // optional Fri/Sat nightly rate — overrides the nightly rate on weekend nights when set
+  weeklyDiscountPercent  Float     @default(10) // 7+ nights
+  monthlyDiscountPercent Float     @default(20) // 28+ nights
   // Up to 4 seasonal upward flexes, each its own period + %: [{start, end, percent}]
   // Dates match by month-day (recurring annually); Dec->Jan wraps.
-  flexes Json @default("[]")
+  flexes                 Json      @default("[]")
   // fees
-  earlyCheckInCents Int @default(0)
-  lateCheckOutCents Int @default(0)
-  cleaningCents     Int @default(0) // unit clean: the checkout clean
-  instayCleanCents  Int @default(0) // a mid-stay clean; 0 = charged at the unit clean rate
-  mattressCents     Int @default(0)
+  earlyCheckInCents      Int       @default(0)
+  lateCheckOutCents      Int       @default(0)
+  cleaningCents          Int       @default(0) // unit clean: the checkout clean
+  instayCleanCents       Int       @default(0) // a mid-stay clean; 0 = charged at the unit clean rate
+  mattressCents          Int       @default(0)
   // --- dormant (superseded by `flexes`), kept to avoid data loss on migrate ---
-  weekendFlexPercent Float @default(0)
-  flex1Percent       Float @default(0)
-  flex2Percent       Float @default(0)
-  flex3Percent       Float @default(0)
-  specialDates Json?
-  bookings     Booking[]
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  weekendFlexPercent     Float     @default(0)
+  flex1Percent           Float     @default(0)
+  flex2Percent           Float     @default(0)
+  flex3Percent           Float     @default(0)
+  specialDates           Json?
+  bookings               Booking[]
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 
   @@index([hostId])
 }
 
 model Unit {
-  id           String              @id @default(uuid())
-  propertyId   String
-  property     Property            @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  name         String
-  bubbleMember BubbleMember?
-  capacity     Int?
-  minNights    Int? // minimum nights per booking (null / 0 = no minimum)
-  bedrooms     Int? // for form logic: repeat per-bedroom questions
-  bathrooms    Int? // for form logic: repeat per-bathroom questions
-  wifiName     String? // per-unit Wi-Fi network name
-  wifiPassword String? // per-unit Wi-Fi password
+  id              String              @id @default(uuid())
+  propertyId      String
+  property        Property            @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  name            String
+  bubbleMember    BubbleMember?
+  capacity        Int?
+  minNights       Int? // minimum nights per booking (null / 0 = no minimum)
+  bedrooms        Int? // for form logic: repeat per-bedroom questions
+  bathrooms       Int? // for form logic: repeat per-bathroom questions
+  wifiName        String? // per-unit Wi-Fi network name
+  wifiPassword    String? // per-unit Wi-Fi password
   // ---- per-unit listing attributes ----
-  checkInTime  String? @default("15:00")
-  checkOutTime String? @default("10:00")
-  security     String?
-  access       String? // Ground floor | Stairs | Lift | Stairs & lift
-  accessMethod String? // how guests get in: Lockbox | Smart lock | Remote garage door control
-  smartLockUrl String? // link to the smart lock (to configure check-in/out later)
-  lockBattery  Int?    // smart-lock battery % (from provider, or set manually)
+  checkInTime     String?             @default("15:00")
+  checkOutTime    String?             @default("10:00")
+  security        String?
+  access          String? // Ground floor | Stairs | Lift | Stairs & lift
+  accessMethod    String? // how guests get in: Lockbox | Smart lock | Remote garage door control
+  smartLockUrl    String? // link to the smart lock (to configure check-in/out later)
+  lockBattery     Int? // smart-lock battery % (from provider, or set manually)
   // ---- smart-lock provider (RemoteLock) link ----
-  lockDeviceId   String?   // the provider's device id this unit is linked to
-  lockDeviceName String?   // provider's name for the device (for matching)
-  lockData       Json?     // last full attributes returned by the provider
-  lockSyncedAt   DateTime? // when lockData was last refreshed from the provider
-  backupPower  String?
-  backupWater  String?
-  parkingBays  Int?
-  parkingNotes String?
-  description  String? // listing description (for the public booking site)
-  publishToken String              @default(cuid()) // secret in the export-feed URL
-  createdAt    DateTime            @default(now())
-  bookings       Booking[]
-  channels       ChannelConnection[]
-  syncLogs       SyncLog[]
-  photos         Photo[]
+  lockDeviceId    String? // the provider's device id this unit is linked to
+  lockDeviceName  String? // provider's name for the device (for matching)
+  lockData        Json? // last full attributes returned by the provider
+  lockSyncedAt    DateTime? // when lockData was last refreshed from the provider
+  backupPower     String?
+  backupWater     String?
+  parkingBays     Int?
+  parkingNotes    String?
+  description     String? // listing description (for the public booking site)
+  publishToken    String              @default(cuid()) // secret in the export-feed URL
+  createdAt       DateTime            @default(now())
+  bookings        Booking[]
+  channels        ChannelConnection[]
+  syncLogs        SyncLog[]
+  photos          Photo[]
   formSubmissions FormSubmission[]
-  nightPrices    NightPrice[]
-  pricingGroupId String?
-  pricingGroup   PricingGroup?       @relation(fields: [pricingGroupId], references: [id], onDelete: SetNull)
+  nightPrices     NightPrice[]
+  pricingGroupId  String?
+  pricingGroup    PricingGroup?       @relation(fields: [pricingGroupId], references: [id], onDelete: SetNull)
 
   @@index([propertyId])
 }
@@ -512,28 +512,28 @@ model NightPrice {
 // A listing photo for a Property or a Unit. Bytes are stored in Postgres so
 // images persist across Render redeploys (the free-tier filesystem is ephemeral).
 model Photo {
-  id          String    @id @default(uuid())
-  propertyId  String?
-  property    Property? @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  unitId      String?
-  unit        Unit?     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  id               String          @id @default(uuid())
+  propertyId       String?
+  property         Property?       @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  unitId           String?
+  unit             Unit?           @relation(fields: [unitId], references: [id], onDelete: Cascade)
   // A photo can instead belong to a form submission (guest/cleaner uploads).
   formSubmissionId String?
   formSubmission   FormSubmission? @relation(fields: [formSubmissionId], references: [id], onDelete: Cascade)
   // …or be a host's profile photo ("Hosted by").
-  hostId      String?
-  hostProfile Host?     @relation("HostPhotos", fields: [hostId], references: [id], onDelete: Cascade)
-  fieldId     String? // which form question this photo answers
+  hostId           String?
+  hostProfile      Host?           @relation("HostPhotos", fields: [hostId], references: [id], onDelete: Cascade)
+  fieldId          String? // which form question this photo answers
   // …or was sent in the cleaning helper chat on arrival (the clean's key), and is
   // attached to that clean's report when it's submitted.
-  cleanJobKey String?
-  data        Bytes // resized JPEG/PNG bytes
-  contentHash String? // SHA-256 of the uploaded form photo, so a repeat isn't stored twice
-  fingerprint String? // looks-the-same check for report photos (utils/photoFingerprint), so a re-saved or re-picked copy isn't kept twice
-  contentType String
-  filename    String?
-  sort        Int       @default(0) // lower = earlier; the cover is the lowest
-  createdAt   DateTime  @default(now())
+  cleanJobKey      String?
+  data             Bytes // resized JPEG/PNG bytes
+  contentHash      String? // SHA-256 of the uploaded form photo, so a repeat isn't stored twice
+  fingerprint      String? // looks-the-same check for report photos (utils/photoFingerprint), so a re-saved or re-picked copy isn't kept twice
+  contentType      String
+  filename         String?
+  sort             Int             @default(0) // lower = earlier; the cover is the lowest
+  createdAt        DateTime        @default(now())
 
   @@index([propertyId])
   @@index([unitId])
@@ -580,19 +580,19 @@ model FormSubmission {
   createdAt        DateTime  @default(now())
 
   // Cleaner day-settlement (checkout cleans): what I still owe the cleaner.
-  reimbursedCents  Int?      // total reimbursed to the cleaner (kept as the sum of `reimbursements`)
-  reimbursements   Json?     // [{ amountCents, note?, at }] — several part-payments across the day
-  cleanerFeeCents  Int?      // this clean's daily fee (defaults to the property's cleanRateCents)
+  reimbursedCents Int? // total reimbursed to the cleaner (kept as the sum of `reimbursements`)
+  reimbursements  Json? // [{ amountCents, note?, at }] — several part-payments across the day
+  cleanerFeeCents Int? // this clean's daily fee (defaults to the property's cleanRateCents)
 
   // Repair reports: which damage report (if any) this repair resolves. Linking a
   // repair marks that damage submission 'resolved' — the raised→resolved tie-up.
   resolvesSubmissionId String?
 
   // AI receipt/till-slip analysis of any purchase photos on this submission.
-  purchaseSummary  Json?     // { merchant, purchaseDate, currency, items[], totalCents, totalsMatch, summary, model, generatedAt }
-  purchaseStatus   String?   // pending | done | failed | no_key | none
-  purchaseError    String?   // why the last analysis failed (API status + message), shown in admin
-  purchaseAttempts Int?      // automatic analysis attempts, so the retry sweep gives up eventually
+  purchaseSummary  Json? // { merchant, purchaseDate, currency, items[], totalCents, totalsMatch, summary, model, generatedAt }
+  purchaseStatus   String? // pending | done | failed | no_key | none
+  purchaseError    String? // why the last analysis failed (API status + message), shown in admin
+  purchaseAttempts Int? // automatic analysis attempts, so the retry sweep gives up eventually
   purchaseTriedAt  DateTime? // when analysis last ran (spaces out retries; spots a stuck 'pending')
   purchaseItems    PurchaseItem[]
 
@@ -642,90 +642,91 @@ model ChannelConnection {
 }
 
 model Booking {
-  id           String        @id @default(uuid())
-  unitId       String? // null = floating (unallocated) booking
-  unit         Unit?         @relation(fields: [unitId], references: [id], onDelete: Cascade)
-  hostId       String? // set on manual/floating bookings so floating ones have an owner
-  host         Host?         @relation(fields: [hostId], references: [id], onDelete: Cascade)
-  source       BookingSource @default(manual)
-  channelType  ChannelType?
-  status       BookingStatus @default(confirmed)
-  guestName    String?
+  id                   String            @id @default(uuid())
+  unitId               String? // null = floating (unallocated) booking
+  unit                 Unit?             @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  hostId               String? // set on manual/floating bookings so floating ones have an owner
+  host                 Host?             @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  source               BookingSource     @default(manual)
+  channelType          ChannelType?
+  status               BookingStatus     @default(confirmed)
+  guestName            String?
   // Structured guest contact (website bookings) — also used to match a booking
   // to a GuestAccount by email so guests see their trips. Historically these
   // lived only inside `comments`; a startup backfill fills them for old rows.
-  guestEmail   String?
-  guestPhone   String?
-  recommendedBy String? // who referred this guest, so the host can thank them
+  guestEmail           String?
+  guestPhone           String?
+  recommendedBy        String? // who referred this guest, so the host can thank them
   welcomeDiscountCents Int? // the 5% first-booking discount for a fully signed-up guest; SimonStays bears it, not the host
   // Guestbook: the guest's own details form (/guestbook), mainly for Airbnb guests.
-  guestNotes         String? // the guest's special instructions, from the guestbook
-  guestbookAt        DateTime? // when the guest last completed the guestbook
-  guestbookVerified  Boolean @default(false) // the phone they gave matched the one Airbnb sent us
-  guestbookAccountId String? // the account that filled it in, waiting for the host to link it when unverified
-  extrasCents        Int? // what the guest agreed to pay for guestbook extras and cleans
-  extrasItems        Json? // those charges as lines: [{key?, date?, label, cents}]
-  extrasPayMethod    String? // how they chose to pay: 'airbnb' | 'card' | 'eft'
-  extrasPaidAt       DateTime? // when the extras were paid (card: by Paygate; EFT/Airbnb: marked by the host)
-  requestedCleans    Json? // mid-stay cleans the guest asked for in the guestbook: ["YYYY-MM-DD"]. Off the calendar until the host adds them (once paid)
-  totalCents   Int?    // payable total captured at booking time (website bookings)
-  guestAccountId String?
-  guestAccount   GuestAccount? @relation(fields: [guestAccountId], references: [id], onDelete: SetNull)
-  checkIn      DateTime // date-only (stored at noon UTC)
-  checkOut     DateTime // checkout day = exclusive of last night; the clean day
-  paid         Boolean       @default(false) // true only when fully paid
-  paymentStatus String       @default("unpaid") // 'paid' | 'partial' | 'unpaid'
-  quotedCents   Int? // amount actually quoted to the guest (may differ from the pricing-schedule calc)
-  amountPaidCents Int? // how much the guest has actually paid so far
-  amountOwingCents Int? // outstanding = quoted − paid (derived; kept for the board/invoice)
-  ref           String? // human-friendly booking reference (website bookings), used as the EFT payment reference
-  planId        String? // Make a Plan Stan: the legs of one stay split across units share this (paid in one checkout)
-  billingDetails String? // optional business/billing details the guest entered for their invoice
-  termsAcceptedAt DateTime? // when the guest ticked the T&Cs + cancellation policy at checkout (chargeback evidence)
-  depositCents  Int?    // refundable breakage deposit collected on the shopfront
-  paymentLines  Json?   // what the guest was charged, as quoted when they booked: [{description, amountCents, deposit}]
-  detailsEmailedAt DateTime? // when the admin last emailed the guest their booking details
-  ratingInviteAt DateTime? // when the guest was invited to rate their stay
-  ratings        Rating[]
-  splitFeeCents Int?    // 50/50 plan admin fee inside totalCents: all SimonStays', never the host's
-  depositStatus String? // null (none) | 'held' | 'refunded' | 'forfeited'
-  cleaner      String?
-  comments     String?
-  checkoutNotes String? // notes for the checkout cleaner; included in the night-before WhatsApp reminder
-  checkoutReminderAt DateTime? // when the night-before cleaner reminder was sent (guards against double-send)
-  accessCode   String? // smart-lock code for this stay
-  leavingEarly Boolean       @default(false)
+  guestNotes           String? // the guest's special instructions, from the guestbook
+  guestbookAt          DateTime? // when the guest last completed the guestbook
+  guestbookVerified    Boolean           @default(false) // the phone they gave matched the one Airbnb sent us
+  guestbookAccountId   String? // the account that filled it in, waiting for the host to link it when unverified
+  extrasCents          Int? // what the guest agreed to pay for guestbook extras and cleans
+  extrasItems          Json? // those charges as lines: [{key?, date?, label, cents}]
+  extrasPayMethod      String? // how they chose to pay: 'airbnb' | 'card' | 'eft'
+  extrasPaidAt         DateTime? // when the extras were paid (card: by Paygate; EFT/Airbnb: marked by the host)
+  requestedCleans      Json? // mid-stay cleans the guest asked for in the guestbook: ["YYYY-MM-DD"]. Off the calendar until the host adds them (once paid)
+  totalCents           Int? // payable total captured at booking time (website bookings)
+  guestAccountId       String?
+  guestAccount         GuestAccount?     @relation(fields: [guestAccountId], references: [id], onDelete: SetNull)
+  checkIn              DateTime // date-only (stored at noon UTC)
+  checkOut             DateTime // checkout day = exclusive of last night; the clean day
+  paid                 Boolean           @default(false) // true only when fully paid
+  paymentStatus        String            @default("unpaid") // 'paid' | 'partial' | 'unpaid'
+  quotedCents          Int? // amount actually quoted to the guest (may differ from the pricing-schedule calc)
+  amountPaidCents      Int? // how much the guest has actually paid so far
+  amountOwingCents     Int? // outstanding = quoted − paid (derived; kept for the board/invoice)
+  ref                  String? // human-friendly booking reference (website bookings), used as the EFT payment reference
+  planId               String? // Make a Plan Stan: the legs of one stay split across units share this (paid in one checkout)
+  billingDetails       String? // optional business/billing details the guest entered for their invoice
+  termsAcceptedAt      DateTime? // when the guest ticked the T&Cs + cancellation policy at checkout (chargeback evidence)
+  depositCents         Int? // refundable breakage deposit collected on the shopfront
+  paymentLines         Json? // what the guest was charged, as quoted when they booked: [{description, amountCents, deposit}]
+  detailsEmailedAt     DateTime? // when the admin last emailed the guest their booking details
+  ratingInviteAt       DateTime? // when the guest was invited to rate their stay
+  ratings              Rating[]
+  splitFeeCents        Int? // 50/50 plan admin fee inside totalCents: all SimonStays', never the host's
+  depositStatus        String? // null (none) | 'held' | 'refunded' | 'forfeited'
+  cleaner              String?
+  comments             String?
+  checkoutNotes        String? // notes for the checkout cleaner; included in the night-before WhatsApp reminder
+  checkoutReminderAt   DateTime? // when the night-before cleaner reminder was sent (guards against double-send)
+  accessCode           String? // smart-lock code for this stay
+  leavingEarly         Boolean           @default(false)
   // Guest requests / add-ons
-  earlyCheckIn  Boolean @default(false)
-  lateCheckOut  Boolean @default(false)
-  extraMattress Boolean @default(false)
-  hairDryer     Boolean @default(false)
+  earlyCheckIn         Boolean           @default(false)
+  lateCheckOut         Boolean           @default(false)
+  extraMattress        Boolean           @default(false)
+  hairDryer            Boolean           @default(false)
   // cleaner = the CHECKOUT clean's cleaner (field above). Insta (mid-stay) cleans:
-  cleans       Clean[]
-  externalUid  String? // channel event UID, for idempotent upsert
-  resCode      String? // Airbnb reservation code, for guest-name lookup
+  cleans               Clean[]
+  externalUid          String? // channel event UID, for idempotent upsert
+  resCode              String? // Airbnb reservation code, for guest-name lookup
   // Floating bookings can be tagged with a group → shown on the first free unit
   // in that group, WITHOUT blocking the channel (stays floating).
-  pricingGroupId String?
-  pricingGroup   PricingGroup? @relation(fields: [pricingGroupId], references: [id], onDelete: SetNull)
+  pricingGroupId       String?
+  pricingGroup         PricingGroup?     @relation(fields: [pricingGroupId], references: [id], onDelete: SetNull)
   // First time this booking became confirmed (stamped by utils/bookingConfirmed).
   // Guards the host's WhatsApp alert against double-sends and anchors the
   // "when a booking is confirmed" scheduled messages. Null on pre-existing rows.
-  confirmedAt  DateTime?
-  cancelledAt  DateTime?
-  cancelledBy  String? // guest | host
-  refundDueCents Int? // owed back to the guest (policy, or a cheaper change); the host pays it
-  refundedAt   DateTime?
-  sourceOfferId String? // set on the extra unit bookings an invoice with several stays creates
-  dayUse       Boolean @default(false) // used within checkIn's date; checkOut is stored as the next day so that date blocks like one night
-  messages     Message[]
-  tripGuests   TripGuest[]
-  tripInvites  TripInvite[]
-  payments     Payment[]
-  offers       PriceOffer[]
-  depositRefund DepositRefund?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  confirmedAt          DateTime?
+  cancelledAt          DateTime?
+  cancelledBy          String? // guest | host
+  refundDueCents       Int? // owed back to the guest (policy, or a cheaper change); the host pays it
+  refundedAt           DateTime?
+  sourceOfferId        String? // set on the extra unit bookings an invoice with several stays creates
+  dayUse               Boolean           @default(false) // used within checkIn's date; checkOut is stored as the next day so that date blocks like one night
+  messages             Message[]
+  tripGuests           TripGuest[]
+  tripInvites          TripInvite[]
+  payments             Payment[]
+  offers               PriceOffer[]
+  depositRefund        DepositRefund?
+  depositStatement     DepositStatement?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
 
   @@unique([unitId, externalUid])
   @@index([unitId, checkIn, checkOut])
@@ -775,48 +776,48 @@ model Document {
 // An automatic message, sent once to every matching booking at a time relative
 // to the stay — e.g. "2 days before check-in at 10:00, Firenza only".
 model MessageSchedule {
-  id          String           @id @default(uuid())
-  hostId      String
-  host        Host             @relation(fields: [hostId], references: [id], onDelete: Cascade)
-  name        String
-  templateId  String? // send this saved message's current text…
-  template    MessageTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  body        String? // …or this custom text when no template is picked
-  anchor      String           @default("check_in") // 'confirmed' (send straight away) | 'check_in' | 'check_out'
-  offsetDays  Int              @default(0) // days relative to the anchor date; negative = before
-  offsetMinutes Int            @default(0) // anchor 'confirmed' only: how long after booking to send
-  sendTime    String           @default("10:00") // HH:MM SAST (ignored for 'confirmed')
-  propertyIds Json             @default("[]") // properties this applies to; empty = all
-  noProperties Boolean         @default(false) // tied to no property, so it never sends to a booking
-  active      Boolean          @default(true)
-  holdUntilPaid Boolean        @default(false) // wait until the booking owes nothing before sending
-  messages    Message[]
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  id            String           @id @default(uuid())
+  hostId        String
+  host          Host             @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  name          String
+  templateId    String? // send this saved message's current text…
+  template      MessageTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  body          String? // …or this custom text when no template is picked
+  anchor        String           @default("check_in") // 'confirmed' (send straight away) | 'check_in' | 'check_out'
+  offsetDays    Int              @default(0) // days relative to the anchor date; negative = before
+  offsetMinutes Int              @default(0) // anchor 'confirmed' only: how long after booking to send
+  sendTime      String           @default("10:00") // HH:MM SAST (ignored for 'confirmed')
+  propertyIds   Json             @default("[]") // properties this applies to; empty = all
+  noProperties  Boolean          @default(false) // tied to no property, so it never sends to a booking
+  active        Boolean          @default(true)
+  holdUntilPaid Boolean          @default(false) // wait until the booking owes nothing before sending
+  messages      Message[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 
   @@index([hostId])
 }
 
 // One message in a booking's conversation.
 model Message {
-  id         String           @id @default(uuid())
-  hostId     String
-  host       Host             @relation(fields: [hostId], references: [id], onDelete: Cascade)
-  bookingId  String
-  booking    Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  sender     String // 'host' | 'guest'
-  authorId   String? // the guest account that wrote it; a trip can have several
-  authorName String?
-  bookerOnly Boolean          @default(false) // about money, so friends on the trip don't get it
-  body       String
-  scheduleId String? // set when an automatic message sent it (one per booking per schedule)
-  schedule   MessageSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
-  offerId    String? // set when this message carries an invoice
-  offer      PriceOffer?      @relation(fields: [offerId], references: [id], onDelete: SetNull)
-  emailedAt  DateTime? // when the guest was emailed a copy
-  readAt     DateTime? // when the other side read it
-  unsentAt   DateTime? // the host deleted it: text wiped and hidden from everyone. The row stops a schedule resending it
-  createdAt  DateTime         @default(now())
+  id          String              @id @default(uuid())
+  hostId      String
+  host        Host                @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  bookingId   String
+  booking     Booking             @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  sender      String // 'host' | 'guest'
+  authorId    String? // the guest account that wrote it; a trip can have several
+  authorName  String?
+  bookerOnly  Boolean             @default(false) // about money, so friends on the trip don't get it
+  body        String
+  scheduleId  String? // set when an automatic message sent it (one per booking per schedule)
+  schedule    MessageSchedule?    @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  offerId     String? // set when this message carries an invoice
+  offer       PriceOffer?         @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  emailedAt   DateTime? // when the guest was emailed a copy
+  readAt      DateTime? // when the other side read it
+  unsentAt    DateTime? // the host deleted it: text wiped and hidden from everyone. The row stops a schedule resending it
+  createdAt   DateTime            @default(now())
   attachments MessageAttachment[]
 
   @@unique([scheduleId, bookingId])
@@ -944,14 +945,14 @@ model SyncLog {
 
 // A mid-stay "insta" clean on a booking (the checkout clean is Booking.cleaner).
 model Clean {
-  id            String   @id @default(uuid())
+  id            String    @id @default(uuid())
   bookingId     String
-  booking       Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  booking       Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   date          DateTime? // day of the clean (optional); shown on the board when set
-  paymentMethod String   @default("prepaid") // 'prepaid' (paid up front) | 'direct' (guest pays cleaner)
+  paymentMethod String    @default("prepaid") // 'prepaid' (paid up front) | 'direct' (guest pays cleaner)
   cleaner       String?
   reminderAt    DateTime? // when the night-before WhatsApp went to the cleaner
-  createdAt     DateTime @default(now())
+  createdAt     DateTime  @default(now())
 
   @@index([bookingId])
   @@index([date])
@@ -982,35 +983,35 @@ model PaygateTestRefund {
 }
 
 model DepositRefund {
-  id          String    @id @default(uuid())
-  bookingId   String    @unique
-  booking     Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  amountCents Int
-  note        String? // why it's less than the deposit
+  id           String       @id @default(uuid())
+  bookingId    String       @unique
+  booking      Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  amountCents  Int
+  note         String? // why it's less than the deposit
   // started | guest (a reduced refund waiting for the guest to agree) | disputed (the guest
   // didn't agree; the deposit stays held) | approved | check (sent to Paygate, outcome unknown) | paid
-  status      String    @default("started")
+  status       String       @default("started")
   guestAskedAt DateTime? // when the guest was last asked to agree a reduced refund
-  guestReply  String? // 'agreed', or the guest's reason for not agreeing
-  guestAt     DateTime? // when the guest answered
+  guestReply   String? // 'agreed', or the guest's reason for not agreeing
+  guestAt      DateTime? // when the guest answered
   // Evidence the guest sees on their link: photos picked from the unit's checkout
   // reports (Photo ids), and invoices uploaded here.
-  photoIds    String[]  @default([])
-  files       RefundFile[]
-  via         String? // 'paygate' when sent through PayHost, else paid by hand (EFT or the Paygate portal)
-  paymentId   String? // the card payment refunded through Paygate
-  paygate     Json? // Paygate's last reply, for the audit trail
-  sentBy      String?
-  sentAt      DateTime?
-  lastError   String? // why Paygate last refused it (no money moved)
-  startedBy   String
-  startedAt   DateTime  @default(now())
-  approvedBy  String?
-  approvedAt  DateTime?
-  reference   String? // the bank or Paygate reference for the payment
-  paidBy      String?
-  paidAt      DateTime?
-  updatedAt   DateTime  @updatedAt
+  photoIds     String[]     @default([])
+  files        RefundFile[]
+  via          String? // 'paygate' when sent through PayHost, else paid by hand (EFT or the Paygate portal)
+  paymentId    String? // the card payment refunded through Paygate
+  paygate      Json? // Paygate's last reply, for the audit trail
+  sentBy       String?
+  sentAt       DateTime?
+  lastError    String? // why Paygate last refused it (no money moved)
+  startedBy    String
+  startedAt    DateTime     @default(now())
+  approvedBy   String?
+  approvedAt   DateTime?
+  reference    String? // the bank or Paygate reference for the payment
+  paidBy       String?
+  paidAt       DateTime?
+  updatedAt    DateTime     @updatedAt
 }
 
 // What a cleaner was told about a day's cleans: the 19:00 reminder ('evening') and,
@@ -1045,27 +1046,27 @@ model JobRun {
 // A cleaner arriving for a clean (from the link in their WhatsApp), and the
 // late nudges: to the cleaner 15 minutes after the start, to the host at 30.
 model CleanArrival {
-  id        String    @id @default(uuid())
-  jobKey    String    @unique // co-<bookingId> | in-<bookingId>-<YYYY-MM-DD>
-  hostId    String
-  date      String // YYYY-MM-DD of the clean
-  cleaner   String?
-  arrivedAt DateTime?
-  nudgedAt  DateTime? // the "you haven't told us you're on site" WhatsApp
-  alertedAt DateTime? // the host was told they hadn't arrived
-  lang      String? // the language the cleaner chose for the report and helper (e.g. 'zu')
-  langName  String? // its name as the cleaner sees it (e.g. 'isiZulu')
-  chat      Json? // the helper conversation: [{ role: 'cleaner' | 'helper', text, at }]
-  condition String? // how the cleaner found the unit on arrival, in English
-  guests    String? // guests still there on arrival: 'no' | 'packing' | 'simon' (Simon must speak to them)
+  id           String    @id @default(uuid())
+  jobKey       String    @unique // co-<bookingId> | in-<bookingId>-<YYYY-MM-DD>
+  hostId       String
+  date         String // YYYY-MM-DD of the clean
+  cleaner      String?
+  arrivedAt    DateTime?
+  nudgedAt     DateTime? // the "you haven't told us you're on site" WhatsApp
+  alertedAt    DateTime? // the host was told they hadn't arrived
+  lang         String? // the language the cleaner chose for the report and helper (e.g. 'zu')
+  langName     String? // its name as the cleaner sees it (e.g. 'isiZulu')
+  chat         Json? // the helper conversation: [{ role: 'cleaner' | 'helper', text, at }]
+  condition    String? // how the cleaner found the unit on arrival, in English
+  guests       String? // guests still there on arrival: 'no' | 'packing' | 'simon' (Simon must speak to them)
   // The report as she fills it in (saved from her phone as she goes), for Simon's live view.
-  draft     Json? // { templateId, answers, fields: [{ id, label, type }], sections: [{ name, state, fieldIds }] }
-  draftAt   DateTime?
-  followups Json? // [{ id, fieldId, question, questionEn, answer, answerEn, at, answeredAt }]
-  checks    Int       @default(0) // follow-up checks run on this clean
-  checkSig  String? // the report as last checked (so an unchanged report isn't checked again)
+  draft        Json? // { templateId, answers, fields: [{ id, label, type }], sections: [{ name, state, fieldIds }] }
+  draftAt      DateTime?
+  followups    Json? // [{ id, fieldId, question, questionEn, answer, answerEn, at, answeredAt }]
+  checks       Int       @default(0) // follow-up checks run on this clean
+  checkSig     String? // the report as last checked (so an unchanged report isn't checked again)
   submissionId String? // the submitted report
-  createdAt DateTime  @default(now())
+  createdAt    DateTime  @default(now())
 
   @@index([date])
 }
@@ -1084,6 +1085,43 @@ model Translation {
 }
 
 // An invoice (PDF or image) attached to a reduced deposit refund as evidence.
+// A statement of account for a guest's deposit: the deposit, less repairs and
+// other costs (with photos and receipts), and the balance to refund or still owed.
+// The host shares a private link; the guest agrees or queries it there.
+model DepositStatement {
+  id           String          @id @default(uuid())
+  hostId       String
+  bookingId    String          @unique
+  booking      Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  depositCents Int             @default(0)
+  // [{ id, submissionId?, date?, description, amountCents, photoIds[] }]
+  lines        Json            @default("[]")
+  note         String?
+  status       String          @default("draft") // draft | sent | agreed | queried
+  sentAt       DateTime?
+  guestComment String? // the guest's query, when they don't agree
+  guestAt      DateTime?
+  outcome      String? // what happened when the guest agreed (refund started, EFT by host, guest owes)
+  files        StatementFile[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([hostId])
+}
+
+model StatementFile {
+  id          String           @id @default(uuid())
+  statementId String
+  statement   DepositStatement @relation(fields: [statementId], references: [id], onDelete: Cascade)
+  filename    String
+  contentType String
+  sizeBytes   Int
+  data        Bytes
+  createdAt   DateTime         @default(now())
+
+  @@index([statementId])
+}
+
 model RefundFile {
   id          String        @id @default(uuid())
   refundId    String
@@ -1122,31 +1160,31 @@ enum BookingStatus {
 
 enum MarketSource {
   SITEMINDER_TBB // SiteMinder "The Booking Button" GraphQL (direct-book.com) — e.g. CAG
-  OTA            // read from an OTA listing (Booking.com/Agoda) — manual or scraped
-  MANUAL         // hand-entered weekly snapshot
+  OTA // read from an OTA listing (Booking.com/Agoda) — manual or scraped
+  MANUAL // hand-entered weekly snapshot
 }
 
 model Competitor {
-  id          String       @id @default(uuid())
+  id          String           @id @default(uuid())
   hostId      String
-  host        Host         @relation(fields: [hostId], references: [id], onDelete: Cascade)
-  name        String       // e.g. "CAG — The Vantage"
-  building    String?      // e.g. "The Vantage, Rosebank" — groups operators we compare
-  source      MarketSource @default(MANUAL)
+  host        Host             @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  name        String // e.g. "CAG — The Vantage"
+  building    String? // e.g. "The Vantage, Rosebank" — groups operators we compare
+  source      MarketSource     @default(MANUAL)
   // SiteMinder TBB: the booking channel code (the direct-book.com URL slug),
   // e.g. "TheVantageDirect". Null for MANUAL/OTA competitors.
   channelCode String?
   // Optional override of the GraphQL host (defaults to https://direct-book.com).
   apiBase     String?
-  currency    String       @default("ZAR")
+  currency    String           @default("ZAR")
   // Best estimate of how many physical units this operator runs in the building,
   // keyed by room type, e.g. { "Studio Apartment": 10, "One Bedroom Apartment": 8 }.
   // Used to weight the occupancy index; free-form so it can be filled over time.
-  unitCounts  Json         @default("{}")
-  active      Boolean      @default(true)
+  unitCounts  Json             @default("{}")
+  active      Boolean          @default(true)
   notes       String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
   snapshots   MarketSnapshot[]
 
   @@index([hostId])
@@ -1157,21 +1195,21 @@ model Competitor {
 // the occupancy + price charts. One row per (competitor, room type, stay date)
 // per capture day, so a re-run on the same day updates rather than duplicates.
 model MarketSnapshot {
-  id            String     @id @default(uuid())
-  competitorId  String
-  competitor    Competitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
-  capturedAt    DateTime   @default(now()) // exact time of the probe run
-  capturedDate  DateTime   // date-only (noon UTC) of the run — the daily bucket
-  stayDate      DateTime   // date-only (noon UTC) — the night being priced
-  roomType      String     // e.g. "Studio Apartment"
-  roomTypeExtId String?    // provider's room-type uuid, when known
-  available     Boolean    // did the engine return a bookable quote for this night?
-  availableUnits Int?      // units bookable per minAvailability (gated to 0 server-side; kept for reference)
-  priceCents    Int?       // standard-rate nightly price (gross, incl. tax)
-  promoPriceCents Int?     // promotional-rate nightly price when one is offered (measures discount depth)
-  currency      String     @default("ZAR")
-  raw           Json?      // trimmed provider payload, kept for debugging
-  createdAt     DateTime   @default(now())
+  id              String     @id @default(uuid())
+  competitorId    String
+  competitor      Competitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  capturedAt      DateTime   @default(now()) // exact time of the probe run
+  capturedDate    DateTime // date-only (noon UTC) of the run — the daily bucket
+  stayDate        DateTime // date-only (noon UTC) — the night being priced
+  roomType        String // e.g. "Studio Apartment"
+  roomTypeExtId   String? // provider's room-type uuid, when known
+  available       Boolean // did the engine return a bookable quote for this night?
+  availableUnits  Int? // units bookable per minAvailability (gated to 0 server-side; kept for reference)
+  priceCents      Int? // standard-rate nightly price (gross, incl. tax)
+  promoPriceCents Int? // promotional-rate nightly price when one is offered (measures discount depth)
+  currency        String     @default("ZAR")
+  raw             Json? // trimmed provider payload, kept for debugging
+  createdAt       DateTime   @default(now())
 
   @@unique([competitorId, stayDate, roomType, capturedDate])
   @@index([competitorId, stayDate])
@@ -1181,21 +1219,22 @@ model MarketSnapshot {
 // Site analytics: one row per thing a visitor did on simonstays.co.za (routes/track.js).
 // First-party, no cookies, no IP. visitorId/sessionId are anonymous random ids.
 model PageEvent {
-  id         String   @id @default(uuid())
-  at         DateTime @default(now())
-  visitorId  String
-  sessionId  String
-  type       String // pageview | impression | view_listing | search | click | start_checkout | booking_placed | booked | request_sent | enquiry_sent | signup | signin
-  path       String?
-  label      String? // what was clicked or searched, or the listing name
-  unitId     String?
-  propertyId String?
-  meta       Json?
-  device     String? // mobile | tablet | desktop
-  source     String? // utm_source or the referring site
-  isHost     Boolean  @default(false) // a host browsing while signed in to hosting
+  id             String   @id @default(uuid())
+  at             DateTime @default(now())
+  visitorId      String
+  sessionId      String
+  type           String // pageview | impression | view_listing | search | click | start_checkout | booking_placed | booked | request_sent | enquiry_sent | signup | signin
+  path           String?
+  label          String? // what was clicked or searched, or the listing name
+  unitId         String?
+  propertyId     String?
+  meta           Json?
+  device         String? // mobile | tablet | desktop
+  source         String? // utm_source or the referring site
+  isHost         Boolean  @default(false) // a host browsing while signed in to hosting
   guestAccountId String? // set once the visitor signs in (their earlier visits from this browser too)
   bookingId      String? // the booking they placed (its contact details)
+
   @@index([at])
   @@index([visitorId])
   @@index([guestAccountId])
