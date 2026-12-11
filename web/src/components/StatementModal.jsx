@@ -42,14 +42,16 @@ export default function StatementModal({ bookingId, onClose }) {
   const depositCents = randToCents(deposit);
   const deductCents = lines.reduce((t, l) => t + randToCents(l.amount), 0);
   const balance = depositCents - deductCents;
-  const used = new Set(lines.map((l) => l.submissionId).filter(Boolean));
+  const used = new Set(lines.filter((l) => !l.sourceKey).map((l) => l.submissionId).filter(Boolean));
+  const usedBuys = new Set(lines.map((l) => l.sourceKey).filter(Boolean));
 
   const setLine = (id, patch) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   const addRepair = (r) => setLines((ls) => [...ls, { id: newId(), submissionId: r.submissionId, date: r.date, description: r.description, amount: asText(r.amountCents), photoIds: [...r.photoIds, ...r.invoicePhotoIds] }]);
+  const addPurchase = (p) => setLines((ls) => [...ls, { id: newId(), submissionId: p.submissionId, sourceKey: p.sourceKey, date: p.date, description: p.description, amount: p.amountCents ? asText(p.amountCents) : '', photoIds: [...p.photoIds] }]);
   const addBlank = () => setLines((ls) => [...ls, { id: newId(), submissionId: null, date: new Date().toISOString().slice(0, 10), description: '', amount: '', photoIds: [] }]);
   const togglePhoto = (lineId, pid) => setLines((ls) => ls.map((l) => (l.id !== lineId ? l : { ...l, photoIds: l.photoIds.includes(pid) ? l.photoIds.filter((x) => x !== pid) : [...l.photoIds, pid] })));
 
-  const body = () => ({ depositCents, note, lines: lines.map((l) => ({ id: l.id, submissionId: l.submissionId, date: l.date, description: l.description, amountCents: randToCents(l.amount), photoIds: l.photoIds })) });
+  const body = () => ({ depositCents, note, lines: lines.map((l) => ({ id: l.id, submissionId: l.submissionId, sourceKey: l.sourceKey || null, date: l.date, description: l.description, amountCents: randToCents(l.amount), photoIds: l.photoIds })) });
   const save = async () => {
     const r = await api.saveStatement(bookingId, body());
     setData((d) => ({ ...d, statement: r.statement }));
@@ -117,9 +119,25 @@ export default function StatementModal({ bookingId, onClose }) {
         </div>
       )}
 
+      {!locked && (data.purchases || []).length > 0 && (
+        <div className="st-sec">
+          <div className="st-sec-h">🛒 Purchases from checkout reports</div>
+          {data.purchases.map((p) => (
+            <div key={p.sourceKey} className="st-rep">
+              <div>
+                <b>{p.description}</b>
+                <div className="muted small">{fmtDay(p.date)} · {p.unpriced ? 'no readable slip: enter the amount' : fmtR(p.amountCents)}
+                  {` · ${p.photoIds.length} photo${p.photoIds.length === 1 ? '' : 's'}`}</div>
+              </div>
+              <button type="button" className="mini" disabled={usedBuys.has(p.sourceKey)} onClick={() => addPurchase(p)}>{usedBuys.has(p.sourceKey) ? 'Added ✓' : '+ Add'}</button>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="st-sec">
         <div className="st-sec-h">Less: repairs and costs</div>
-        {lines.length === 0 && <p className="muted small">No deductions yet. Add a repair report above, or a line of your own.</p>}
+        {lines.length === 0 && <p className="muted small">No deductions yet. Add a repair or a purchase above, or a line of your own.</p>}
         {lines.map((l) => (
           <div key={l.id} className="st-line">
             <div className="st-line-row">

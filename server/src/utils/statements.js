@@ -81,6 +81,45 @@ async function repairsFor(hostId, b) {
   return lines;
 }
 
+// Purchases logged on checkout cleans (and damage reports) near the stay: one
+// candidate per item read off the till slip, with the slip and item photos. A
+// report with a purchase but no readable slip gives one line to price by hand.
+const isPurchasePhoto = (f) => /^buy_(items|invoice)(__\d+)?$/.test(f || '') || /purchase/i.test(f || '');
+async function purchasesFor(hostId, b) {
+  if (!b.unitId) return [];
+  const out = new Date(shownCheckOut(b)).getTime();
+  const reps = await prisma.formSubmission.findMany({
+    where: { hostId, unitId: b.unitId, type: { in: ['clean', 'damage'] }, status: { not: 'incomplete' }, createdAt: { gte: new Date(out - 1 * DAY), lte: new Date(out + WINDOW_AFTER * DAY) } },
+    include: { photos: { select: { id: true, fieldId: true }, orderBy: { createdAt: 'asc' } } },
+    orderBy: { createdAt: 'asc' },
+  });
+  const list = [];
+  for (const r of reps) {
+    const photoIds = r.photos.filter((p) => isPurchasePhoto(p.fieldId)).map((p) => p.id);
+    const a = r.answers || {};
+    const typed = Object.keys(a).filter((k) => /^(buy_desc|c_purchases)(__\d+)?$/.test(k)).map((k) => String(a[k] || '').trim()).filter(Boolean).join('; ');
+    const by = r.submitterName ? `bought by ${r.submitterName}` : 'bought';
+    const ps = r.purchaseSummary || {};
+    const receipts = Array.isArray(ps.receipts) ? ps.receipts : (Array.isArray(ps.items) ? [{ items: ps.items, merchant: ps.merchant, purchaseDate: ps.purchaseDate }] : []);
+    let n = 0;
+    receipts.forEach((rc, ri) => (rc.items || []).forEach((it, ii) => {
+      if (!it || !it.name) return;
+      n++;
+      list.push({
+        sourceKey: `${r.id}:${ri}:${ii}`, submissionId: r.id, type: r.type,
+        date: rc.purchaseDate || iso(r.createdAt),
+        description: `${it.quantity > 1 ? `${it.quantity} × ` : ''}${it.name} (${by}${rc.merchant ? ` at ${rc.merchant}` : ''})`.slice(0, 500),
+        amountCents: Number.isInteger(it.lineTotalCents) ? it.lineTotalCents : 0,
+        photoIds, submitterName: r.submitterName || null,
+      });
+    }));
+    if (!n && (typed || photoIds.length)) {
+      list.push({ sourceKey: `${r.id}:typed`, submissionId: r.id, type: r.type, date: iso(r.createdAt), description: `${typed || 'Purchase'} (${by})`.slice(0, 500), amountCents: 0, photoIds, submitterName: r.submitterName || null, unpriced: true });
+    }
+  }
+  return list;
+}
+
 // Other reports on the unit with photos (checkout cleans, damage reports), to
 // add as evidence on a line.
 async function evidenceFor(hostId, b) {
@@ -115,6 +154,7 @@ async function forBooking(hostId, bookingId) {
     },
     statement: hostView(b),
     repairs: await repairsFor(hostId, b),
+    purchases: await purchasesFor(hostId, b),
     evidence: await evidenceFor(hostId, b),
   };
 }
@@ -144,6 +184,7 @@ async function save(hostId, bookingId, body = {}) {
     lines.push({
       id: String(l.id || require('crypto').randomUUID()).slice(0, 60),
       submissionId: l.submissionId ? String(l.submissionId) : null,
+      sourceKey: l.sourceKey ? String(l.sourceKey).slice(0, 120) : null,
       date: /^\d{4}-\d{2}-\d{2}$/.test(String(l.date || '')) ? String(l.date) : null,
       description, amountCents, photoIds,
     });
