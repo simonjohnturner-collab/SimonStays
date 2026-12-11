@@ -242,6 +242,11 @@
   .stan-row .stan-ad b{ color:#8a5a00; }
   .stan-opt{ display:flex; align-items:center; gap:6px; font-weight:700; color:#8a5a00; cursor:pointer; white-space:nowrap; }
   .stan-opt input{ width:18px; height:18px; accent-color:#c27c00; }
+  .group-row{ display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; margin-top:8px; padding:9px 12px; border-radius:10px; background:#eef6f0; border:1px solid #cfe6d6; font-size:14px; }
+  .group-opt{ display:flex; align-items:center; gap:6px; font-weight:700; color:var(--green-d); cursor:pointer; white-space:nowrap; }
+  .group-opt input{ width:18px; height:18px; accent-color:var(--green-d); }
+  .group-row .stan-group select{ border-color:#a9d4b8; }
+  .group-row .stan-group .muted{ font-weight:400; font-size:13px; }
   .stan-group{ flex-basis:100%; display:flex; align-items:center; gap:8px; flex-wrap:wrap; color:#3f3a2a; font-weight:600; }
   .stan-group[hidden]{ display:none; }
   .stan-group select{ width:auto; min-width:0; flex:none; padding:6px 8px; border-radius:8px; border:1px solid #e2cf96; background:#fff; font-size:14px; }
@@ -559,9 +564,14 @@
     <div class="stan-row">
       <span class="stan-ad">🧩 <b>Struggling to find the dates you want?</b> Try <b>Make a Plan Stan</b>: if no one home is free for your whole stay, we’ll split it across nearby homes.</span>
       <label class="stan-opt"><input type="checkbox" id="stan" /> Include Make a Plan Stan</label>
-      <span class="stan-group" id="stanGroup" hidden>Booking for a group?
-        <select id="stanRooms" aria-label="Homes needed"><option value="1">1 home</option><option value="2">2 homes</option><option value="3">3 homes</option><option value="4">4 homes</option><option value="5">5 homes</option><option value="6">6 homes</option><option value="7">7 homes</option><option value="8">8 homes</option></select>
-        <select id="stanBeds" aria-label="Bedrooms in each home"><option value="0">any size</option><option value="1">1 bedroom each</option><option value="2">2 bedrooms each</option><option value="3">3 bedrooms each</option><option value="4">4 bedrooms each</option></select>
+    </div>
+    <div class="group-row">
+      <label class="group-opt"><input type="checkbox" id="grp" /> 👥 Make a group booking</label>
+      <span class="stan-group" id="stanGroup" hidden>
+        <select id="stanRooms" aria-label="How many"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select>
+        <select id="grpType" aria-label="Homes or apartments"><option value="home">homes</option><option value="apartment">apartments</option></select>
+        <select id="stanBeds" aria-label="Bedrooms in each"><option value="0">any size</option><option value="1">1 bedroom each</option><option value="2">2 bedrooms each</option><option value="3">3 bedrooms each</option><option value="4">4 bedrooms each</option></select>
+        <span class="muted">booked together in one checkout</span>
       </span>
     </div>
   </div>
@@ -590,7 +600,7 @@
     </div>
   </section>
   </div>
-  <div class="toolbar">
+  <div class="toolbar" id="toolbar">
     <div class="count" id="count">Loading stays…</div>
     <div class="toggle">
       <button id="tList" class="on">☰ List</button>
@@ -599,6 +609,7 @@
   </div>
   <div id="results" class="grid"></div>
   <div id="map" style="display:none"></div>
+  <div id="promosPhone"></div>
 
   <section class="host-cta" aria-labelledby="whyHost">
     <div class="hc-head">
@@ -678,10 +689,20 @@
     }catch(e){ $('#count').textContent='Could not load stays. Please refresh.'; }
   }
 
+  // On a phone the growth placard and the Ride Eve teaser sit after the
+  // listings, so the stays come straight after the search bar.
+  (function(){
+    var mq=window.matchMedia('(max-width:760px)'), pr=document.querySelector('.promos');
+    function place(){ if(!pr) return; if(mq.matches) $('#promosPhone').appendChild(pr); else $('#toolbar').parentNode.insertBefore(pr,$('#toolbar')); }
+    place(); if(mq.addEventListener) mq.addEventListener('change',place); else mq.addListener(place);
+  })();
+
   // ---- Make a Plan Stan: split a stay across homes in the same area ----
   var PLANS=[], PLANS_LOADING=false;
-  function stanOn(){ var ci=$('#ci').value, co=$('#co').value; return $('#stan').checked && ci && co && co>ci; }
-  function stanRooms(){ return $('#stan').checked ? (Number($('#stanRooms').value)||1) : 1; }
+  function stanOn(){ var ci=$('#ci').value, co=$('#co').value; return ($('#stan').checked||$('#grp').checked) && ci && co && co>ci; }
+  function stanRooms(){ return $('#grp').checked ? (Number($('#stanRooms').value)||2) : 1; }
+  // The group's word for a unit, as the guest chose it: home or apartment.
+  function grpWord(n,cap){ var w=$('#grpType').value==='apartment'?'apartment':'home'; if(n!==1) w+='s'; return cap?w.charAt(0).toUpperCase()+w.slice(1):w; }
   function stanGroupQs(){ var n=stanRooms(); return n>1 ? ('&rooms='+n+'&bedrooms='+(Number($('#stanBeds').value)||0)) : ''; }
   async function loadPlans(){
     PLANS=[];
@@ -712,12 +733,12 @@
     if(rooms.length<2) return runHtml(rooms[0].legs);
     return rooms.map(function(r,i){
       var fit=r.legs[0].fit, beds=r.legs.every(function(l){ return l.bedrooms===r.legs[0].bedrooms; })?r.legs[0].bedrooms:null;
-      return '<div class="stan-room"><div class="stan-room-h">Home '+(i+1)+(beds?(' · '+beds+' bed'):'')+(FIT[fit]?'<span class="stan-fit near">'+FIT[fit]+'</span>':'')+(r.legs.length>1?'<span class="stan-fit near">moves</span>':'')+'</div>'+runHtml(r.legs)+'</div>';
+      return '<div class="stan-room"><div class="stan-room-h">'+grpWord(1,true)+' '+(i+1)+(beds?(' · '+beds+' bed'):'')+(FIT[fit]?'<span class="stan-fit near">'+FIT[fit]+'</span>':'')+(r.legs.length>1?'<span class="stan-fit near">moves</span>':'')+'</div>'+runHtml(r.legs)+'</div>';
     }).join('');
   }
   function planTag(pl){
     var bits=[];
-    if(pl.kind==='group'){ bits.push(pl.rooms.length+' homes'); if(pl.sameBuilding) bits.push('same building'); if(pl.match==='near') bits.push('near match'); }
+    if(pl.kind==='group'){ bits.push(pl.rooms.length+' '+grpWord(pl.rooms.length)); if(pl.sameBuilding) bits.push('same building'); if(pl.match==='near') bits.push('near match'); }
     if(pl.moves||pl.kind!=='group') bits.push(pl.moves+' move'+(pl.moves===1?'':'s'));
     if(pl.area) bits.push(esc(pl.area));
     return bits.join(' · ');
@@ -725,12 +746,13 @@
   function stanBlock(listEmpty){
     var b=el('div','stan-block');
     var plans=PLANS.filter(planMatches), n=stanRooms();
-    if(PLANS_LOADING){ b.innerHTML='<h3>🧩 Make a Plan Stan</h3><p>Stan is making a plan…</p>'; return b; }
+    var H=n>1?'<h3>👥 Group booking</h3>':'<h3>🧩 Make a Plan Stan</h3>';
+    if(PLANS_LOADING){ b.innerHTML=H+'<p>'+(n>1?('Finding '+n+' '+grpWord(n)+' for your group…'):'Stan is making a plan…')+'</p>'; return b; }
     if(!plans.length){
-      b.innerHTML='<h3>🧩 Make a Plan Stan</h3><p>'+(n>1?('Stan couldn’t find '+n+' homes together for these dates. Try fewer homes, any size, or moving your dates by a day or two.'):listEmpty?'Stan couldn’t make a plan for these dates either. Try moving your dates by a day or two.':'No split stays needed: the homes above are free for your whole stay.')+'</p>';
+      b.innerHTML=H+'<p>'+(n>1?('We couldn’t find '+n+' '+grpWord(n)+' together for these dates. Try fewer '+grpWord(2)+', any size, or moving your dates by a day or two.'):listEmpty?'Stan couldn’t make a plan for these dates either. Try moving your dates by a day or two.':'No split stays needed: the homes above are free for your whole stay.')+'</p>';
       return b;
     }
-    b.innerHTML='<h3>🧩 Make a Plan Stan</h3><p>'+(n>1?('Homes for your group of '+n+', booked together in one checkout:'):listEmpty?'No single home is free for all your dates, but Stan made a plan. You’d move once or twice, to a home nearby.':'Or split your stay across homes nearby:')+'</p><div class="stan-plans"></div>';
+    b.innerHTML=H+'<p>'+(n>1?(n+' '+grpWord(n)+' for your group, booked together in one checkout:'):listEmpty?'No single home is free for all your dates, but Stan made a plan. You’d move once or twice, to a home nearby.':'Or split your stay across homes nearby:')+'</p><div class="stan-plans"></div>';
     var grid=b.querySelector('.stan-plans');
     plans.forEach(function(pl,i){
       var c=el('div','stan-plan');
@@ -743,11 +765,17 @@
     return b;
   }
   $('#stan').addEventListener('change',function(){
-    $('#stanGroup').hidden=!this.checked;
     if(this.checked && !($('#ci').value&&$('#co').value)){ $('#count').textContent='Pick your check-in and check-out dates, then press Search to see Make a Plan Stan options.'; $('#ci').focus(); return; }
     if(window.ssTrack&&this.checked) ssTrack('search',{label:'Make a Plan Stan',meta:{checkIn:$('#ci').value||null,checkOut:$('#co').value||null}});
     loadPlans().then(render);
   });
+  $('#grp').addEventListener('change',function(){
+    $('#stanGroup').hidden=!this.checked;
+    if(this.checked && !($('#ci').value&&$('#co').value)){ $('#count').textContent='Pick your check-in and check-out dates, then press Search to see group options.'; $('#ci').focus(); return; }
+    if(window.ssTrack&&this.checked) ssTrack('search',{label:'Group booking',meta:{checkIn:$('#ci').value||null,checkOut:$('#co').value||null,rooms:stanRooms(),type:$('#grpType').value}});
+    loadPlans().then(render);
+  });
+  $('#grpType').addEventListener('change',function(){ if(stanOn()) render(); });
   ['stanRooms','stanBeds'].forEach(function(id){ $('#'+id).addEventListener('change',function(){ if(stanOn()) loadPlans(); }); });
 
   function openPlanCheckout(pl){
@@ -758,7 +786,7 @@
     var overlay=el('div','overlay');
     overlay.innerHTML='<div class="sheet"><div class="sheet-head"><h2>🧩 Book this plan</h2><button class="x">&times;</button></div>'+
       '<div class="sheet-body">'+
-        '<div class="note">'+(pl.kind==='group'?('Your group has '+pl.rooms.length+' homes'+(pl.area?(' in '+esc(pl.area)):'')+', all booked together.'+(pl.moves?' Where a home moves, check out by its checkout time and check in to the next from its check-in time.':'')):('Your stay is split across '+pl.legs.length+' homes'+(pl.area?(' in '+esc(pl.area)):'')+'. Check out of one by its checkout time and check in to the next from its check-in time.'))+'</div>'+
+        '<div class="note">'+(pl.kind==='group'?('Your group has '+pl.rooms.length+' '+grpWord(pl.rooms.length)+(pl.area?(' in '+esc(pl.area)):'')+', all booked together.'+(pl.moves?' Where a home moves, check out by its checkout time and check in to the next from its check-in time.':'')):('Your stay is split across '+pl.legs.length+' homes'+(pl.area?(' in '+esc(pl.area)):'')+'. Check out of one by its checkout time and check in to the next from its check-in time.'))+'</div>'+
         '<div class="stan-sum">'+legsHtml(pl)+'</div>'+
         '<div class="qbox" style="margin-top:10px">'+pl.legs.map(function(l){ return '<div class="qrow"><span>Unit '+esc(l.unitName)+' · '+l.nights+' night'+(l.nights===1?'':'s')+'</span><span>'+rand(l.rentalCents)+'</span></div>'; }).join('')+
           (dep?'<div class="qrow"><span>Refundable breakage deposit'+(pl.legs.length>1?'s':'')+'</span><span>'+rand(dep)+'</span></div>':'')+
