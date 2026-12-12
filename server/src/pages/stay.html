@@ -1649,7 +1649,7 @@
   // One account across travelling and hosting: both sessions live on this
   // domain. Signing in here with the hosting password keeps that session too,
   // so "Switch to hosting" goes straight in; signing out ends both.
-  function saveSession(tok,acct,hostTok){ GTOKEN=tok; GUEST=acct||null; try{ localStorage.setItem('ss_guest',JSON.stringify({token:tok,account:acct})); if(hostTok) localStorage.setItem('staysync_token',hostTok); }catch(e){} renderAcct(); }
+  function saveSession(tok,acct,hostTok){ GTOKEN=tok; GUEST=acct||null; try{ localStorage.setItem('ss_guest',JSON.stringify({token:tok,account:acct})); if(hostTok) localStorage.setItem('staysync_token',hostTok); }catch(e){} if(typeof HAD_HOST!=='undefined') HAD_HOST=hasHosting(); renderAcct(); }
   function clearSession(){ GTOKEN=null; GUEST=null; UNREAD=0; try{ localStorage.removeItem('ss_guest'); localStorage.removeItem('staysync_token'); localStorage.removeItem('staysync_admin_token'); }catch(e){} renderAcct(); }
   function hasHosting(){ try{ return !!localStorage.getItem('staysync_token'); }catch(e){ return false; } }
   function authHeaders(){ return GTOKEN?{'Authorization':'Bearer '+GTOKEN}:{}; }
@@ -2678,7 +2678,27 @@
   var GROW_T=null; function loadGrowSoon(){ clearTimeout(GROW_T); GROW_T=setTimeout(loadGrow, 50); }
   // A referral link (?ref=CODE): keep it, so hosting sign-up credits the referrer.
   (function(){ try{ var r=new URLSearchParams(location.search).get('ref'); if(r&&/^[A-Za-z0-9]{4,12}$/.test(r)) localStorage.setItem('ss_ref', r.toUpperCase()); }catch(e){} })();
-  loadSession(); renderAcct(); refreshAccount(); renderGrow();
+  // One sign-in for both sides. A hosting sign-in with no travelling one (made
+  // on /hosting directly) either signs this side in too, or is ended, so this
+  // page never shows "Sign in" while hosting is open in the same browser.
+  async function pairSessions(){
+    if(GTOKEN || !hasHosting()) return;
+    try{
+      var r=await fetch(API+'/auth/guest-session',{method:'POST',headers:{'Authorization':'Bearer '+localStorage.getItem('staysync_token')}});
+      var d=r.ok?await r.json():null;
+      if(d&&d.token){ saveSession(d.token,d.account); refreshAccount(); return; }
+    }catch(e){ return; } // offline: leave things be and try again next visit
+    clearSession();
+  }
+  // Signing out in another tab (either side) signs this tab out too.
+  var HAD_HOST=hasHosting();
+  window.addEventListener('storage',function(e){
+    if(e.key!=='ss_guest' && e.key!=='staysync_token' && e.key!==null) return;
+    var hadGuest=!!GTOKEN, hadHost=HAD_HOST; HAD_HOST=hasHosting();
+    if((hadGuest && !localStorage.getItem('ss_guest')) || (hadHost && !HAD_HOST)){ clearSession(); return; }
+    loadSession(); renderAcct();
+  });
+  loadSession(); renderAcct(); refreshAccount(); renderGrow(); pairSessions();
   refreshUnread(); setInterval(refreshUnread, 60000);
   if(/[?&]messages\b/.test(location.search)) openInbox();
   // The link from a guest's first email, to set up their account.

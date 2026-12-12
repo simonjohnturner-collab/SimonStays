@@ -4,6 +4,17 @@ import { api, setToken, getToken } from './api.js';
 const AuthCtx = createContext(null);
 const ADMIN_TOKEN_KEY = 'staysync_admin_token'; // the admin's own token, stashed while impersonating
 
+// One sign-in for both sides: signed in to hosting means signed in on the
+// travelling side of this browser too, so that side never shows "Sign in"
+// while hosting is open. Not while an admin is impersonating someone.
+async function pairGuest() {
+  try {
+    if (localStorage.getItem('ss_guest') || localStorage.getItem(ADMIN_TOKEN_KEY)) return;
+    const r = await api.guestSession();
+    if (r && r.token) localStorage.setItem('ss_guest', JSON.stringify({ token: r.token, account: r.account }));
+  } catch { /* separate travelling password: the travelling side will end this session on its next visit */ }
+}
+
 export function AuthProvider({ children }) {
   const [host, setHost] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -13,27 +24,39 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!getToken()) { setLoading(false); return; }
     api.me()
-      .then((r) => setHost(r.host))
-      .catch(() => setToken(null))
+      .then((r) => { setHost(r.host); pairGuest(); })
+      .catch(() => logout())
       .finally(() => setLoading(false));
+  }, []);
+
+  // Signing out in another tab (here or on the travelling side) signs this one out.
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== null && e.key !== 'staysync_token' && e.key !== 'ss_guest') return;
+      if (!localStorage.getItem('staysync_token') || !localStorage.getItem('ss_guest')) { logout(); window.location.replace('/hosting/'); }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   async function login(email, password) {
     const r = await api.login(email, password);
-    setToken(r.token); setHost(r.host);
+    setToken(r.token); setHost(r.host); pairGuest();
   }
   async function register(email, password, name) {
     const r = await api.register(email, password, name);
-    setToken(r.token); setHost(r.host);
+    setToken(r.token); setHost(r.host); pairGuest();
   }
   // A hosting session made elsewhere (e.g. "Start hosting with this account").
   async function adopt(token) {
     setToken(token);
     const r = await api.me();
-    setHost(r.host);
+    setHost(r.host); pairGuest();
   }
+  // Signing out of hosting signs out of the travelling side too.
   function logout() {
     localStorage.removeItem(ADMIN_TOKEN_KEY);
+    try { localStorage.removeItem('ss_guest'); } catch { /* ignore */ }
     setToken(null); setHost(null);
   }
 
