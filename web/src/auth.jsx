@@ -7,6 +7,9 @@ const ADMIN_TOKEN_KEY = 'staysync_admin_token'; // the admin's own token, stashe
 // One sign-in for both sides: signed in to hosting means signed in on the
 // travelling side of this browser too, so that side never shows "Sign in"
 // while hosting is open. Not while an admin is impersonating someone.
+function keepGuest(g) {
+  if (g && g.token) try { localStorage.setItem('ss_guest', JSON.stringify({ token: g.token, account: g.account })); } catch { /* ignore */ }
+}
 async function pairGuest() {
   try {
     if (localStorage.getItem('ss_guest') || localStorage.getItem(ADMIN_TOKEN_KEY)) return;
@@ -41,11 +44,11 @@ export function AuthProvider({ children }) {
 
   async function login(email, password) {
     const r = await api.login(email, password);
-    setToken(r.token); setHost(r.host); pairGuest();
+    setToken(r.token); keepGuest(r.guest); setHost(r.host); pairGuest();
   }
   async function register(email, password, name) {
     const r = await api.register(email, password, name);
-    setToken(r.token); setHost(r.host); pairGuest();
+    setToken(r.token); keepGuest(r.guest); setHost(r.host); pairGuest();
   }
   // A hosting session made elsewhere (e.g. "Start hosting with this account").
   async function adopt(token) {

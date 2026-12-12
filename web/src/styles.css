@@ -1188,6 +1188,9 @@ button[role=radio].on { color:#e2a100; }
 .hostnav-right { display: flex; align-items: center; gap: 8px; }
 .hostnav-switch { font-size: 13px; font-weight: 600; border: 1px solid var(--line) !important; border-radius: 999px !important; padding: 6px 12px !important; white-space: nowrap; }
 .hostnav-switch:hover { background: #f1f3f2 !important; }
+.hostnav-acct { display: flex; align-items: center; gap: 8px; }
+.hostnav-signout { font-size: 13px; font-weight: 600; background: #eef1f4 !important; color: var(--ink) !important; border-radius: 8px !important; padding: 6px 12px !important; white-space: nowrap; }
+.hostnav-signout:hover { background: #e2e6ea !important; }
 .hostnav-acct { position: relative; }
 .hostnav-avatar { width: 34px; height: 34px; border-radius: 50% !important; padding: 0 !important; background: var(--green) !important; color: #fff !important; font-size: 13px; font-weight: 700; }
 .hostnav-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 220px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.12); padding: 6px; display: flex; flex-direction: column; z-index: 70; }

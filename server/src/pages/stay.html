@@ -381,6 +381,7 @@
 
   .acct-btn{ background:#eef1f4; color:var(--ink); border-radius:8px; padding:8px 14px; font-weight:600; font-size:14px; white-space:nowrap; }
   .acct-btn:hover{ background:#e2e6ea; }
+  .acct-ini{ display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:50%; background:var(--green); color:#fff; font-size:13px; font-weight:700; flex:none; }
   .acct-name{ font-size:14px; color:var(--ink); font-weight:600; white-space:nowrap; }
   .doc-pick{ display:block; margin:12px 0 0; font-size:14px; font-weight:600; }
   .doc-pick .note{ display:block; font-weight:400; margin:2px 0 6px; }
@@ -1696,8 +1697,8 @@
     loadGrowSoon();
     var box=$('#acctBox'); if(!box) return;
     if(GUEST){
-      var who=GUEST.name?esc(GUEST.name.split(' ')[0]):'account';
-      box.innerHTML='<span class="acct-name">Hi, '+who+'</span> <button class="acct-btn" id="tripsBtn">Trips</button> <button class="acct-btn" id="inboxBtn">Messages'+(UNREAD?'<span class="dot">'+UNREAD+'</span>':'')+'</button> <button class="acct-btn" id="signoutBtn">Sign out</button>';
+      var ini=esc(String(GUEST.name||GUEST.email||'?').split(/[\s@.]+/).filter(Boolean).slice(0,2).map(function(w){ return w[0].toUpperCase(); }).join(''));
+      box.innerHTML='<span class="acct-ini" title="Signed in as '+esc(GUEST.email||GUEST.name||'')+'">'+ini+'</span> <button class="acct-btn" id="tripsBtn">Trips</button> <button class="acct-btn" id="inboxBtn">Messages'+(UNREAD?'<span class="dot">'+UNREAD+'</span>':'')+'</button> <button class="acct-btn" id="signoutBtn" title="Sign out of SimonStays (travelling and hosting)">Sign out</button>';
       $('#tripsBtn').onclick=openTrips;
       $('#inboxBtn').onclick=function(){ openInbox(); };
       $('#signoutBtn').onclick=function(){ clearSession(); };

@@ -39,6 +39,7 @@ export default function HostNav({ section, host, inboxCount = 0, onSwitchToTrave
         <NotificationsBell onOpen={onOpenReport} onOpenMessage={onOpenMessage} />
         <button className="hostnav-switch" onClick={onSwitchToTravelling} disabled={switching}>{switching ? 'Switching…' : 'Switch to travelling'}</button>
         <div className="hostnav-acct" ref={ref}>
+          <button className="hostnav-signout" onClick={onLogout} title="Sign out of SimonStays (hosting and travelling)">Sign out</button>
           <button className="hostnav-avatar" onClick={() => setOpen((o) => !o)} aria-expanded={open} title={host?.email}>{initials}</button>
           {open && (
             <div className="hostnav-menu" role="menu">
@@ -46,7 +47,7 @@ export default function HostNav({ section, host, inboxCount = 0, onSwitchToTrave
               <button role="menuitem" onClick={() => { setOpen(false); navigate('/settings'); }}>Settings</button>
               <button role="menuitem" onClick={() => { setOpen(false); onSwitchToTravelling(); }}>Switch to travelling</button>
               {host?.isAdmin && <button role="menuitem" onClick={() => { setOpen(false); navigate('/admin'); }}>Platform admin</button>}
-              <button role="menuitem" onClick={() => { setOpen(false); onLogout(); }}>Log out</button>
+              <button role="menuitem" onClick={() => { setOpen(false); onLogout(); }}>Sign out</button>
             </div>
           )}
         </div>

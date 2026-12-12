@@ -21,8 +21,26 @@ router.post('/register', async (req, res) => {
     data: { email: email.toLowerCase(), passwordHash, name: name || null },
   });
   if (ref) await require('../utils/referrals').recordReferral(host, ref);
-  res.status(201).json({ token: sign(host), host: publicHost(host) });
+  res.status(201).json({ token: sign(host), host: publicHost(host), guest: await guestFor(host, password) });
 });
+
+// One sign-in for both sides: signing in to hosting also signs in the
+// travelling side, as long as the password typed is that account's password
+// too (or there's no travelling account yet: one is made, unconfirmed, so trips
+// stay hidden until the emailed link is clicked). A different travelling
+// password is never overridden, so a hosting account can't take over someone
+// else's trips.
+async function guestFor(host, password) {
+  try {
+    let acct = await prisma.guestAccount.findUnique({ where: { email: host.email } });
+    if (acct && !(await bcrypt.compare(String(password), acct.passwordHash))) return null;
+    if (!acct) {
+      acct = await prisma.guestAccount.create({ data: { email: host.email, passwordHash: host.passwordHash, name: host.name || null, phone: host.contactPhone || null } });
+      require('./guestAuth').sendConfirmation(acct).catch(() => {});
+    }
+    return { token: signGuest(acct), account: { id: acct.id, email: acct.email, name: acct.name || null, phone: acct.phone || null, createdAt: acct.createdAt, emailVerified: !!acct.emailVerifiedAt } };
+  } catch (e) { return null; }
+}
 
 // POST /auth/login { email, password }
 router.post('/login', async (req, res) => {
@@ -32,7 +50,7 @@ router.post('/login', async (req, res) => {
   if (!host) return res.status(401).json({ error: 'invalid_credentials' });
   const ok = await bcrypt.compare(password, host.passwordHash);
   if (!ok) return res.status(401).json({ error: 'invalid_credentials' });
-  res.json({ token: sign(host), host: publicHost(host) });
+  res.json({ token: sign(host), host: publicHost(host), guest: await guestFor(host, password) });
 });
 
 // GET /auth/referral — this host's referral link and who they've referred.
