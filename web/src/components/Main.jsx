@@ -338,6 +338,8 @@ export default function Main() {
                 onEditBooking={(booking, unit) => setBookingCtx({ booking, unit })}
                 onOpenUnit={(unit) => navigate(`/calendar/unit/${unit.id}`)}
                 onAddUnit={addUnit}
+                cleaners={cleaners}
+                onSetCleaner={async (b, name) => { await api.updateBooking(b.id, { cleaner: name || null }); await loadBookings(properties); }}
               />
             )}
           </main>

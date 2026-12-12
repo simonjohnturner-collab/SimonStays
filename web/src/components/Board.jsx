@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { range, ymd, weekday, dayMonth, isWeekend, today } from '../dates.js';
+import CleanerSelect from './CleanerSelect.jsx';
 
 // Where a booking came from, as a small letter in the block's top-left corner.
 const SOURCE_TAG = {
@@ -75,8 +76,25 @@ function stayBars(bookings, keys) {
   return out;
 }
 
-export default function Board({ properties, bookingsByUnit, floatingBookings = [], start, days, focus, onNewBooking, onEditBooking, onOpenUnit, onAddUnit }) {
+export default function Board({ properties, bookingsByUnit, floatingBookings = [], start, days, focus, onNewBooking, onEditBooking, onOpenUnit, onAddUnit, cleaners = [], onSetCleaner }) {
   const dates = useMemo(() => range(start, days), [start, days]);
+  // The quick cleaner picker, opened from a bar's broom end: { booking, x, y, value }.
+  const [pick, setPick] = useState(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (!pick) return;
+    const close = (e) => { if (!e.target.closest || !e.target.closest('.cleaner-pop')) setPick(null); };
+    const esc = (e) => { if (e.key === 'Escape') setPick(null); };
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [pick]);
+  const saveCleaner = async (name) => {
+    if (!pick || !onSetCleaner) return;
+    setSaving(true);
+    try { await onSetCleaner(pick.booking, name); setPick(null); }
+    catch (e) { window.alert('Could not change the cleaner: ' + ((e.data && e.data.message) || e.message)); }
+    finally { setSaving(false); }
+  };
   const TODAY = ymd(today()); // recomputed each render, so the highlight follows the date
 
   // Jump-to-reservation: scroll the target row into view, reset to the window's
@@ -163,8 +181,9 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
             return <span key={i} className="stay-broom" style={{ left: cols[k].x + cols[k].w / 2 - left - 8 }} title={instaTitle([{ cleaner: cl.cleaner || u?.defaultCleaner, paymentMethod: cl.paymentMethod }])}>🧹</span>;
           })}
           {cap && (
-            <span className={`bar-end${cleaner ? '' : ' unassigned'}${b.lateCheckOut ? ' late' : ''}`} style={{ width: capW + 2 }}
-              title={(cleaner ? `Checkout clean: ${cleaner}` : 'Checkout clean — no cleaner allocated. Click to choose one')
+            <span className={`bar-end${cleaner ? '' : ' unassigned'}${b.lateCheckOut ? ' late' : ''}${onSetCleaner ? ' pickable' : ''}`} style={{ width: capW + 2 }}
+              onClick={onSetCleaner ? (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setPick({ booking: b, value: b.cleaner || '', fallback: u?.defaultCleaner || null, x: Math.min(r.left, window.innerWidth - 250), y: r.bottom + 4 }); } : undefined}
+              title={(cleaner ? `Checkout clean: ${cleaner}. Click to change the cleaner` : 'Checkout clean — no cleaner allocated. Click to choose one')
                 + (b.lateCheckOut ? '\n⏰ Late checkout' : '')}>🧹</span>
           )}
         </div>
@@ -279,7 +298,7 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
 
       <div className="legend">
         <span><i className="sw bar-end-sw">🧹</i> checkout clean (end of the bar)</span>
-        <span><i className="sw bar-end-sw unassigned">🧹</i> no cleaner allocated</span>
+        <span><i className="sw bar-end-sw unassigned">🧹</i> no cleaner allocated <span className="muted">(click a broom end to choose or change the cleaner)</span></span>
         <span>🧹 mid-bar: in-stay clean <span className="muted">(hover for the cleaner)</span></span>
         <span><i className="sw early-sw" /> ⏰ early check-in</span>
         <span><i className="sw bar-end-sw late">🧹</i> late checkout</span>
@@ -287,6 +306,19 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
         <span>⏳ awaiting payment</span>
         <span><b className="src-tag src-airbnb static">A</b> Airbnb <b className="src-tag src-website static">SS</b> SimonStays <b className="src-tag src-manual static">D</b> direct</span>
       </div>
+      {pick && (
+        <div className="cleaner-pop" style={{ left: pick.x, top: pick.y }}>
+          <b>Checkout cleaner</b>
+          <span className="muted small">{pick.booking.guestName || 'Guest'} · out {ymd(new Date(pick.booking.checkOut))}</span>
+          <CleanerSelect commit autoFocus value={pick.value} cleaners={cleaners} disabled={saving}
+            placeholder={pick.fallback ? `Default (${pick.fallback})` : '— No cleaner —'}
+            onChange={(v) => { setPick({ ...pick, value: v }); if (v) saveCleaner(v); }} />
+          <div className="cleaner-pop-btns">
+            {pick.value && pick.booking.cleaner && <button type="button" className="mini" disabled={saving} onClick={() => saveCleaner('')}>Remove cleaner</button>}
+            <button type="button" className="mini" disabled={saving} onClick={() => setPick(null)}>{saving ? 'Saving…' : 'Close'}</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

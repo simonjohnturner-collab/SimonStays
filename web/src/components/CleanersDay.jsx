@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import CleanerSelect from './CleanerSelect.jsx';
 
 // Who's cleaning where on a day: checkout and in-stay cleans grouped by cleaner,
 // with the start time, guest and notes. Step forward or back a day at a time.
@@ -29,13 +30,23 @@ export default function CleanersDay({ onClose, onOpenUnit, onOpenJob, onOpenRepo
   useEffect(() => { if (date && onDayChange) onDayChange(date); }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
+  const [reload, setReload] = useState(0);
+  const [cleaners, setCleaners] = useState([]);
+  const [busy, setBusy] = useState(null); // the job key whose cleaner is being saved
+  useEffect(() => { api.listCleaners().then((c) => setCleaners(c.cleaners || [])).catch(() => {}); }, []);
   useEffect(() => {
     let live = true;
     setErr('');
     api.cleaningDay(date).then((d) => { if (live) { setData(d); if (!date) setDate(d.date); } })
       .catch((e) => { if (live) setErr((e.data && e.data.message) || e.message); });
     return () => { live = false; };
-  }, [date]);
+  }, [date, reload]);
+  const changeCleaner = async (j, name) => {
+    setBusy(j.key);
+    try { await api.setJobCleaner(j.key, name); setReload((n) => n + 1); }
+    catch (e) { setErr('Could not change the cleaner: ' + ((e.data && e.data.message) || e.message)); }
+    finally { setBusy(null); }
+  };
 
   const shown = data && data.date === date ? data : null;
   const jobs = shown ? shown.jobs : [];
@@ -68,7 +79,8 @@ export default function CleanersDay({ onClose, onOpenUnit, onOpenJob, onOpenRepo
           <section key={name || 'none'} className={`cd-card${name ? '' : ' cd-none'}`}>
             <h3>{name ? `🧹 ${name}` : '⚠️ No cleaner allocated'} <span className="muted small">{groups[name].length} clean{groups[name].length === 1 ? '' : 's'}</span></h3>
             {groups[name].map((j) => (
-              <button key={j.key} className="cd-job" onClick={() => (j.reportId && onOpenReport ? onOpenReport(j.reportId, date) : onOpenJob ? onOpenJob(j.key) : onOpenUnit && j.unitId && onOpenUnit(j.unitId))}>
+              <div key={j.key}>
+              <button className="cd-job" onClick={() => (j.reportId && onOpenReport ? onOpenReport(j.reportId, date) : onOpenJob ? onOpenJob(j.key) : onOpenUnit && j.unitId && onOpenUnit(j.unitId))}>
                 <span className="cd-time">{j.time}{j.seq && j.dayCount > 1 ? <span className="muted small"> #{j.seq}</span> : null}</span>
                 <span className="cd-main">
                   <b>{j.place}</b>
@@ -90,6 +102,16 @@ export default function CleanersDay({ onClose, onOpenUnit, onOpenJob, onOpenRepo
                   </span>
                 )}
               </button>
+              {!j.reportDone && (
+                <label className="cd-change" onClick={(e) => e.stopPropagation()}>
+                  {j.cleaner ? 'Change cleaner' : 'Choose a cleaner'}
+                  <CleanerSelect commit value={j.cleanerIsDefault ? '' : (j.cleaner || '')} cleaners={cleaners} disabled={busy === j.key}
+                    placeholder={j.cleanerIsDefault ? `Default (${j.cleaner})` : '— No cleaner —'}
+                    onChange={(v) => { if (v || !j.cleanerIsDefault) changeCleaner(j, v); }} />
+                  {busy === j.key && <span className="small">Saving…</span>}
+                </label>
+              )}
+              </div>
             ))}
           </section>
         ))}

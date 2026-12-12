@@ -67,6 +67,23 @@ router.get('/job/:key', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// PUT /cleaners/job/:key/cleaner { cleaner } — swap the cleaner on one clean
+// (checkout or in-stay) from the Cleaning tab. Empty = back to no cleaner
+// (or the property's default cleaner).
+router.put('/job/:key/cleaner', async (req, res, next) => {
+  try {
+    const jobs = require('../utils/cleaningJobs');
+    const found = await jobs.jobByKey(String(req.params.key));
+    if (!found || found.job.hostId !== req.hostId) return res.status(404).json({ error: 'not_found' });
+    const job = found.job;
+    const cleaner = String((req.body && req.body.cleaner) || '').trim() || null;
+    if (job.kind === 'checkout') await prisma.booking.update({ where: { id: job.bookingId }, data: { cleaner } });
+    else if (job.cleanId) await prisma.clean.update({ where: { id: job.cleanId }, data: { cleaner } });
+    else return res.status(400).json({ error: 'bad_job' });
+    res.json({ ok: true, cleaner });
+  } catch (e) { next(e); }
+});
+
 router.put('/', async (req, res) => {
   const list = Array.isArray(req.body?.cleaners) ? req.body.cleaners.map((s) => String(s).trim()).filter(Boolean) : [];
   const host = await prisma.host.update({ where: { id: req.hostId }, data: { cleaners: list }, select: { cleaners: true } });

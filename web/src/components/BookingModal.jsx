@@ -3,6 +3,7 @@ import { api, apiBaseUrl, getToken } from '../api.js';
 import { fmtR, centsToRand, randToCents } from '../money.js';
 import { GuestRatingChip } from './RatingsView.jsx';
 import StatementModal from './StatementModal.jsx';
+import CleanerSelect from './CleanerSelect.jsx';
 
 export default function BookingModal({ unit, booking, floating, units = [], groups = [], cleaners = [], onClose, onSaved, onInvoice, onMessage }) {
   const editing = !!booking;
@@ -445,7 +446,7 @@ export default function BookingModal({ unit, booking, floating, units = [], grou
 
         {tab === 'clean' && (
           <div className="bm-panel">
-            <label>Checkout cleaner<input list="cleaner-names" value={cleaner} onChange={(e) => setCleaner(e.target.value)} placeholder="Choose or type a name" /></label>
+            <label>Checkout cleaner<CleanerSelect value={cleaner} cleaners={cleaners} onChange={setCleaner} /></label>
             <label>Notes for the cleaner
               <textarea rows={2} value={checkoutNotes} onChange={(e) => setCheckoutNotes(e.target.value)} placeholder="e.g. Key in the lockbox · strip the sofa bed" /></label>
             {requested.length > 0 && (
@@ -500,7 +501,7 @@ export default function BookingModal({ unit, booking, floating, units = [], grou
                       <option value="direct">Cleaner paid directly</option>
                     </select>
                   </label>
-                  <label>Cleaner<input list="cleaner-names" value={repeat.cleaner} onChange={(e) => setRepeat({ ...repeat, cleaner: e.target.value })} placeholder="Choose or type" /></label>
+                  <label>Cleaner<CleanerSelect value={repeat.cleaner} cleaners={cleaners} onChange={(v) => setRepeat({ ...repeat, cleaner: v })} /></label>
                 </div>
                 <div className="small muted">
                   {!repeat.from ? 'Pick the dates to repeat between.'
@@ -521,7 +522,7 @@ export default function BookingModal({ unit, booking, floating, units = [], grou
                   <option value="prepaid">Paid for</option>
                   <option value="direct">Cleaner paid directly</option>
                 </select>
-                <input list="cleaner-names" value={c.cleaner} onChange={(e) => updateClean(i, 'cleaner', e.target.value)} placeholder="Cleaner" title="Cleaner" />
+                <CleanerSelect value={c.cleaner} cleaners={cleaners} onChange={(v) => updateClean(i, 'cleaner', v)} placeholder="Cleaner" title="Cleaner" />
                 <button type="button" className="del sm" onClick={() => removeClean(i)} title="Remove">×</button>
               </div>
             ))}
