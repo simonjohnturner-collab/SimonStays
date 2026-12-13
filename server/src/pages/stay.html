@@ -1853,7 +1853,7 @@
     if(a!==b){ msg.innerHTML='<div class="msg err">The two passwords don’t match.</div>'; return null; }
     return a;
   }
-  function openReset(token){
+  function openReset(token,next){
     var overlay=pwdSheet('Choose a new password',newPasswordFields()+'<div id="pMsg"></div><button id="pGo" class="cta-btn">Save new password</button>');
     var msg=overlay.querySelector('#pMsg'), btn=overlay.querySelector('#pGo');
     btn.onclick=async function(){
@@ -1867,7 +1867,9 @@
           msg.querySelector('#pAgain').onclick=function(e){ e.preventDefault(); openForgot(''); };
           btn.disabled=false; btn.textContent='Save new password'; return;
         }
-        saveSession(d.token,d.account); refreshUnread(); openTrips();
+        saveSession(d.token,d.account,d.hostToken);
+        if(next==='hosting'&&d.hostToken){ location.href='/hosting/'; return; }
+        refreshUnread(); openTrips();
       }catch(e){ msg.innerHTML='<div class="msg err">Something went wrong. Please try again.</div>'; btn.disabled=false; btn.textContent='Save new password'; }
     };
   }
@@ -2754,9 +2756,10 @@
   })();
   // A stay linked from another page, such as a documents folder.
   (function(){ var q=new URLSearchParams(location.search), p=q.get('property'); if(p) openUnit({ propertyId:p, unitId:q.get('unit') }); })();
-  (function(){ var t=new URLSearchParams(location.search).get('reset');
+  (function(){ var q=new URLSearchParams(location.search), t=q.get('reset'), n=q.get('next');
     // Take the token out of the address bar and browser history straight away.
-    if(t){ history.replaceState(null,'',location.pathname); openReset(t); } })();
+    if(t){ history.replaceState(null,'',location.pathname); openReset(t,n); }
+    else if(q.has('forgot')){ history.replaceState(null,'',location.pathname); openForgot(q.get('forgot')||''); } })();
   (function(){ var q=new URLSearchParams(location.search), b=q.get('booking');
     if(b && (q.get('paid') || q.get('payment')==='cancelled')) paymentReturn(b, q.get('payment')==='cancelled'); })();
   if(location.pathname==='/guestbook' || (location.pathname!=='/' && !location.search)) routeFromPath();

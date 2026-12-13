@@ -153,9 +153,9 @@ const RESET_MS = 60 * 60 * 1000; // a reset link works for an hour
 const RESET_RESEND_MS = 60 * 1000; // at most one email a minute per account
 const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 
-function emailResetLink(acct, token) {
+function emailResetLink(acct, token, next) {
   const base = (process.env.SHOPFRONT_URL || 'https://simonstays.co.za').trim().replace(/\/$/, '');
-  const link = `${base}/?reset=${encodeURIComponent(token)}`;
+  const link = `${base}/?reset=${encodeURIComponent(token)}${next === 'hosting' ? '&next=hosting' : ''}`;
   return mailer.sendMail({
     to: acct.email,
     subject: 'Reset your SimonStays password',
@@ -167,24 +167,33 @@ function emailResetLink(acct, token) {
   });
 }
 
-// POST /public/account/forgot-password { email } — answers the same whether or not
+// POST /public/account/forgot-password { email, next } — answers the same whether or not
 // the account exists, and doesn't wait for the email, so it can't reveal who has one.
+// One sign-in for both sides: a hosting-only email gets a travelling account made
+// for it (unconfirmed until the link is used), so the same reset covers both.
+// next: 'hosting' sends them back to hosting once the new password is saved.
 router.post('/forgot-password', async (req, res, next) => {
   try {
     const email = String((req.body || {}).email || '').trim().toLowerCase();
     if (!email) return res.status(400).json({ error: 'email_required', message: 'Please enter your email.' });
-    const acct = await prisma.guestAccount.findUnique({ where: { email } });
+    let acct = await prisma.guestAccount.findUnique({ where: { email } });
+    if (!acct) {
+      const host = await prisma.host.findUnique({ where: { email } });
+      if (host) acct = await prisma.guestAccount.create({ data: { email, passwordHash: host.passwordHash, name: host.name || null, phone: host.contactPhone || null, referredBy: host.referredBy || null } });
+    }
     const justSent = acct && acct.resetExpiresAt && acct.resetExpiresAt.getTime() - Date.now() > RESET_MS - RESET_RESEND_MS;
     if (acct && !justSent) {
       const token = crypto.randomBytes(32).toString('base64url');
       await prisma.guestAccount.update({ where: { id: acct.id }, data: { resetTokenHash: hashToken(token), resetExpiresAt: new Date(Date.now() + RESET_MS) } });
-      emailResetLink(acct, token).catch(() => {});
+      emailResetLink(acct, token, (req.body || {}).next).catch((e) => console.error('[reset] email failed', e.message));
     }
     res.json({ ok: true });
   } catch (e) { next(e); }
 });
 
-// POST /public/account/reset-password { token, password } — sets it and signs in.
+// POST /public/account/reset-password { token, password } — sets it on both sides
+// (travelling and, if there is one, hosting: the emailed link proves it's their
+// address) and signs in to both.
 router.post('/reset-password', async (req, res, next) => {
   try {
     const { token, password } = req.body || {};
@@ -192,8 +201,11 @@ router.post('/reset-password', async (req, res, next) => {
     const acct = token ? await prisma.guestAccount.findFirst({ where: { resetTokenHash: hashToken(token), resetExpiresAt: { gt: new Date() } } }) : null;
     if (!acct) return res.status(400).json({ error: 'reset_link_invalid', message: 'This link has expired or was already used. Please ask for a new one.' });
     // The reset link came to their inbox, so this proves the address too.
-    const updated = await markVerified(acct.id, acct.email, { passwordHash: await bcrypt.hash(password, 10), resetTokenHash: null, resetExpiresAt: null });
-    res.json({ token: signGuest(updated), account: publicAcct(updated) });
+    const passwordHash = await bcrypt.hash(password, 10);
+    const updated = await markVerified(acct.id, acct.email, { passwordHash, resetTokenHash: null, resetExpiresAt: null });
+    const host = await prisma.host.findUnique({ where: { email: acct.email } });
+    if (host) await prisma.host.update({ where: { id: host.id }, data: { passwordHash } });
+    res.json({ token: signGuest(updated), account: publicAcct(updated), hostToken: host ? sign(host) : undefined });
   } catch (e) { next(e); }
 });
 
@@ -205,10 +217,14 @@ router.post('/change-password', authGuest, async (req, res, next) => {
     const acct = await prisma.guestAccount.findUnique({ where: { id: req.guestId } });
     if (!acct) return res.status(404).json({ error: 'not_found' });
     if (!(await bcrypt.compare(String(currentPassword || ''), acct.passwordHash))) return res.status(400).json({ error: 'wrong_password', message: 'Your current password is incorrect.' });
+    const passwordHash = await bcrypt.hash(newPassword, 10);
     await prisma.guestAccount.update({
       where: { id: acct.id },
-      data: { passwordHash: await bcrypt.hash(newPassword, 10), resetTokenHash: null, resetExpiresAt: null },
+      data: { passwordHash, resetTokenHash: null, resetExpiresAt: null },
     });
+    // Keep hosting on the same password when it was the same before.
+    const host = await prisma.host.findUnique({ where: { email: acct.email } });
+    if (host && await bcrypt.compare(String(currentPassword || ''), host.passwordHash)) await prisma.host.update({ where: { id: host.id }, data: { passwordHash } });
     res.json({ ok: true });
   } catch (e) { next(e); }
 });

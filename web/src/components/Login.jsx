@@ -19,6 +19,16 @@ export default function Login() {
   const [referredBy, setReferredBy] = useState(guest?.account?.referredBy || '');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState('');
+
+  async function forgot() {
+    setErr(''); setSent('');
+    if (!email.trim()) { setErr('Type your email above first, then press Forgot your password.'); return; }
+    setBusy(true);
+    try { await api.forgotPassword(email.trim()); setSent(email.trim()); }
+    catch (ex) { setErr((ex.data && ex.data.message) || 'Something went wrong. Please try again.'); }
+    finally { setBusy(false); }
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -68,6 +78,7 @@ export default function Login() {
           )}
 
           {err && <div className="error">{err}</div>}
+          {sent && <div className="muted small">If <b>{sent}</b> has an account, a reset link is on its way. It works for one hour. Please check your spam folder too.</div>}
           <button disabled={busy} type="submit" className={guest ? 'secondary' : ''}>{busy ? '…' : mode === 'login' ? 'Log in' : 'Create hosting account'}</button>
         </form>
 
@@ -76,6 +87,7 @@ export default function Login() {
             ? <>New to hosting? <a onClick={() => setMode('register')}>Create an account</a></>
             : <>Have an account? <a onClick={() => setMode('login')}>Log in</a></>}
         </div>
+        {mode === 'login' && <div className="muted small switch"><a onClick={forgot}>Forgot your password?</a></div>}
         <div className="muted small switch"><a href={GUEST_SITE + '/'}>← Back to travelling</a></div>
       </div>
     </div>

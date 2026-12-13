@@ -89,6 +89,8 @@ export const api = {
   adminReferrals: () => req('GET', '/admin/referrals'),
   markReferralPaid: (id) => req('POST', `/admin/referrals/${id}/paid`),
   login: (email, password) => req('POST', '/auth/login', { email, password }),
+  // Emails a reset link; the new password is set on the travelling page, for both sides.
+  forgotPassword: (email) => req('POST', '/public/account/forgot-password', { email, next: 'hosting' }),
   me: () => req('GET', '/auth/me'),
   // One account: a travelling session for this host (finds or creates the guest side).
   guestSession: () => req('POST', '/auth/guest-session'),
