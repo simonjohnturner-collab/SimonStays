@@ -48,7 +48,7 @@ function arrivalOf(b) {
   return { time, given: !!given };
 }
 
-const REFER_LINE = '💰 Refer guests to SimonStays and earn a small commission. Refer a property owner as a host and earn a bigger one. Sign up free at simonstays.co.za for your referral link.';
+const REFER_LINE = '💰 Refer a guest to SimonStays and earn R100. Refer a host and earn R1 000. Sign up free at simonstays.co.za for your referral link.';
 
 // The message for one arrival (one booking, or a group's bookings in one building).
 function buildMessage(list, nowM = null) {
