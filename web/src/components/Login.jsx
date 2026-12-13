@@ -16,6 +16,7 @@ export default function Login() {
   const [email, setEmail] = useState(guest?.account?.email || '');
   const [password, setPassword] = useState('');
   const [name, setName] = useState(guest?.account?.name || '');
+  const [referredBy, setReferredBy] = useState(guest?.account?.referredBy || '');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -24,7 +25,7 @@ export default function Login() {
     setErr(''); setBusy(true);
     try {
       if (mode === 'login') await login(email, password);
-      else await register(email, password, name);
+      else await register(email, password, name, referredBy);
     } catch (ex) {
       setErr(prettyError(ex));
     } finally { setBusy(false); }
@@ -62,6 +63,9 @@ export default function Login() {
           )}
           <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <input type="password" placeholder="Password (min 8 chars)" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          {mode === 'register' && (
+            <input placeholder="Referred by (optional): who told you about SimonStays?" value={referredBy} onChange={(e) => setReferredBy(e.target.value)} maxLength={120} />
+          )}
 
           {err && <div className="error">{err}</div>}
           <button disabled={busy} type="submit" className={guest ? 'secondary' : ''}>{busy ? '…' : mode === 'login' ? 'Log in' : 'Create hosting account'}</button>

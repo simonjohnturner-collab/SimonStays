@@ -29,6 +29,7 @@ router.get('/hosts', async (req, res) => {
       email: h.email,
       name: h.name,
       contactPhone: h.contactPhone,
+      referredBy: h.referredBy || null,
       createdAt: h.createdAt,
       isAdmin: isAdminEmail(h.email),
       hasPayout: !!(h.payoutAccountNumber || h.payoutBankName),

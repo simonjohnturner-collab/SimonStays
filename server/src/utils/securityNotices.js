@@ -11,7 +11,7 @@
 // else 14:00. A booking confirmed after that time is sent straight away. Sent once per stay (Booking.securityNotifiedAt); a group arriving
 // together (one plan, same building) gets one message listing every unit.
 //
-// Template TWILIO_WHATSAPP_SECURITY_CONTENT_SID ("simonstays_security_arrival"):
+// Template TWILIO_WHATSAPP_SECURITY_CONTENT_SID ("copy_of_simonstays_security_arrival_1"):
 //   {{1}} building · {{2}} guest · {{3}} unit(s) · {{4}} party size
 //   {{5}} expected arrival · {{6}} the guest's number
 // Without it the message goes as plain text, which WhatsApp only delivers
@@ -48,7 +48,7 @@ function arrivalOf(b) {
   return { time, given: !!given };
 }
 
-const REFER_LINE = '💰 Refer a guest to SimonStays and earn R100. Refer a host and earn R1 000. Sign up free at simonstays.co.za for your referral link.';
+const REFER_LINE = '💰 Refer a guest to SimonStays and earn R100. Refer a host and earn R1 000. Just ask them to put your name and number under "Referred by" when they sign up or book.';
 
 // The message for one arrival (one booking, or a group's bookings in one building).
 function buildMessage(list, nowM = null) {

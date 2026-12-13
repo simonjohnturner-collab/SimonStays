@@ -84,7 +84,7 @@ async function req(method, path, body) {
 
 export const api = {
   // auth
-  register: (email, password, name) => req('POST', '/auth/register', { email, password, name, ref: referralCode() }),
+  register: (email, password, name, referredBy) => req('POST', '/auth/register', { email, password, name, referredBy, ref: referralCode() }),
   myReferral: () => req('GET', '/auth/referral'),
   adminReferrals: () => req('GET', '/admin/referrals'),
   markReferralPaid: (id) => req('POST', `/admin/referrals/${id}/paid`),

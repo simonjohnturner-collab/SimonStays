@@ -6,10 +6,10 @@ const { authHost, isAdminEmail } = require('../middleware/auth');
 
 const router = express.Router();
 
-// POST /auth/register { email, password, name, ref } — ref: a referral code from
-// the link they signed up through (/host?ref=CODE).
+// POST /auth/register { email, password, name, ref, referredBy } — ref: a referral code from
+// the link they signed up through (/host?ref=CODE); referredBy: who told them, as typed.
 router.post('/register', async (req, res) => {
-  const { email, password, name, ref } = req.body || {};
+  const { email, password, name, ref, referredBy } = req.body || {};
   if (!email || !password) return res.status(400).json({ error: 'email_and_password_required' });
   if (String(password).length < 8) return res.status(400).json({ error: 'password_too_short' });
 
@@ -18,7 +18,7 @@ router.post('/register', async (req, res) => {
 
   const passwordHash = await bcrypt.hash(password, 10);
   const host = await prisma.host.create({
-    data: { email: email.toLowerCase(), passwordHash, name: name || null },
+    data: { email: email.toLowerCase(), passwordHash, name: name || null, referredBy: String(referredBy || '').trim().replace(/\s+/g, ' ').slice(0, 120) || null },
   });
   if (ref) await require('../utils/referrals').recordReferral(host, ref);
   res.status(201).json({ token: sign(host), host: publicHost(host), guest: await guestFor(host, password) });
@@ -35,10 +35,10 @@ async function guestFor(host, password) {
     let acct = await prisma.guestAccount.findUnique({ where: { email: host.email } });
     if (acct && !(await bcrypt.compare(String(password), acct.passwordHash))) return null;
     if (!acct) {
-      acct = await prisma.guestAccount.create({ data: { email: host.email, passwordHash: host.passwordHash, name: host.name || null, phone: host.contactPhone || null } });
+      acct = await prisma.guestAccount.create({ data: { email: host.email, passwordHash: host.passwordHash, name: host.name || null, phone: host.contactPhone || null, referredBy: host.referredBy || null } });
       require('./guestAuth').sendConfirmation(acct).catch(() => {});
     }
-    return { token: signGuest(acct), account: { id: acct.id, email: acct.email, name: acct.name || null, phone: acct.phone || null, createdAt: acct.createdAt, emailVerified: !!acct.emailVerifiedAt } };
+    return { token: signGuest(acct), account: { id: acct.id, email: acct.email, name: acct.name || null, phone: acct.phone || null, referredBy: acct.referredBy || null, createdAt: acct.createdAt, emailVerified: !!acct.emailVerifiedAt } };
   } catch (e) { return null; }
 }
 
@@ -82,10 +82,10 @@ router.post('/guest-session', authHost, async (req, res, next) => {
     let acct = await prisma.guestAccount.findUnique({ where: { email: host.email } });
     if (acct && acct.passwordHash !== host.passwordHash) return res.status(409).json({ error: 'sign_in_needed' });
     if (!acct) {
-      acct = await prisma.guestAccount.create({ data: { email: host.email, passwordHash: host.passwordHash, name: host.name || null, phone: host.contactPhone || null } });
+      acct = await prisma.guestAccount.create({ data: { email: host.email, passwordHash: host.passwordHash, name: host.name || null, phone: host.contactPhone || null, referredBy: host.referredBy || null } });
       require('./guestAuth').sendConfirmation(acct).catch(() => {});
     }
-    res.json({ token: signGuest(acct), account: { id: acct.id, email: acct.email, name: acct.name || null, phone: acct.phone || null, createdAt: acct.createdAt, emailVerified: !!acct.emailVerifiedAt } });
+    res.json({ token: signGuest(acct), account: { id: acct.id, email: acct.email, name: acct.name || null, phone: acct.phone || null, referredBy: acct.referredBy || null, createdAt: acct.createdAt, emailVerified: !!acct.emailVerifiedAt } });
   } catch (e) { next(e); }
 });
 

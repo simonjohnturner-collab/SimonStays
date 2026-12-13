@@ -21,13 +21,15 @@ const { owesBalance } = require('../utils/messaging');
 const router = express.Router();
 
 const iso = (d) => new Date(d).toISOString().slice(0, 10);
-const publicAcct = (a) => ({ id: a.id, email: a.email, name: a.name || null, phone: a.phone || null, createdAt: a.createdAt, emailVerified: !!a.emailVerifiedAt });
+const publicAcct = (a) => ({ id: a.id, email: a.email, name: a.name || null, phone: a.phone || null, referredBy: a.referredBy || null, createdAt: a.createdAt, emailVerified: !!a.emailVerifiedAt });
+// "Referred by": who told them about SimonStays (a name or number), as typed.
+const cleanRef = (v) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, 120) || null;
 
-// POST /public/account/register { email, password, name, phone, profilePhoto, idDocument }
+// POST /public/account/register { email, password, name, phone, referredBy, profilePhoto, idDocument }
 // (the two files are each { filename, data } with data in base64)
 router.post('/register', async (req, res, next) => {
   try {
-    const { email, password, name, phone, profilePhoto, idDocument } = req.body || {};
+    const { email, password, name, phone, referredBy, profilePhoto, idDocument } = req.body || {};
     if (!email || !password) return res.status(400).json({ error: 'email_and_password_required' });
     if (String(password).length < 8) return res.status(400).json({ error: 'password_too_short', message: 'Please use at least 8 characters.' });
     const norm = String(email).trim().toLowerCase();
@@ -39,7 +41,7 @@ router.post('/register', async (req, res, next) => {
     if (id.error) return res.status(400).json({ error: 'id_document_required', message: id.error });
     const passwordHash = await bcrypt.hash(password, 10);
     const acct = await prisma.guestAccount.create({
-      data: { email: norm, passwordHash, name: (name || '').trim() || null, phone: (phone || '').trim() || null, documents: { create: [photo, id] } },
+      data: { email: norm, passwordHash, name: (name || '').trim() || null, phone: (phone || '').trim() || null, referredBy: cleanRef(referredBy), documents: { create: [photo, id] } },
     });
     sendConfirmation(acct).catch(() => {});
     res.status(201).json({ token: signGuest(acct), account: publicAcct(acct) });
@@ -59,7 +61,7 @@ router.post('/login', async (req, res, next) => {
     if (!acct) {
       const host = await prisma.host.findUnique({ where: { email: norm } });
       if (host && await bcrypt.compare(password, host.passwordHash)) {
-        acct = await prisma.guestAccount.create({ data: { email: norm, passwordHash: host.passwordHash, name: host.name || null, phone: host.contactPhone || null } });
+        acct = await prisma.guestAccount.create({ data: { email: norm, passwordHash: host.passwordHash, name: host.name || null, phone: host.contactPhone || null, referredBy: host.referredBy || null } });
         sendConfirmation(acct).catch(() => {});
         return res.json({ token: signGuest(acct), account: publicAcct(acct), hostToken: sign(host) });
       }
@@ -88,7 +90,7 @@ router.post('/become-host', authGuest, async (req, res, next) => {
     const existing = await prisma.host.findUnique({ where: { email: acct.email } });
     if (existing) return res.status(409).json({ error: 'host_exists', message: 'You already have a hosting account. Sign in with your hosting password.' });
     if (!acct.emailVerifiedAt) return res.status(403).json({ error: 'email_unverified', message: 'Please confirm your email first. We’ve sent you a link.' });
-    const host = await prisma.host.create({ data: { email: acct.email, passwordHash: acct.passwordHash, name: acct.name || null, contactPhone: acct.phone || null } });
+    const host = await prisma.host.create({ data: { email: acct.email, passwordHash: acct.passwordHash, name: acct.name || null, contactPhone: acct.phone || null, referredBy: acct.referredBy || null } });
     if ((req.body || {}).ref) await require('../utils/referrals').recordReferral(host, req.body.ref);
     res.status(201).json({ token: sign(host), host: { id: host.id, email: host.email, name: host.name } });
   } catch (e) { next(e); }
@@ -241,13 +243,13 @@ router.get('/me', authGuest, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// PATCH /public/account/me { name, phone } — edit profile.
+// PATCH /public/account/me { name, phone, referredBy } — edit profile.
 router.patch('/me', authGuest, async (req, res, next) => {
   try {
-    const { name, phone } = req.body || {};
+    const { name, phone, referredBy } = req.body || {};
     const acct = await prisma.guestAccount.update({
       where: { id: req.guestId },
-      data: { name: name != null ? (String(name).trim() || null) : undefined, phone: phone != null ? (String(phone).trim() || null) : undefined },
+      data: { name: name != null ? (String(name).trim() || null) : undefined, phone: phone != null ? (String(phone).trim() || null) : undefined, referredBy: referredBy != null ? cleanRef(referredBy) : undefined },
     });
     res.json({ account: publicAcct(acct) });
   } catch (e) { next(e); }

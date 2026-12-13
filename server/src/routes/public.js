@@ -22,6 +22,20 @@ const { eftFor } = require('../utils/eft');
 const { bubbleAdjustments } = require('../utils/bubbles');
 const { welcomeForQuote } = require('../utils/referrals');
 
+// "Referred by" for a website booking. A guest who gave it at sign-up isn't
+// asked again: it comes from their account. One who types it at booking while
+// signed in has it kept on their account, so later bookings carry it too.
+async function referredByFor(req, guestAccountId, typed) {
+  const t = String(typed || '').trim().replace(/\s+/g, ' ').slice(0, 120) || null;
+  if (!guestAccountId) return t;
+  try {
+    const acct = await prisma.guestAccount.findUnique({ where: { id: guestAccountId }, select: { referredBy: true } });
+    if (acct && acct.referredBy) return acct.referredBy;
+    if (t && acct && req.guestId === guestAccountId) await prisma.guestAccount.update({ where: { id: guestAccountId }, data: { referredBy: t } });
+  } catch (e) { /* the booking matters more than this */ }
+  return t;
+}
+
 // A shopfront quote, with the unit's pricing-bubble surge or drop. When a bubble
 // changes the price, withoutBubble holds the price it would otherwise be (for the
 // struck-through "was" price on a drop).
@@ -371,7 +385,7 @@ router.post('/book', optionalGuest, async (req, res, next) => {
       data: {
         unitId: unit.id, hostId: unit.property.hostId, source: 'website', status: 'pending',
         guestName: b.guestName, ref, billingDetails: billing,
-        guestEmail, guestPhone, recommendedBy: (b.recommendedBy || '').trim() || null,
+        guestEmail, guestPhone, recommendedBy: await referredByFor(req, guestAccountId, b.recommendedBy),
         guestCount: Math.min(99, Math.max(0, Math.round(Number(b.guests) || 0))) || null,
         welcomeDiscountCents: q.welcomeDiscountCents || null,
         totalCents: payableCents, splitFeeCents: split ? SPLIT_FEE_CENTS : null, guestAccountId,
@@ -506,6 +520,7 @@ router.post('/book-plan', optionalGuest, async (req, res, next) => {
       const acct = await prisma.guestAccount.findUnique({ where: { email: guestEmail }, select: { id: true } });
       if (acct) guestAccountId = acct.id;
     }
+    const referredBy = await referredByFor(req, guestAccountId, b.recommendedBy);
     const where = (l) => `${l.unit.property.name} · Unit ${l.unit.name} ${l.checkIn}→${l.checkOut}`;
     const route = legs.map(where).join(group ? ' + ' : ' then ');
     const bookings = [];
@@ -518,7 +533,7 @@ router.post('/book-plan', optionalGuest, async (req, res, next) => {
         data: {
           unitId: l.unit.id, hostId: l.unit.property.hostId, source: 'website', status: 'pending',
           guestName: b.guestName, ref, planId, billingDetails: billing,
-          guestEmail, guestPhone, recommendedBy: (b.recommendedBy || '').trim() || null,
+          guestEmail, guestPhone, recommendedBy: referredBy,
           // A group's party is counted once (on its first booking); a stay that moves keeps it on each.
           guestCount: (!group || i === 0) ? (Math.min(99, Math.max(0, Math.round(Number(b.guests) || 0))) || null) : null,
           totalCents: l.q.totalCents, guestAccountId,

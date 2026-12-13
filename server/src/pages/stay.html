@@ -796,7 +796,7 @@
           '<div class="qrow qtot"><span>Total</span><span>'+rand(pl.totalCents)+'</span></div></div>'+
         (dep?('<div class="note" style="margin:8px 0">🔒 Breakage deposits are refunded after each checkout, subject to no damage.</div>'):'')+
         '<h3 class="sec">Your details</h3>'+
-        '<div class="frm"><input id="gName" placeholder="Full name" /><div class="two"><input id="gEmail" type="email" placeholder="Email — we’ll send your invoices here" /><input id="gPhone" type="tel" autocomplete="tel" placeholder="WhatsApp number — we’ll send your confirmation here" /></div><input id="gGuests" type="number" min="1" placeholder="Number of guests" /><textarea id="gBiz" placeholder="Business / billing details for your invoice (optional) — company name, VAT no., address"></textarea><input id="gMsg" placeholder="Anything we should know? (optional)" /><input id="gRecommend" placeholder="Who recommended us? (optional) — so we can thank them" /></div>'+
+        '<div class="frm"><input id="gName" placeholder="Full name" /><div class="two"><input id="gEmail" type="email" placeholder="Email — we’ll send your invoices here" /><input id="gPhone" type="tel" autocomplete="tel" placeholder="WhatsApp number — we’ll send your confirmation here" /></div><input id="gGuests" type="number" min="1" placeholder="Number of guests" /><textarea id="gBiz" placeholder="Business / billing details for your invoice (optional) — company name, VAT no., address"></textarea><input id="gMsg" placeholder="Anything we should know? (optional)" />'+refInput()+'</div>'+
         '<h3 class="sec">How would you like to pay?</h3>'+
         '<div class="pay-opts">'+
           '<label class="pay-opt"><input type="radio" name="pm" value="card" checked> 💳 Card (online)</label>'+
@@ -834,7 +834,7 @@
     var fail=function(m){ cm.innerHTML='<div class="msg err">'+esc(m)+'</div>'; btn.disabled=false; btn.textContent='Confirm plan'; };
     try{
       var body={ rooms:(pl.rooms||[{legs:pl.legs}]).map(function(r){ return { legs:r.legs.map(function(l){ return { unitId:l.unitId, checkIn:l.checkIn, checkOut:l.checkOut }; }) }; }),
-        guestName:name, guestEmail:email, guestPhone:phone, guests:v('#gGuests')||undefined, message:v('#gMsg')||undefined, billing:v('#gBiz')||undefined, recommendedBy:v('#gRecommend')||undefined,
+        guestName:name, guestEmail:email, guestPhone:phone, guests:v('#gGuests')||undefined, message:v('#gMsg')||undefined, billing:v('#gBiz')||undefined, recommendedBy:refTyped(overlay),
         paymentMethod:method, acceptedTerms:true };
       var r=await fetch(API+'/public/book-plan',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)});
       var d=await r.json();
@@ -1498,7 +1498,7 @@
         (q.depositCents?('<div class="note" style="margin:8px 0">🔒 The '+rand(q.depositCents)+' breakage deposit is refunded after checkout, subject to no damage.</div>'):'')+
         welcomeNote(q)+
         '<h3 class="sec">Your details</h3>'+
-        '<div class="frm"><input id="gName" placeholder="Full name" /><div class="two"><input id="gEmail" type="email" placeholder="Email — we’ll send your invoice here" /><input id="gPhone" type="tel" autocomplete="tel" placeholder="WhatsApp number — we’ll send your confirmation here" /></div><input id="gGuests" type="number" min="1" placeholder="Number of guests" /><textarea id="gBiz" placeholder="Business / billing details for your invoice (optional) — company name, VAT no., address"></textarea><input id="gMsg" placeholder="Anything we should know? (optional)" /><input id="gRecommend" placeholder="Who recommended us? (optional) — so we can thank them" /></div>'+
+        '<div class="frm"><input id="gName" placeholder="Full name" /><div class="two"><input id="gEmail" type="email" placeholder="Email — we’ll send your invoice here" /><input id="gPhone" type="tel" autocomplete="tel" placeholder="WhatsApp number — we’ll send your confirmation here" /></div><input id="gGuests" type="number" min="1" placeholder="Number of guests" /><textarea id="gBiz" placeholder="Business / billing details for your invoice (optional) — company name, VAT no., address"></textarea><input id="gMsg" placeholder="Anything we should know? (optional)" />'+refInput()+'</div>'+
         '<h3 class="sec">How would you like to pay?</h3>'+
         '<div class="pay-opts">'+
           '<label class="pay-opt"><input type="radio" name="pm" value="card" checked> 💳 Card (online)</label>'+
@@ -1556,7 +1556,7 @@
     var plan=overlay.querySelector('input[name=pp]:checked').value;
     var btn=overlay.querySelector('#confirmBtn'); btn.disabled=true; btn.textContent='Booking…'; cm.innerHTML='';
     var biz=(overlay.querySelector('#gBiz').value||'').trim();
-    var recommend=(overlay.querySelector('#gRecommend').value||'').trim();
+    var recommend=refTyped(overlay);
     STATE.guest={ name:name, email:email, phone:phone, guests:overlay.querySelector('#gGuests').value||'', message:overlay.querySelector('#gMsg').value||'', billing:biz, recommendedBy:recommend };
     STATE.method=method; STATE.plan=plan;
     try{
@@ -1648,6 +1648,9 @@
 
   // ---- Guest accounts: sign in / register → "My trips" ----
   var GUEST=null, GTOKEN=null, UNREAD=0, AFTER_AUTH=null;
+  // "Referred by" at booking: only asked if their account doesn't already have it.
+  function refInput(){ return (GTOKEN&&GUEST&&GUEST.referredBy)?'':'<input id="gRecommend" maxlength="120" placeholder="Referred by (optional): who told you about SimonStays?" />'; }
+  function refTyped(root){ var i=root.querySelector('#gRecommend'); return i?((i.value||'').trim()||undefined):undefined; }
   function loadSession(){ try{ var s=JSON.parse(localStorage.getItem('ss_guest')||'null'); if(s&&s.token){ GTOKEN=s.token; GUEST=s.account||null; } }catch(e){} }
   // One account across travelling and hosting: both sessions live on this
   // domain. Signing in here with the hosting password keeps that session too,
@@ -1733,6 +1736,7 @@
             (login?'':'<input id="aName" placeholder="Full name" autocomplete="name" />')+
             '<input id="aEmail" type="email" placeholder="Email" autocomplete="email" />'+
             (login?'':'<input id="aPhone" placeholder="Phone (optional)" autocomplete="tel" />')+
+            (login?'':'<input id="aRef" placeholder="Referred by (optional): who told you about SimonStays?" maxlength="120" />')+
             '<input id="aPass" type="password" placeholder="Password'+(login?'':' (at least 8 characters)')+'" autocomplete="'+(login?'current-password':'new-password')+'" />'+
           '</div>'+
           (login?'':
@@ -1758,7 +1762,7 @@
       if(!email||!pass){ msg.innerHTML='<div class="msg err">Please enter your email and password.</div>'; return; }
       if(!login && pass.length<8){ msg.innerHTML='<div class="msg err">Password must be at least 8 characters.</div>'; return; }
       var body={ email:email, password:pass };
-      if(!login){ body.name=(overlay.querySelector('#aName').value||'').trim(); body.phone=(overlay.querySelector('#aPhone').value||'').trim(); }
+      if(!login){ body.name=(overlay.querySelector('#aName').value||'').trim(); body.phone=(overlay.querySelector('#aPhone').value||'').trim(); body.referredBy=(overlay.querySelector('#aRef').value||'').trim(); }
       var photoFile=!login&&overlay.querySelector('#aPhoto').files[0], idFile=!login&&overlay.querySelector('#aId').files[0];
       if(!login&&!photoFile){ msg.innerHTML='<div class="msg err">Please add a profile picture.</div>'; return; }
       if(!login&&!idFile){ msg.innerHTML='<div class="msg err">Please add a copy of your ID.</div>'; return; }

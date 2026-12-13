@@ -46,8 +46,8 @@ export function AuthProvider({ children }) {
     const r = await api.login(email, password);
     setToken(r.token); keepGuest(r.guest); setHost(r.host); pairGuest();
   }
-  async function register(email, password, name) {
-    const r = await api.register(email, password, name);
+  async function register(email, password, name, referredBy) {
+    const r = await api.register(email, password, name, referredBy);
     setToken(r.token); keepGuest(r.guest); setHost(r.host); pairGuest();
   }
   // A hosting session made elsewhere (e.g. "Start hosting with this account").

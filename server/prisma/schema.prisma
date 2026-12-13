@@ -19,6 +19,7 @@ model Host {
   contactPhone        String?
   cleaners            Json              @default("[]") // list of cleaner names for dropdowns
   referralCode        String?           @unique // their link for referring a new host: /host?ref=CODE
+  referredBy          String? // who told them about SimonStays, typed at sign-up (for the R1 000 host reward)
   // Payout details — where SimonStays pays this host out for the bookings it collects.
   payoutMethod        String? // e.g. "Bank transfer (EFT)"
   payoutBankName      String?
@@ -131,6 +132,7 @@ model GuestAccount {
   resetExpiresAt  DateTime?
   emailVerifiedAt DateTime? // until set, this account can't see trips booked with its email
   referralCode    String?         @unique // their link for referring a new host: /host?ref=CODE
+  referredBy      String? // who told them about SimonStays; copied onto their bookings (R100 guest reward)
   verifyTokenHash String? // SHA-256 of the emailed confirmation link's token
   verifySentAt    DateTime?
   createdAt       DateTime        @default(now())

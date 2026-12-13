@@ -127,7 +127,7 @@ function Hosts({ hosts, onShow }) {
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Host</th><th>Email</th><th>Phone</th><th>Joined</th>
+                <th>Host</th><th>Email</th><th>Phone</th><th>Referred by</th><th>Joined</th>
                 <th className="num">Properties</th><th className="num">Units</th><th className="num">Bookings</th>
                 <th>Payout</th><th></th>
               </tr>
@@ -138,6 +138,7 @@ function Hosts({ hosts, onShow }) {
                   <td>{h.name || <span className="muted">—</span>} {h.isAdmin && <span className="admin-tag">admin</span>}</td>
                   <td className="small">{h.email}</td>
                   <td className="small">{h.contactPhone || <span className="muted">—</span>}</td>
+                  <td className="small">{h.referredBy || <span className="muted">—</span>}</td>
                   <td className="small">{fmtDate(h.createdAt)}</td>
                   <td className="num"><button className="linklike" title="Their properties" onClick={() => onShow(h.id, 'properties')}>{h.counts.properties}</button></td>
                   <td className="num">{h.counts.units}</td>
