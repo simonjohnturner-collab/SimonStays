@@ -1774,6 +1774,9 @@ td.cell.bars-host { overflow: visible; }
 .stay-bar .bar-end.pickable { cursor: pointer; }
 .stay-bar .bar-end.pickable:hover { filter: brightness(.93); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
 .sec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; margin-bottom: 6px; }
+.sec-num { display: flex; gap: 6px; align-items: center; }
+.sec-num input { flex: 1; min-width: 0; }
+.sec-plus { flex: none; width: 30px; height: 30px; padding: 0 !important; font-size: 16px; font-weight: 700; line-height: 1; }
 .sec-test { margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cleaner-pop { position: fixed; z-index: 60; width: 240px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .cleaner-pop select, .cleaner-pop input { width: 100%; }

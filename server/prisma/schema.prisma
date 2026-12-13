@@ -379,6 +379,7 @@ model Property {
   // (utils/securityNotices). Blank = no notices.
   securityName       String? // e.g. "Gate security"
   securityPhone      String?
+  securityPhone2     String? // a second guard number (some complexes want two); gets the same message
   securityLeadMins   Int? // how long before the expected arrival to send; default 120
   access             String? // how you reach the units: Stairs | Lift | Stairs & lift
   checkInTime        String? // e.g. "14:00"

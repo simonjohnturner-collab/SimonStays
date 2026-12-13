@@ -194,7 +194,7 @@ export default function ListingsView({ onClose }) {
       cancellationPolicy: p.cancellationPolicy ?? '',
       houseRules: p.houseRules ?? '',
       defaultCleaner: p.defaultCleaner || '',
-      securityName: p.securityName || '', securityPhone: p.securityPhone || '', securityLeadMins: p.securityLeadMins ?? null,
+      securityName: p.securityName || '', securityPhone: p.securityPhone || '', securityPhone2: p.securityPhone2 || '', securityLeadMins: p.securityLeadMins ?? null,
       bookingMode: p.bookingMode || 'instant',
       ...(p.kind === 'township' ? {
         areaName: p.areaName || '', areaDescription: p.areaDescription || '',
@@ -692,11 +692,12 @@ The description, map pin, details, house rules, policies, photos, house document
 // guest's name, unit, party size, arrival time and number.
 function SecuritySection({ p, editProp, autoSaveProp }) {
   const [test, setTest] = useState('');
+  const [second, setSecond] = useState(!!p.securityPhone2);
   const set = (patch) => editProp(p.id, patch);
   const save = (patch) => { const np = { ...p, ...patch }; editProp(p.id, patch); autoSaveProp(np); };
   async function sendTest() {
     setTest('Sending…');
-    try { await api.securityTest(p.id); setTest('✓ Test sent. Ask the guard if it arrived.'); }
+    try { await api.securityTest(p.id); setTest(p.securityPhone2 ? '✓ Test sent to both numbers. Ask the guards if it arrived.' : '✓ Test sent. Ask the guard if it arrived.'); }
     catch (e) { setTest('⚠️ ' + ((e.data && e.data.message) || e.message)); }
   }
   return (
@@ -704,7 +705,20 @@ function SecuritySection({ p, editProp, autoSaveProp }) {
       <div className="attr-head">Security guard WhatsApp <span className="muted small">— the guard is told who’s arriving, before they arrive</span></div>
       <div className="sec-grid">
         <label className="attr">Who<input value={p.securityName || ''} placeholder="e.g. Gate security" onChange={(e) => set({ securityName: e.target.value })} onBlur={() => autoSaveProp(p)} /></label>
-        <label className="attr">WhatsApp number<input type="tel" value={p.securityPhone || ''} placeholder="e.g. 072 123 4567" onChange={(e) => set({ securityPhone: e.target.value })} onBlur={() => autoSaveProp(p)} /></label>
+        <label className="attr">WhatsApp number
+          <span className="sec-num">
+            <input type="tel" value={p.securityPhone || ''} placeholder="e.g. 072 123 4567" onChange={(e) => set({ securityPhone: e.target.value })} onBlur={() => autoSaveProp(p)} />
+            {!second && <button type="button" className="mini sec-plus" title="Add a second number" aria-label="Add a second WhatsApp number" onClick={() => setSecond(true)}>+</button>}
+          </span>
+        </label>
+        {second && (
+          <label className="attr">Second WhatsApp number
+            <span className="sec-num">
+              <input type="tel" autoFocus={!p.securityPhone2} value={p.securityPhone2 || ''} placeholder="e.g. 083 765 4321" onChange={(e) => set({ securityPhone2: e.target.value })} onBlur={() => autoSaveProp(p)} />
+              <button type="button" className="mini sec-plus" title="Remove the second number" aria-label="Remove the second WhatsApp number" onClick={() => { setSecond(false); save({ securityPhone2: null }); }}>×</button>
+            </span>
+          </label>
+        )}
         <label className="attr">Send it<select value={p.securityLeadMins ?? 120} onChange={(e) => save({ securityLeadMins: Number(e.target.value) })}>
           <option value={60}>1 hour before arrival</option>
           <option value={120}>2 hours before arrival</option>

@@ -3,7 +3,8 @@
 // arrival time and the guest's number. Every message ends with a line telling
 // the guard they can earn by referring guests and hosts to SimonStays.
 //
-// The number is set per building on the Listings page (Property.securityPhone),
+// The number is set per building on the Listings page (Property.securityPhone,
+// plus an optional second number, securityPhone2, that gets the same message),
 // with how long before arrival to send (Property.securityLeadMins, default 2h).
 // The arrival time is the one the guest gave in the guestbook
 // (Booking.arrivalTime), else the unit's check-in time, else the building's,
@@ -79,10 +80,22 @@ function buildMessage(list, nowM = null) {
   return { body, contentVariables };
 }
 
-async function send(to, list, nowM = null) {
+// The building's guard numbers: the main one, then the second if set (no repeats).
+function guardNumbers(p) {
+  const seen = new Set(), out = [];
+  [p.securityPhone, p.securityPhone2].forEach((n) => { const e = n && (wa.toE164(n) || n); if (e && !seen.has(e)) { seen.add(e); out.push(n); } });
+  return out;
+}
+
+// One message to every guard number. ok when at least one went; `failed` lists the rest.
+async function send(p, list, nowM = null) {
   const { body, contentVariables } = buildMessage(list, nowM);
   const sid = String(process.env.TWILIO_WHATSAPP_SECURITY_CONTENT_SID || '').trim() || null;
-  return wa.sendWhatsApp({ to, body, contentSid: sid, contentVariables: sid ? contentVariables : undefined });
+  const results = [];
+  for (const to of guardNumbers(p)) results.push({ to, res: await wa.sendWhatsApp({ to, body, contentSid: sid, contentVariables: sid ? contentVariables : undefined }) });
+  const failed = results.filter((r) => !r.res.ok);
+  const first = (failed[0] || results[0] || {}).res || { ok: false, error: 'no number' };
+  return { ok: results.some((r) => r.res.ok), sentTo: results.filter((r) => r.res.ok).map((r) => r.res.to || r.to), failed, skipped: first.skipped, code: first.code, error: first.error };
 }
 
 // Today's arrivals whose time to notify has come. Run every few minutes.
@@ -124,9 +137,11 @@ async function run(now = new Date()) {
       await prisma.booking.updateMany({ where: { id: { in: ids } }, data: { securityNotifiedAt: new Date(), securityNoticeStatus: 'too_late' } }).catch(() => {});
       out.skipped++; continue;
     }
-    const res = await send(p.securityPhone, list, nowM);
+    const res = await send(p, list, nowM);
     if (res.ok) {
-      await prisma.booking.updateMany({ where: { id: { in: ids } }, data: { securityNotifiedAt: new Date(), securityNoticeStatus: 'sent' } }).catch(() => {});
+      // Sent to at least one guard; say so if the other number failed.
+      const status = res.failed.length ? `sent (not to ${res.failed.map((f) => f.to).join(', ')})` : 'sent';
+      await prisma.booking.updateMany({ where: { id: { in: ids } }, data: { securityNotifiedAt: new Date(), securityNoticeStatus: status } }).catch(() => {});
       out.sent++;
     } else {
       // Not retried (it would repeat every few minutes); the booking shows why.
@@ -147,7 +162,7 @@ async function sendTest(property) {
     guestName: 'Test Guest (sample, no one is arriving)', guestPhone: '082 000 0000', guestCount: 2,
     arrivalTime: '15:00', unit: { name: 'TEST', checkInTime: null, property },
   };
-  return send(property.securityPhone, [sample]);
+  return send(property, [sample]);
 }
 
 module.exports = { run, sendTest, buildMessage, arrivalOf, DEFAULT_LEAD_MINS };

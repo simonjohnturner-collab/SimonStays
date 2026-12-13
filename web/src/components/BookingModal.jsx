@@ -389,8 +389,8 @@ export default function BookingModal({ unit, booking, floating, units = [], grou
               <label>People staying<input type="number" min="1" max="99" value={guestCount} onChange={(e) => setGuestCount(e.target.value)} placeholder="e.g. 2" /></label>
             </div>
             {editing && booking.securityNotifiedAt && (
-              <div className="bm-note">🛡️ Security guard: {booking.securityNoticeStatus === 'sent'
-                ? `told about this arrival at ${new Date(booking.securityNotifiedAt).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' })}`
+              <div className="bm-note">🛡️ Security guard: {String(booking.securityNoticeStatus || '').startsWith('sent')
+                ? `told about this arrival at ${new Date(booking.securityNotifiedAt).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' })}${booking.securityNoticeStatus.replace(/^sent/, '')}`
                 : booking.securityNoticeStatus === 'too_late' ? 'not told (it was past the arrival time)'
                 : `not told: ${String(booking.securityNoticeStatus || '').replace(/^failed: /, '')}`}</div>
             )}

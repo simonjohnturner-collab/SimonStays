@@ -55,7 +55,7 @@ router.patch('/:id', requireOwnedProperty, async (req, res) => {
     description: b.description ?? req.property.description,
   };
   ['security', 'access', 'checkInTime', 'checkOutTime', 'backupPower', 'backupWater', 'parkingNotes', 'cancellationPolicy', 'houseRules',
-    'areaName', 'areaDescription', 'contactName', 'contactPhone', 'contactEmail', 'defaultCleaner', 'securityName', 'securityPhone']
+    'areaName', 'areaDescription', 'contactName', 'contactPhone', 'contactEmail', 'defaultCleaner', 'securityName', 'securityPhone', 'securityPhone2']
     .forEach((k) => { if (k in b) data[k] = b[k] === '' || b[k] == null ? null : String(b[k]).trim() || null; });
   if ('securityLeadMins' in b) data.securityLeadMins = b.securityLeadMins === '' || b.securityLeadMins == null ? null : Math.min(360, Math.max(15, Math.round(Number(b.securityLeadMins)) || 120));
   // Township Stay rents, in cents.
@@ -109,7 +109,8 @@ router.post('/:id/security-test', requireOwnedProperty, async (req, res, next) =
   try {
     const r = await require('../utils/securityNotices').sendTest(req.property);
     if (!r.ok) return res.status(400).json({ error: 'not_sent', message: r.error || (r.skipped === 'bad_number' ? 'That number doesn’t look right.' : 'WhatsApp didn’t accept the message.') + (r.code ? ` (Twilio ${r.code})` : '') });
-    res.json({ ok: true, to: r.to });
+    if (r.failed && r.failed.length) return res.status(400).json({ error: 'partly_sent', message: `Sent to ${r.sentTo.join(', ')}, but not to ${r.failed.map((f) => `${f.to} (${f.res.skipped === 'bad_number' ? 'the number doesn’t look right' : f.res.code ? `Twilio ${f.res.code}` : f.res.error || 'not accepted'})`).join(', ')}.` });
+    res.json({ ok: true, to: r.sentTo });
   } catch (e) { next(e); }
 });
 
