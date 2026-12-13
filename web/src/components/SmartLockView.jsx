@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import PasswordInput from './PasswordInput.jsx';
 
 const iso = (d) => (d || '').slice(0, 10);
 const battClass = (b) => (b == null ? 'unknown' : b < 20 ? 'low' : b < 50 ? 'mid' : 'ok');
@@ -113,7 +114,7 @@ export default function SmartLockView({ onClose }) {
               </p>
               <div className="sl-cred-row">
                 <input placeholder="RemoteLock Application ID" value={cid} onChange={(e) => setCid(e.target.value)} />
-                <input placeholder="RemoteLock Secret" type="password" value={csecret} onChange={(e) => setCsecret(e.target.value)} />
+                <PasswordInput placeholder="RemoteLock Secret" value={csecret} onChange={(e) => setCsecret(e.target.value)} />
               </div>
               <div className="sl-connect-row">
                 <button onClick={saveAndConnect} disabled={busy}>🔗 Connect with RemoteLock</button>

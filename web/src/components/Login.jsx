@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../auth.jsx';
 import { api } from '../api.js';
 import { GUEST_SITE } from '../router.js';
+import PasswordInput from './PasswordInput.jsx';
 
 // The guest session from the travelling side (same domain when served at /hosting).
 function readGuest() {
@@ -72,7 +73,7 @@ export default function Login() {
             <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
           )}
           <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <input type="password" placeholder="Password (min 8 chars)" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <PasswordInput placeholder="Password (min 8 chars)" value={password} onChange={(e) => setPassword(e.target.value)} required />
           {mode === 'register' && (
             <input placeholder="Referred by (optional): who told you about SimonStays?" value={referredBy} onChange={(e) => setReferredBy(e.target.value)} maxLength={120} />
           )}

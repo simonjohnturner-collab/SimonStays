@@ -527,6 +527,10 @@
   .ts-contact textarea{ width:100%; min-height:70px; margin:8px 0; }
   .ts-sec h3{ margin:16px 0 6px; font-size:16px; }
   .ts-sec p{ margin:0; white-space:pre-wrap; line-height:1.5; color:#374151; }
+  /* Password boxes: an eye to show or hide what's typed */
+  .pw-wrap{ position:relative; display:block; width:100%; }
+  .pw-wrap > input{ padding-right:40px; width:100%; }
+  .pw-eye{ position:absolute; right:4px; top:50%; transform:translateY(-50%); background:none; border:0; padding:4px 6px; margin:0; width:auto; cursor:pointer; font-size:16px; line-height:1; box-shadow:none; }
 </style>
 </head>
 <body>
@@ -1775,7 +1779,7 @@
         saveSession(d.token,d.account,d.hostToken);
         if(window.ssTrack) ssTrack(login?'signin':'signup');
         var next=AFTER_AUTH; AFTER_AUTH=null;
-        if(next) next(); else openTrips();
+        if(next) next(); else host.innerHTML='';
         refreshUnread();
       }catch(e){ msg.innerHTML='<div class="msg err">'+esc(e.guestMessage||'Something went wrong. Please try again.')+'</div>'; btn.disabled=false; btn.textContent=login?'Sign in':'Create account'; }
     }
@@ -2720,6 +2724,18 @@
     if((hadGuest && !localStorage.getItem('ss_guest')) || (hadHost && !HAD_HOST)){ clearSession(); return; }
     loadSession(); renderAcct();
   });
+  // Every password box gets an eye to show or hide what's typed.
+  function addEyes(){
+    document.querySelectorAll('input[type=password]:not([data-eye])').forEach(function(i){
+      i.setAttribute('data-eye','1');
+      var w=document.createElement('span'); w.className='pw-wrap';
+      i.parentNode.insertBefore(w,i); w.appendChild(i);
+      var b=document.createElement('button'); b.type='button'; b.className='pw-eye'; b.textContent='👁'; b.setAttribute('aria-label','Show password'); b.title='Show password';
+      b.onclick=function(e){ e.preventDefault(); var show=i.type==='password'; i.type=show?'text':'password'; b.textContent=show?'🙈':'👁'; b.setAttribute('aria-label',show?'Hide password':'Show password'); b.title=b.getAttribute('aria-label'); i.focus(); };
+      w.appendChild(b);
+    });
+  }
+  new MutationObserver(addEyes).observe(document.body,{childList:true,subtree:true}); addEyes();
   loadSession(); renderAcct(); refreshAccount(); renderGrow(); pairSessions();
   refreshUnread(); setInterval(refreshUnread, 60000);
   if(/[?&]messages\b/.test(location.search)) openInbox();

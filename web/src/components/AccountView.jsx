@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, photoUrl, apiBaseUrl, getToken } from '../api.js';
+import PasswordInput from './PasswordInput.jsx';
 
 // Downscale a picked image to a small square-ish JPEG for the profile photo.
 function toDataUrl(file, maxDim = 600, quality = 0.85) {
@@ -157,17 +158,17 @@ export default function AccountView({ onClose, onEmailChanged }) {
             <section className="acct-card">
               <h3>✉️ Email</h3>
               <p className="muted small">You sign in with <b>{acct.email}</b>.</p>
-              <label>Current password<input type="password" value={emailPw} onChange={(e) => setEmailPw(e.target.value)} placeholder="Confirm it's you" /></label>
+              <label>Current password<PasswordInput value={emailPw} onChange={(e) => setEmailPw(e.target.value)} placeholder="Confirm it's you" /></label>
               <label>New email<input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="new@email.com" /></label>
               <button className="secondary" disabled={emailBusy} onClick={saveEmail}>{emailBusy ? 'Updating…' : 'Update email'}</button>
             </section>
 
             <section className="acct-card">
               <h3>🔑 Password</h3>
-              <label>Current password<input type="password" value={curPw} onChange={(e) => setCurPw(e.target.value)} /></label>
+              <label>Current password<PasswordInput value={curPw} onChange={(e) => setCurPw(e.target.value)} /></label>
               <div className="two">
-                <label>New password<input type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} placeholder="At least 8 characters" /></label>
-                <label>Confirm new password<input type="password" value={newPw2} onChange={(e) => setNewPw2(e.target.value)} /></label>
+                <label>New password<PasswordInput value={newPw} onChange={(e) => setNewPw(e.target.value)} placeholder="At least 8 characters" /></label>
+                <label>Confirm new password<PasswordInput value={newPw2} onChange={(e) => setNewPw2(e.target.value)} /></label>
               </div>
               <button className="secondary" disabled={pwBusy} onClick={savePassword}>{pwBusy ? 'Changing…' : 'Change password'}</button>
             </section>
