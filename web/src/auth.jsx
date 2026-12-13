@@ -32,11 +32,17 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
-  // Signing out in another tab (here or on the travelling side) signs this one out.
+  // Another tab (here or on the travelling side) signing out signs this one out;
+  // signing in there (including saving a reset password) signs this one in.
+  // Only a removed session counts as signing out: a tab that is itself signed
+  // out never clears anything, so it can't undo a sign-in made in another tab.
   useEffect(() => {
     const onStorage = (e) => {
       if (e.key !== null && e.key !== 'staysync_token' && e.key !== 'ss_guest') return;
-      if (!localStorage.getItem('staysync_token') || !localStorage.getItem('ss_guest')) { logout(); window.location.replace('/hosting/'); }
+      const signedInHere = !!getToken();
+      const hostTok = localStorage.getItem('staysync_token');
+      if (signedInHere && (!hostTok || !localStorage.getItem('ss_guest'))) { logout(); window.location.replace('/hosting/'); return; }
+      if (!signedInHere && hostTok) window.location.replace('/hosting/');
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);

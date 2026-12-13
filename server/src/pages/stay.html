@@ -1655,7 +1655,7 @@
   // One account across travelling and hosting: both sessions live on this
   // domain. Signing in here with the hosting password keeps that session too,
   // so "Switch to hosting" goes straight in; signing out ends both.
-  function saveSession(tok,acct,hostTok){ GTOKEN=tok; GUEST=acct||null; try{ localStorage.setItem('ss_guest',JSON.stringify({token:tok,account:acct})); if(hostTok) localStorage.setItem('staysync_token',hostTok); }catch(e){} if(typeof HAD_HOST!=='undefined') HAD_HOST=hasHosting(); renderAcct(); }
+  function saveSession(tok,acct,hostTok){ GTOKEN=tok; GUEST=acct||null; try{ if(hostTok) localStorage.setItem('staysync_token',hostTok); localStorage.setItem('ss_guest',JSON.stringify({token:tok,account:acct})); }catch(e){} if(typeof HAD_HOST!=='undefined') HAD_HOST=hasHosting(); renderAcct(); }
   function clearSession(){ GTOKEN=null; GUEST=null; UNREAD=0; try{ localStorage.removeItem('ss_guest'); localStorage.removeItem('staysync_token'); localStorage.removeItem('staysync_admin_token'); }catch(e){} renderAcct(); }
   function hasHosting(){ try{ return !!localStorage.getItem('staysync_token'); }catch(e){ return false; } }
   function authHeaders(){ return GTOKEN?{'Authorization':'Bearer '+GTOKEN}:{}; }
@@ -1867,9 +1867,13 @@
           msg.querySelector('#pAgain').onclick=function(e){ e.preventDefault(); openForgot(''); };
           btn.disabled=false; btn.textContent='Save new password'; return;
         }
-        saveSession(d.token,d.account,d.hostToken);
+        saveSession(d.token,d.account,d.hostToken); refreshUnread();
         if(next==='hosting'&&d.hostToken){ location.href='/hosting/'; return; }
-        refreshUnread(); openTrips();
+        // Just say it worked: no popup to wade through.
+        overlay.querySelector('.sheet-body').innerHTML='<div class="msg ok">✅ Your password is updated and you’re signed in'+(d.hostToken?' (travelling and hosting)':'')+'.</div>'+
+          '<button id="pDone" class="cta-btn" style="margin-top:12px">Done</button>'+
+          (d.hostToken?'<div class="auth-toggle"><a href="/hosting/">Go to hosting</a></div>':'');
+        overlay.querySelector('#pDone').onclick=function(){ $('#detail').innerHTML=''; };
       }catch(e){ msg.innerHTML='<div class="msg err">Something went wrong. Please try again.</div>'; btn.disabled=false; btn.textContent='Save new password'; }
     };
   }
