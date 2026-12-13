@@ -7,7 +7,7 @@
 // with how long before arrival to send (Property.securityLeadMins, default 2h).
 // The arrival time is the one the guest gave in the guestbook
 // (Booking.arrivalTime), else the unit's check-in time, else the building's,
-// else 14:00. Sent once per stay (Booking.securityNotifiedAt); a group arriving
+// else 14:00. A booking confirmed after that time is sent straight away. Sent once per stay (Booking.securityNotifiedAt); a group arriving
 // together (one plan, same building) gets one message listing every unit.
 //
 // Template TWILIO_WHATSAPP_SECURITY_CONTENT_SID ("simonstays_security_arrival"):
@@ -23,7 +23,8 @@ const wa = require('./whatsapp');
 const SAST_MS = 2 * 3600e3;
 const DEFAULT_ARRIVAL = '14:00';
 const DEFAULT_LEAD_MINS = 120;
-// Once arrival is this far past, a notice no longer helps the guard: skip it.
+// Once a guest-given arrival time is this far past, a notice no longer helps the
+// guard: skip it (unless the booking was only confirmed after that).
 const TOO_LATE_MINS = 60;
 
 const todaySAST = (now = new Date()) => new Date(now.getTime() + SAST_MS).toISOString().slice(0, 10);
@@ -49,7 +50,7 @@ function arrivalOf(b) {
 const REFER_LINE = '💰 Refer guests to SimonStays and earn a small commission. Refer a property owner as a host and earn a bigger one. Sign up free at simonstays.co.za for your referral link.';
 
 // The message for one arrival (one booking, or a group's bookings in one building).
-function buildMessage(list) {
+function buildMessage(list, nowM = null) {
   const b = list[0], p = b.unit.property;
   const name = String(b.guestName || '').trim();
   const guest = !name || NAMELESS.test(name) ? 'Name not given yet' : name;
@@ -57,7 +58,9 @@ function buildMessage(list) {
   const total = list.reduce((n, x) => n + (x.guestCount || 0), 0);
   const party = total ? `${total} ${total === 1 ? 'person' : 'people'}` : 'Not given';
   const a = arrivalOf(b);
-  const when = a.given ? `about ${a.time} (the guest's time)` : `from ${a.time} (check-in time)`;
+  // Already past check-in (a booking made late in the day): they may come any time.
+  const when = a.given ? `about ${a.time} (the guest's time)`
+    : nowM != null && nowM >= toMins(a.time) ? `any time now (check-in is from ${a.time})` : `from ${a.time} (check-in time)`;
   const phone = list.map((x) => x.guestPhone).find(Boolean) || 'Not given';
   const body = [
     `Hi, SimonStays here with a guest arriving at ${p.name} today.`,
@@ -76,8 +79,8 @@ function buildMessage(list) {
   return { body, contentVariables };
 }
 
-async function send(to, list) {
-  const { body, contentVariables } = buildMessage(list);
+async function send(to, list, nowM = null) {
+  const { body, contentVariables } = buildMessage(list, nowM);
   const sid = String(process.env.TWILIO_WHATSAPP_SECURITY_CONTENT_SID || '').trim() || null;
   return wa.sendWhatsApp({ to, body, contentSid: sid, contentVariables: sid ? contentVariables : undefined });
 }
@@ -106,15 +109,22 @@ async function run(now = new Date()) {
   for (const list of groups.values()) {
     const p = list[0].unit.property;
     const lead = p.securityLeadMins != null ? p.securityLeadMins : DEFAULT_LEAD_MINS;
-    const arriveM = toMins(arrivalOf(list[0]).time);
+    const a = arrivalOf(list[0]);
+    const arriveM = toMins(a.time);
     if (nowM < arriveM - lead) { out.waiting++; continue; }
     const ids = list.map((x) => x.id);
-    if (nowM > arriveM + TOO_LATE_MINS) {
+    // Past the arrival time. With no time from the guest (only the check-in
+    // time), or a booking confirmed only after that time had passed, the guest
+    // is still on their way: tell the guard straight away. Only an arrival time
+    // the guest gave, for a booking confirmed in good time, is given up once
+    // it's over an hour past (the server was down when it was due).
+    const confirmedM = (() => { const t = list[0].confirmedAt || list[0].createdAt; return t && todaySAST(new Date(t)) === iso ? minsSAST(new Date(t)) : -1; })();
+    if (nowM > arriveM + TOO_LATE_MINS && a.given && confirmedM <= arriveM + TOO_LATE_MINS) {
       // Too late to help: mark it so it isn't sent later in the day.
       await prisma.booking.updateMany({ where: { id: { in: ids } }, data: { securityNotifiedAt: new Date(), securityNoticeStatus: 'too_late' } }).catch(() => {});
       out.skipped++; continue;
     }
-    const res = await send(p.securityPhone, list);
+    const res = await send(p.securityPhone, list, nowM);
     if (res.ok) {
       await prisma.booking.updateMany({ where: { id: { in: ids } }, data: { securityNotifiedAt: new Date(), securityNoticeStatus: 'sent' } }).catch(() => {});
       out.sent++;
