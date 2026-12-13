@@ -194,6 +194,7 @@ export default function ListingsView({ onClose }) {
       cancellationPolicy: p.cancellationPolicy ?? '',
       houseRules: p.houseRules ?? '',
       defaultCleaner: p.defaultCleaner || '',
+      securityName: p.securityName || '', securityPhone: p.securityPhone || '', securityLeadMins: p.securityLeadMins ?? null,
       bookingMode: p.bookingMode || 'instant',
       ...(p.kind === 'township' ? {
         areaName: p.areaName || '', areaDescription: p.areaDescription || '',
@@ -574,6 +575,8 @@ The description, map pin, details, house rules, policies, photos, house document
                     {!cleanerNames.length && <div className="muted small">Add your cleaners (with their phone numbers) under Service providers first.</div>}
                   </div>
 
+                  <SecuritySection p={p} editProp={editProp} autoSaveProp={autoSaveProp} />
+
                   <div className="attr-section">
                     <div className="attr-head">House rules <span className="muted small">— shown to guests on SimonStays</span></div>
                     <textarea className="listing-desc" rows={4} placeholder={'e.g. No smoking inside\nNo parties or events\nQuiet after 22:00\nNo extra guests without asking'}
@@ -681,6 +684,35 @@ The description, map pin, details, house rules, policies, photos, house document
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// The building's security guard: WhatsApped before each guest arrives with the
+// guest's name, unit, party size, arrival time and number.
+function SecuritySection({ p, editProp, autoSaveProp }) {
+  const [test, setTest] = useState('');
+  const set = (patch) => editProp(p.id, patch);
+  const save = (patch) => { const np = { ...p, ...patch }; editProp(p.id, patch); autoSaveProp(np); };
+  async function sendTest() {
+    setTest('Sending…');
+    try { await api.securityTest(p.id); setTest('✓ Test sent. Ask the guard if it arrived.'); }
+    catch (e) { setTest('⚠️ ' + ((e.data && e.data.message) || e.message)); }
+  }
+  return (
+    <div className="attr-section">
+      <div className="attr-head">Security guard WhatsApp <span className="muted small">— the guard is told who’s arriving, before they arrive</span></div>
+      <div className="sec-grid">
+        <label className="attr">Who<input value={p.securityName || ''} placeholder="e.g. Gate security" onChange={(e) => set({ securityName: e.target.value })} onBlur={() => autoSaveProp(p)} /></label>
+        <label className="attr">WhatsApp number<input type="tel" value={p.securityPhone || ''} placeholder="e.g. 072 123 4567" onChange={(e) => set({ securityPhone: e.target.value })} onBlur={() => autoSaveProp(p)} /></label>
+        <label className="attr">Send it<select value={p.securityLeadMins ?? 120} onChange={(e) => save({ securityLeadMins: Number(e.target.value) })}>
+          <option value={60}>1 hour before arrival</option>
+          <option value={120}>2 hours before arrival</option>
+          <option value={180}>3 hours before arrival</option>
+        </select></label>
+      </div>
+      <div className="muted small">On each guest’s arrival day the guard gets the guest’s name, the unit, how many people, the expected arrival time (the time the guest gave in the guestbook, else the check-in time) and the guest’s number. Leave the number blank to send nothing.</div>
+      {p.securityPhone && <div className="sec-test"><button type="button" className="mini" onClick={sendTest}>Send a test message</button> <span className="small">{test}</span></div>}
     </div>
   );
 }

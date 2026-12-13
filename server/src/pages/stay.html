@@ -381,6 +381,8 @@
 
   .acct-btn{ background:#eef1f4; color:var(--ink); border-radius:8px; padding:8px 14px; font-weight:600; font-size:14px; white-space:nowrap; }
   .acct-btn:hover{ background:#e2e6ea; }
+  .gb-lbl{ display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:var(--muted); }
+  .gb-lbl input{ font-weight:400; }
   .acct-ini{ display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:50%; background:var(--green); color:#fff; font-size:13px; font-weight:700; flex:none; }
   .acct-name{ font-size:14px; color:var(--ink); font-weight:600; white-space:nowrap; }
   .doc-pick{ display:block; margin:12px 0 0; font-size:14px; font-weight:600; }
@@ -2338,7 +2340,7 @@
         '<div class="gb-stays">'+S.stays.map(stayCard).join('')+'</div>'+
         '<button class="cta-btn" id="gbNext"'+(S.sel?'':' disabled')+'>Continue</button>'+
         '<div class="auth-toggle" style="margin-top:10px"><a id="gbBack">'+(S.mine?'Booked under another name? Search by name':'← Not mine, search again')+'</a></div>';
-      body.querySelectorAll('input[name=gbStay]').forEach(function(i){ i.onchange=function(){ S.sel=S.stays.filter(function(s){ return s.id===i.value; })[0]; S.cleans=null; S.tab=null; drawPick(); }; });
+      body.querySelectorAll('input[name=gbStay]').forEach(function(i){ i.onchange=function(){ S.sel=S.stays.filter(function(s){ return s.id===i.value; })[0]; S.cleans=null; S.tab=null; S.arr=null; S.party=null; drawPick(); }; });
       body.querySelector('#gbNext').onclick=function(){ if(S.sel) drawForm(); };
       body.querySelector('#gbBack').onclick=function(){ drawFind(); };
     }
@@ -2349,6 +2351,8 @@
     function drawForm(msg, tab){
       var s=S.sel, cur=(S.mine&&s.current)||{}, airbnb=s.channel==='airbnb', ic=s.instayClean;
       var have=cur.have||{}, paidCleans=cur.paidCleans||[];
+      if(S.arr==null) S.arr=cur.arrivalTime||'';
+      if(S.party==null) S.party=cur.guestCount?String(cur.guestCount):'';
       var methods=s.payMethods||['eft'];
       if(methods.indexOf(S.payMethod)<0) S.payMethod=methods.length===1?methods[0]:null;
       S.tab=tab||S.tab||'details';
@@ -2366,6 +2370,8 @@
           '<div class="frm">'+
             '<div class="two"><input id="gbFirst" placeholder="First name" autocomplete="given-name" value="'+esc(S.who.firstName)+'"><input id="gbSur" placeholder="Surname" autocomplete="family-name" value="'+esc(S.who.surname)+'"></div>'+
             '<div class="two"><input id="gbEmail" type="email" placeholder="Email" autocomplete="email" value="'+esc(S.who.email)+'"><input id="gbPhone" type="tel" placeholder="Mobile (WhatsApp)" autocomplete="tel" value="'+esc(S.who.phone)+'"></div>'+
+            '<div class="two"><label class="gb-lbl">Expected arrival time<input id="gbArr" type="time" value="'+esc(S.arr)+'"></label><label class="gb-lbl">How many people are staying?<input id="gbParty" type="number" min="1" max="30" inputmode="numeric" placeholder="e.g. 2" value="'+esc(S.party)+'"></label></div>'+
+            '<p class="note small">'+(s.checkInTime?'Check-in is from '+esc(s.checkInTime)+'. ':'')+'Your arrival time also lets the building’s security know when to expect you. You can change it here later.</p>'+
             (GTOKEN?'':'<input id="gbPass" type="password" placeholder="Create a password (8+ characters)" autocomplete="new-password" value="'+esc(S.pw||'')+'"><p class="note small">This sets up your free SimonStays account, where you’ll see your stay and can message us.</p>')+
           '</div>'+
           '<button type="button" class="cta-btn" id="gbDetailsNext">Next: personalised booking →</button>'+
@@ -2375,7 +2381,7 @@
           '<h3 class="sec">Extras</h3><div class="gb-extras">'+ex+'</div>'+
           (ic?('<h3 class="sec">Mid-stay cleans</h3><p class="note small">Pick a date for each clean you’d like during your stay.</p><div id="gbCleans" class="gb-cleans"></div><button type="button" class="gb-addclean" id="gbAddClean">+ Add a clean'+(ic.cents?' · '+rand(ic.cents):'')+'</button>'):'')+
           '<h3 class="sec">Special instructions</h3>'+
-          '<div class="frm"><textarea id="gbNotes" rows="3" placeholder="Arrival time, allergies, celebrations, anything we should know">'+esc(S.notes!=null?S.notes:(cur.notes||''))+'</textarea></div>'+
+          '<div class="frm"><textarea id="gbNotes" rows="3" placeholder="Allergies, celebrations, anything we should know">'+esc(S.notes!=null?S.notes:(cur.notes||''))+'</textarea></div>'+
           '<button type="button" class="cta-btn" data-next="summary">Next: summary →</button>'+
         '</div>'+
         // 3 · Summary
@@ -2409,7 +2415,7 @@
         var box=body.querySelector('#gbSummary'), ls=lines(), t=total();
         var who=[S.who.firstName,S.who.surname].filter(Boolean).join(' ');
         box.innerHTML=
-          '<div class="gb-sum-who"><b>'+esc(who||'Your name')+'</b><span>'+esc([S.who.email,S.who.phone].filter(Boolean).join(' · ')||'Add your contact details on the Details tab')+'</span></div>'+
+          '<div class="gb-sum-who"><b>'+esc(who||'Your name')+'</b><span>'+esc([S.who.email,S.who.phone].filter(Boolean).join(' · ')||'Add your contact details on the Details tab')+'</span>'+(S.arr||S.party?'<span>'+esc([S.arr?'Arriving about '+S.arr:'',S.party?S.party+(+S.party===1?' person':' people'):''].filter(Boolean).join(' · '))+'</span>':'')+'</div>'+
           '<div class="gb-bill">'+
             '<div class="gb-bill-head">Charges</div>'+
             (ls.length?ls.map(function(l){ return '<div class="gb-bill-row"><span>'+esc(l.label)+(l.note?'<small>'+esc(l.note)+'</small>':'')+'</span><b>'+(l.cents?rand(l.cents):'—')+'</b></div>'; }).join(''):'<div class="gb-bill-row muted"><span>No extras or cleans</span><b>—</b></div>')+
@@ -2426,6 +2432,7 @@
       function capture(){
         S.who={ firstName:body.querySelector('#gbFirst').value.trim(), surname:body.querySelector('#gbSur').value.trim(), email:body.querySelector('#gbEmail').value.trim(), phone:body.querySelector('#gbPhone').value.trim() };
         S.picked=picked(); S.notes=body.querySelector('#gbNotes').value;
+        S.arr=body.querySelector('#gbArr').value; S.party=body.querySelector('#gbParty').value;
         var pw=body.querySelector('#gbPass'); if(pw) S.pw=pw.value;
       }
 
@@ -2435,10 +2442,12 @@
         if(!S.who.firstName||!S.who.surname) return 'Please enter your first name and surname.';
         if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(S.who.email)) return 'Please enter a valid email address.';
         if(S.who.phone.replace(/\D/g,'').length<9) return 'Please enter your mobile number.';
+        if(!/^\d{1,2}:\d{2}$/.test(S.arr||'')) return 'Please enter the time you expect to arrive.';
+        if(!(+S.party>=1)) return 'Please enter how many people are staying.';
         if(!GTOKEN&&(S.pw||'').length<8) return 'Please choose a password of at least 8 characters.';
         try{
           var r=await fetch(API+'/public/guestbook/'+encodeURIComponent(s.id)+'/details',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
-            body:JSON.stringify(Object.assign({},S.who,{code:S.code||undefined,password:GTOKEN?undefined:S.pw}))});
+            body:JSON.stringify(Object.assign({},S.who,{code:S.code||undefined,password:GTOKEN?undefined:S.pw,arrivalTime:S.arr,guestCount:S.party}))});
           var d=await r.json();
           if(r.status===409&&d.error==='email_taken') return { html:esc(d.message)+' <a id="gbLogin">Sign in</a>' };
           if(!r.ok) return d.message||'Could not save your details. Please try again.';
@@ -2473,6 +2482,8 @@
         if(!S.who.firstName||!S.who.surname){ drawForm(err('Please enter your first name and surname.'),'details'); return; }
         if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(S.who.email)){ drawForm(err('Please enter a valid email address.'),'details'); return; }
         if(S.who.phone.replace(/\D/g,'').length<9){ drawForm(err('Please enter your mobile number.'),'details'); return; }
+        if(!/^\d{1,2}:\d{2}$/.test(S.arr||'')){ drawForm(err('Please enter the time you expect to arrive.'),'details'); return; }
+        if(!(+S.party>=1)){ drawForm(err('Please enter how many people are staying.'),'details'); return; }
         var password=GTOKEN?'':(S.pw||'');
         if(!GTOKEN&&password.length<8){ drawForm(err('Please choose a password of at least 8 characters.'),'details'); return; }
         if(S.cleans.some(function(d){ return !d; })){ drawForm(err('Please pick a date for each clean, or remove the empty one.'),'extras'); return; }
@@ -2480,7 +2491,7 @@
         var btn=body.querySelector('#gbSave'); btn.disabled=true; btn.textContent='Saving…';
         try{
           var r=await fetch(API+'/public/guestbook/'+encodeURIComponent(s.id),{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
-            body:JSON.stringify(Object.assign({},S.who,{code:S.code||undefined,password:password||undefined,extras:S.picked,cleans:cleanDates(),notes:S.notes,payMethod:charge>0?S.payMethod:undefined}))});
+            body:JSON.stringify(Object.assign({},S.who,{code:S.code||undefined,password:password||undefined,arrivalTime:S.arr,guestCount:S.party,extras:S.picked,cleans:cleanDates(),notes:S.notes,payMethod:charge>0?S.payMethod:undefined}))});
           var d=await r.json();
           if(r.status===409&&d.error==='email_taken'){ drawForm(err(esc(d.message)+' <a id="gbLogin">Sign in</a>'),'details'); var l=body.querySelector('#gbLogin'); if(l) l.onclick=function(){ AFTER_AUTH=function(){ openGuestbook(s.id); }; openAuth('login', S.who.email); }; return; }
           if(!r.ok){ drawForm(err(esc(d.message||'Could not save. Please try again.'))); return; }

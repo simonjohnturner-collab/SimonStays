@@ -55,8 +55,9 @@ router.patch('/:id', requireOwnedProperty, async (req, res) => {
     description: b.description ?? req.property.description,
   };
   ['security', 'access', 'checkInTime', 'checkOutTime', 'backupPower', 'backupWater', 'parkingNotes', 'cancellationPolicy', 'houseRules',
-    'areaName', 'areaDescription', 'contactName', 'contactPhone', 'contactEmail', 'defaultCleaner']
-    .forEach((k) => { if (k in b) data[k] = b[k] === '' || b[k] == null ? null : String(b[k]); });
+    'areaName', 'areaDescription', 'contactName', 'contactPhone', 'contactEmail', 'defaultCleaner', 'securityName', 'securityPhone']
+    .forEach((k) => { if (k in b) data[k] = b[k] === '' || b[k] == null ? null : String(b[k]).trim() || null; });
+  if ('securityLeadMins' in b) data.securityLeadMins = b.securityLeadMins === '' || b.securityLeadMins == null ? null : Math.min(360, Math.max(15, Math.round(Number(b.securityLeadMins)) || 120));
   // Township Stay rents, in cents.
   ['monthlyRentCents', 'weeklyRentCents', 'depositCents']
     .forEach((k) => { if (k in b) data[k] = (b[k] === '' || b[k] == null) ? null : Math.max(0, Math.round(Number(b[k]))) || null; });
@@ -101,6 +102,16 @@ async function copyPhotos(where, to, startSort) {
   return n;
 }
 const nextSort = async (where) => ((await prisma.photo.aggregate({ where, _max: { sort: true } }))._max.sort ?? -1) + 1;
+
+// POST /properties/:id/security-test — a sample arrival notice to this
+// building's security number, to check the WhatsApp template works.
+router.post('/:id/security-test', requireOwnedProperty, async (req, res, next) => {
+  try {
+    const r = await require('../utils/securityNotices').sendTest(req.property);
+    if (!r.ok) return res.status(400).json({ error: 'not_sent', message: r.error || (r.skipped === 'bad_number' ? 'That number doesn’t look right.' : 'WhatsApp didn’t accept the message.') + (r.code ? ` (Twilio ${r.code})` : '') });
+    res.json({ ok: true, to: r.to });
+  } catch (e) { next(e); }
+});
 
 router.post('/:id/copy-from', requireOwnedProperty, async (req, res, next) => {
   try {

@@ -375,6 +375,11 @@ model Property {
   latitude           Float? // map pin
   longitude          Float?
   security           String? // what security is available
+  // The building's security guard: WhatsApped before each guest arrives
+  // (utils/securityNotices). Blank = no notices.
+  securityName       String? // e.g. "Gate security"
+  securityPhone      String?
+  securityLeadMins   Int? // how long before the expected arrival to send; default 120
   access             String? // how you reach the units: Stairs | Lift | Stairs & lift
   checkInTime        String? // e.g. "14:00"
   checkOutTime       String? // e.g. "10:00"
@@ -663,6 +668,10 @@ model Booking {
   welcomeDiscountCents Int? // the 5% first-booking discount for a fully signed-up guest; SimonStays bears it, not the host
   // Guestbook: the guest's own details form (/guestbook), mainly for Airbnb guests.
   guestNotes           String? // the guest's special instructions, from the guestbook
+  arrivalTime          String? // "HH:MM" the guest expects to arrive (guestbook, or the host); times the security notice
+  guestCount           Int? // how many people are staying (website booking, guestbook, or the host)
+  securityNotifiedAt   DateTime? // when the building's guard was WhatsApped about this arrival (or it was given up)
+  securityNoticeStatus String? // 'sent' | 'too_late' | 'failed: …'
   guestbookAt          DateTime? // when the guest last completed the guestbook
   guestbookVerified    Boolean           @default(false) // the phone they gave matched the one Airbnb sent us
   guestbookAccountId   String? // the account that filled it in, waiting for the host to link it when unverified

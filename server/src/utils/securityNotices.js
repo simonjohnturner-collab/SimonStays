@@ -1,0 +1,143 @@
+// WhatsApp the building's security guard before a guest arrives, so the guard
+// knows who to let in: the guest, the unit(s), how many people, the expected
+// arrival time and the guest's number. Every message ends with a line telling
+// the guard they can earn by referring guests and hosts to SimonStays.
+//
+// The number is set per building on the Listings page (Property.securityPhone),
+// with how long before arrival to send (Property.securityLeadMins, default 2h).
+// The arrival time is the one the guest gave in the guestbook
+// (Booking.arrivalTime), else the unit's check-in time, else the building's,
+// else 14:00. Sent once per stay (Booking.securityNotifiedAt); a group arriving
+// together (one plan, same building) gets one message listing every unit.
+//
+// Template TWILIO_WHATSAPP_SECURITY_CONTENT_SID ("simonstays_security_arrival"):
+//   {{1}} building · {{2}} guest · {{3}} unit(s) · {{4}} party size
+//   {{5}} expected arrival · {{6}} the guest's number
+// Without it the message goes as plain text, which WhatsApp only delivers
+// inside the 24-hour window after the guard last messaged the business number.
+//
+// Dormant-safe: does nothing unless Twilio WhatsApp creds are set.
+const prisma = require('../lib/prisma');
+const wa = require('./whatsapp');
+
+const SAST_MS = 2 * 3600e3;
+const DEFAULT_ARRIVAL = '14:00';
+const DEFAULT_LEAD_MINS = 120;
+// Once arrival is this far past, a notice no longer helps the guard: skip it.
+const TOO_LATE_MINS = 60;
+
+const todaySAST = (now = new Date()) => new Date(now.getTime() + SAST_MS).toISOString().slice(0, 10);
+const minsSAST = (now = new Date()) => { const d = new Date(now.getTime() + SAST_MS); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+const hhmm = (s) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(s || '').trim()); return m && +m[1] < 24 && +m[2] < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : null; };
+const toMins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const oneLine = (s, max) => String(s || '').replace(/\s*\n+\s*/g, ' · ').trim().slice(0, max);
+
+// No guest to announce: a host's block or a channel's "not available".
+const NOT_A_GUEST = /^(blocked|not available|unavailable|closed - not available|airbnb \(not available\))$/i;
+// A channel reservation whose name we don't know yet ("Airbnb").
+const NAMELESS = /^(airbnb|booking\.com|lekkeslaap|reserved|booked|external)$/i;
+
+const INCLUDE = { unit: { include: { property: true } } };
+
+// When this stay's guests are expected, and whether the guest said so.
+function arrivalOf(b) {
+  const given = hhmm(b.arrivalTime);
+  const time = given || hhmm(b.unit && b.unit.checkInTime) || hhmm(b.unit && b.unit.property.checkInTime) || DEFAULT_ARRIVAL;
+  return { time, given: !!given };
+}
+
+const REFER_LINE = '💰 Refer guests to SimonStays and earn a small commission. Refer a property owner as a host and earn a bigger one. Sign up free at simonstays.co.za for your referral link.';
+
+// The message for one arrival (one booking, or a group's bookings in one building).
+function buildMessage(list) {
+  const b = list[0], p = b.unit.property;
+  const name = String(b.guestName || '').trim();
+  const guest = !name || NAMELESS.test(name) ? 'Name not given yet' : name;
+  const units = list.map((x) => `Unit ${x.unit.name}`).join(', ');
+  const total = list.reduce((n, x) => n + (x.guestCount || 0), 0);
+  const party = total ? `${total} ${total === 1 ? 'person' : 'people'}` : 'Not given';
+  const a = arrivalOf(b);
+  const when = a.given ? `about ${a.time} (the guest's time)` : `from ${a.time} (check-in time)`;
+  const phone = list.map((x) => x.guestPhone).find(Boolean) || 'Not given';
+  const body = [
+    `Hi, SimonStays here with a guest arriving at ${p.name} today.`,
+    '',
+    `👤 Guest: ${guest}`,
+    `🏠 Going to: ${units}`,
+    `👥 Party: ${party}`,
+    `🕑 Expected: ${when}`,
+    `📞 Guest's number: ${phone}`,
+    '',
+    'Thank you for letting them in.',
+    '',
+    REFER_LINE,
+  ].join('\n');
+  const contentVariables = { 1: oneLine(p.name, 100), 2: oneLine(guest, 100), 3: oneLine(units, 200), 4: party, 5: when, 6: oneLine(phone, 40) };
+  return { body, contentVariables };
+}
+
+async function send(to, list) {
+  const { body, contentVariables } = buildMessage(list);
+  const sid = String(process.env.TWILIO_WHATSAPP_SECURITY_CONTENT_SID || '').trim() || null;
+  return wa.sendWhatsApp({ to, body, contentSid: sid, contentVariables: sid ? contentVariables : undefined });
+}
+
+// Today's arrivals whose time to notify has come. Run every few minutes.
+async function run(now = new Date()) {
+  const out = { sent: 0, failed: 0, waiting: 0, skipped: 0 };
+  if (!wa.enabled()) return { ...out, dormant: true };
+  const iso = todaySAST(now), nowM = minsSAST(now);
+  const bookings = await prisma.booking.findMany({
+    where: {
+      status: 'confirmed', securityNotifiedAt: null, unitId: { not: null },
+      checkIn: { gte: new Date(`${iso}T00:00:00Z`), lte: new Date(`${iso}T23:59:59Z`) },
+      unit: { property: { securityPhone: { not: null } } },
+    },
+    include: INCLUDE,
+  });
+  // One message per arrival: a plan's units in the same building go together.
+  const groups = new Map();
+  for (const b of bookings) {
+    if (NOT_A_GUEST.test(String(b.guestName || '').trim())) { out.skipped++; continue; }
+    const k = `${b.unit.propertyId}|${b.planId || b.id}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(b);
+  }
+  for (const list of groups.values()) {
+    const p = list[0].unit.property;
+    const lead = p.securityLeadMins != null ? p.securityLeadMins : DEFAULT_LEAD_MINS;
+    const arriveM = toMins(arrivalOf(list[0]).time);
+    if (nowM < arriveM - lead) { out.waiting++; continue; }
+    const ids = list.map((x) => x.id);
+    if (nowM > arriveM + TOO_LATE_MINS) {
+      // Too late to help: mark it so it isn't sent later in the day.
+      await prisma.booking.updateMany({ where: { id: { in: ids } }, data: { securityNotifiedAt: new Date(), securityNoticeStatus: 'too_late' } }).catch(() => {});
+      out.skipped++; continue;
+    }
+    const res = await send(p.securityPhone, list);
+    if (res.ok) {
+      await prisma.booking.updateMany({ where: { id: { in: ids } }, data: { securityNotifiedAt: new Date(), securityNoticeStatus: 'sent' } }).catch(() => {});
+      out.sent++;
+    } else {
+      // Not retried (it would repeat every few minutes); the booking shows why.
+      const why = res.skipped === 'bad_number' ? 'failed: the security number looks wrong' : `failed: ${oneLine(res.error || res.skipped || 'unknown', 200)}`;
+      await prisma.booking.updateMany({ where: { id: { in: ids } }, data: { securityNotifiedAt: new Date(), securityNoticeStatus: why } }).catch(() => {});
+      out.failed++;
+      console.error('[security-notice] not sent', p.name, res.skipped || res.code || res.error);
+    }
+  }
+  return out;
+}
+
+// "Send a test" from the Listings page: a sample arrival to this building's guard.
+async function sendTest(property) {
+  if (!wa.enabled()) return { ok: false, error: 'WhatsApp isn’t set up on the server yet.' };
+  if (!property.securityPhone) return { ok: false, error: 'Add the security number first.' };
+  const sample = {
+    guestName: 'Test Guest (sample, no one is arriving)', guestPhone: '082 000 0000', guestCount: 2,
+    arrivalTime: '15:00', unit: { name: 'TEST', checkInTime: null, property },
+  };
+  return send(property.securityPhone, [sample]);
+}
+
+module.exports = { run, sendTest, buildMessage, arrivalOf, DEFAULT_LEAD_MINS };

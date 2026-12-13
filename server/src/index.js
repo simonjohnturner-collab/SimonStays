@@ -405,6 +405,16 @@ if (require.main === module) {
     catch (e) { console.error('[ratings] invite run failed', e.message); }
   });
 
+  // The building's security guard is WhatsApped before each guest arrives
+  // (default 2 hours before the expected arrival). Checked every 5 minutes.
+  const securityNotices = require('./utils/securityNotices');
+  cron.schedule('*/5 * * * *', async () => {
+    try {
+      const s = await securityNotices.run();
+      if (s.sent || s.failed) console.log('[security-notice]', JSON.stringify(s));
+    } catch (e) { console.error('[security-notice] failed', e.message); }
+  });
+
   // Night-before checkout reminders to the cleaner (WhatsApp), 19:00 SAST daily.
   // Auto-on where Twilio WhatsApp creds are set; override the time with
   // CHECKOUT_REMINDER_CRON. Dormant (no send) when creds are missing.

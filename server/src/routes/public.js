@@ -372,6 +372,7 @@ router.post('/book', optionalGuest, async (req, res, next) => {
         unitId: unit.id, hostId: unit.property.hostId, source: 'website', status: 'pending',
         guestName: b.guestName, ref, billingDetails: billing,
         guestEmail, guestPhone, recommendedBy: (b.recommendedBy || '').trim() || null,
+        guestCount: Math.min(99, Math.max(0, Math.round(Number(b.guests) || 0))) || null,
         welcomeDiscountCents: q.welcomeDiscountCents || null,
         totalCents: payableCents, splitFeeCents: split ? SPLIT_FEE_CENTS : null, guestAccountId,
         termsAcceptedAt: b.acceptedTerms ? new Date() : null,
@@ -518,6 +519,8 @@ router.post('/book-plan', optionalGuest, async (req, res, next) => {
           unitId: l.unit.id, hostId: l.unit.property.hostId, source: 'website', status: 'pending',
           guestName: b.guestName, ref, planId, billingDetails: billing,
           guestEmail, guestPhone, recommendedBy: (b.recommendedBy || '').trim() || null,
+          // A group's party is counted once (on its first booking); a stay that moves keeps it on each.
+          guestCount: (!group || i === 0) ? (Math.min(99, Math.max(0, Math.round(Number(b.guests) || 0))) || null) : null,
           totalCents: l.q.totalCents, guestAccountId,
           termsAcceptedAt: b.acceptedTerms ? new Date() : null,
           checkIn: dateOnly(l.checkIn), checkOut: dateOnly(l.checkOut),

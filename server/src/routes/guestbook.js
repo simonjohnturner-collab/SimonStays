@@ -47,7 +47,20 @@ function overLimit(key, max, windowMs = 60 * 60 * 1000) {
 }
 const tooMany = (res) => res.status(429).json({ error: 'too_many', message: 'Too many tries. Please wait a little and try again.' });
 
-const BOOKING_INCLUDE = { unit: { include: { pricingGroup: true, property: { select: { id: true, name: true, hostId: true } } } } };
+const BOOKING_INCLUDE = { unit: { include: { pricingGroup: true, property: { select: { id: true, name: true, hostId: true, checkInTime: true } } } } };
+
+// The guest's expected arrival ("HH:MM") and party size, from the Details tab.
+// They time the WhatsApp to the building's security (utils/securityNotices).
+// Left as they were when not sent (an older page still open).
+function arrivalFields(body) {
+  const out = {};
+  if ('arrivalTime' in body) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(body.arrivalTime || '').trim());
+    out.arrivalTime = m && +m[1] < 24 && +m[2] < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
+  }
+  if ('guestCount' in body) out.guestCount = Math.min(99, Math.max(0, Math.round(Number(body.guestCount) || 0))) || null;
+  return out;
+}
 
 // Upcoming or current stays: confirmed, not over, starting within the window.
 function openWhere() {
@@ -99,12 +112,14 @@ function stayOut(b, mine = false) {
     instayClean: instayOf(b),
     payMethods: payMethodsFor(b),
     place: b.unit ? `${b.unit.property.name} · Unit ${b.unit.name}` : null,
+    checkInTime: (b.unit && (b.unit.checkInTime || b.unit.property.checkInTime)) || null,
   };
   // Their own trip (signed in): what's already on file.
   if (mine) {
     Object.assign(out, {
       current: {
         earlyCheckIn: b.earlyCheckIn, lateCheckOut: b.lateCheckOut, extraMattress: b.extraMattress, hairDryer: b.hairDryer, notes: b.guestNotes || '', cleans: requestedOf(b),
+        arrivalTime: b.arrivalTime || '', guestCount: b.guestCount || null,
         // Already on the booking and not to be charged again (host-added or paid).
         have: { earlyCheckIn: haveExtra(b, 'earlyCheckIn'), lateCheckOut: haveExtra(b, 'lateCheckOut'), extraMattress: haveExtra(b, 'extraMattress'), hairDryer: haveExtra(b, 'hairDryer') },
         paidCleans: paidCleansOf(b),
@@ -238,6 +253,7 @@ router.post('/:id/details', async (req, res, next) => {
       where: { id: b.id },
       data: {
         guestName: `${firstName} ${surname}`, guestEmail: b.guestEmail || email, guestPhone: phone,
+        ...arrivalFields(body),
         guestbookAt: new Date(), guestbookVerified: verified, guestbookAccountId: acct.id,
         ...(verified && !b.guestAccountId ? { guestAccountId: acct.id } : {}),
       },
@@ -316,6 +332,7 @@ router.post('/:id', async (req, res, next) => {
         guestEmail: b.guestEmail || email,
         guestPhone: phone,
         guestNotes: notes,
+        ...arrivalFields(body),
         requestedCleans: cleans.length ? cleans : Prisma.DbNull,
         earlyCheckIn: flag('earlyCheckIn'), lateCheckOut: flag('lateCheckOut'), extraMattress: flag('extraMattress'), hairDryer: flag('hairDryer'),
         // A new request replaces an earlier unpaid one; one already paid stays paid.

@@ -23,6 +23,8 @@ export default function BookingModal({ unit, booking, floating, units = [], grou
   const [comments, setComments] = useState(booking?.comments || '');
   const [checkoutNotes, setCheckoutNotes] = useState(booking?.checkoutNotes || '');
   const [recommendedBy, setRecommendedBy] = useState(booking?.recommendedBy || '');
+  const [arrivalTime, setArrivalTime] = useState(booking?.arrivalTime || '');
+  const [guestCount, setGuestCount] = useState(booking?.guestCount ? String(booking.guestCount) : '');
   const [allocateUnitId, setAllocateUnitId] = useState('');
   const [moveUnitId, setMoveUnitId] = useState(booking?.unitId || ''); // reassign an allocated booking to another unit
   const [groupId, setGroupId] = useState(booking?.pricingGroupId || '');
@@ -138,6 +140,8 @@ export default function BookingModal({ unit, booking, floating, units = [], grou
       guestPhone: guestPhone.trim() || null,
       checkoutNotes: checkoutNotes.trim() || null,
       recommendedBy: recommendedBy.trim() || null,
+      arrivalTime: arrivalTime || null,
+      guestCount: guestCount === '' ? null : Number(guestCount),
       paymentStatus,
       quotedCents: effQuotedCents,
       amountPaidCents: paymentStatus === 'partial' ? paidCents : null,
@@ -379,6 +383,16 @@ export default function BookingModal({ unit, booking, floating, units = [], grou
             {editing && booking.guestbookAt && !gbLinked && (
               <div className="bm-note">Guestbook filled in, but the phone didn’t match Airbnb’s, so it isn’t linked to their account yet.{' '}
                 <button type="button" className="mini" disabled={busy} onClick={linkGuestbook}>Link account</button></div>
+            )}
+            <div className="bm-grid2">
+              <label>Expected arrival<input type="time" value={arrivalTime} onChange={(e) => setArrivalTime(e.target.value)} /></label>
+              <label>People staying<input type="number" min="1" max="99" value={guestCount} onChange={(e) => setGuestCount(e.target.value)} placeholder="e.g. 2" /></label>
+            </div>
+            {editing && booking.securityNotifiedAt && (
+              <div className="bm-note">🛡️ Security guard: {booking.securityNoticeStatus === 'sent'
+                ? `told about this arrival at ${new Date(booking.securityNotifiedAt).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' })}`
+                : booking.securityNoticeStatus === 'too_late' ? 'not told (it was past the arrival time)'
+                : `not told: ${String(booking.securityNoticeStatus || '').replace(/^failed: /, '')}`}</div>
             )}
             <div className="bm-grid2">
               <label>Referred by<input value={recommendedBy} onChange={(e) => setRecommendedBy(e.target.value)} placeholder="Who recommended them" /></label>

@@ -84,6 +84,9 @@ router.post('/bookings/floating', async (req, res) => {
 async function guestContactFields(b) {
   const out = {};
   if ('guestPhone' in b) out.guestPhone = String(b.guestPhone || '').trim() || null;
+  // Expected arrival ("HH:MM") and party size: they time and fill the security guard's WhatsApp.
+  if ('arrivalTime' in b) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(b.arrivalTime || '').trim()); out.arrivalTime = m && +m[1] < 24 && +m[2] < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : null; }
+  if ('guestCount' in b) out.guestCount = Math.min(99, Math.max(0, Math.round(Number(b.guestCount) || 0))) || null;
   if ('guestEmail' in b) {
     out.guestEmail = String(b.guestEmail || '').trim().toLowerCase() || null;
     const acct = out.guestEmail ? await prisma.guestAccount.findUnique({ where: { email: out.guestEmail }, select: { id: true } }) : null;
@@ -224,6 +227,8 @@ router.patch('/bookings/:id', async (req, res) => {
   // Stretched past its one stored night, a day-use booking becomes an ordinary stay.
   if (booking.dayUse && Math.round(((data.checkOut || booking.checkOut) - (data.checkIn || booking.checkIn)) / 864e5) !== 1) data.dayUse = false;
   if ('cleans' in b) data.cleans = { deleteMany: {}, create: normalizeCleans(b.cleans) };
+  // Moved to another day or unit: the guard there hasn't been told yet.
+  if ((data.checkIn && data.checkIn.getTime() !== booking.checkIn.getTime()) || ('unitId' in b && b.unitId !== booking.unitId)) { data.securityNotifiedAt = null; data.securityNoticeStatus = null; }
   if ('pricingGroupId' in b) data.pricingGroupId = await validGroup(req.hostId, b.pricingGroupId);
   // Allocate a floating booking to a unit (or unassign it back to floating).
   if ('unitId' in b) {

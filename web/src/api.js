@@ -192,6 +192,7 @@ export const api = {
   adminTownshipListing: (id, data) => req('PATCH', `/admin/township/listings/${id}`, data),
   adminTownshipCredit: (hostId, amountCents, note) => req('POST', `/admin/township/hosts/${hostId}/credit`, { amountCents, note }),
   adminTownshipMonth: (id, note) => req('POST', `/admin/township/listings/${id}/month`, { note }),
+  securityTest: (id) => req('POST', `/properties/${id}/security-test`),
   saveProperty: (id, data) => req('PATCH', `/properties/${id}`, data), // { name, address, description }
   saveUnit: (id, data) => req('PATCH', `/units/${id}`, data), // { name, capacity, description }
   addPropertyPhoto: (propertyId, payload) => req('POST', `/photos/property/${propertyId}`, payload),
