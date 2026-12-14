@@ -15,6 +15,7 @@ import InvoicesView from './InvoicesView.jsx';
 import RateCardMatrix from './RateCardMatrix.jsx';
 import ListingsView from './ListingsView.jsx';
 import BoardSearch from './BoardSearch.jsx';
+import ListingFilter, { EMPTY_FILTER, applyFilter } from './ListingFilter.jsx';
 import FormsView from './FormsView.jsx';
 import HostNav from './HostNav.jsx';
 import BookingCelebration from './BookingCelebration.jsx';
@@ -58,6 +59,9 @@ export default function Main() {
 
   const [bookingCtx, setBookingCtx] = useState(null); // { unit, checkIn?, checkOut? } | { booking, unit }
   const [rates, setRates] = useState({}); // unitId -> { nights: { iso: price make-up } }
+  // Calendar listing filter (search + rooms/features), kept between visits.
+  const [listFilter, setListFilterRaw] = useState(() => { try { return { ...EMPTY_FILTER, ...JSON.parse(localStorage.getItem('ss_cal_filter') || '{}') }; } catch { return EMPTY_FILTER; } });
+  const setListFilter = (f) => { setListFilterRaw(f); try { localStorage.setItem('ss_cal_filter', JSON.stringify(f)); } catch { /* ignore */ } };
   const [panelUnit, setPanelUnit] = useState(null);
   const [drawer, setDrawer] = useState(null); // 'property' | 'booking' — the properties/bookings side panel
   const [groups, setGroups] = useState([]);
@@ -301,7 +305,8 @@ export default function Main() {
         </header>
         {syncFailed && <div className="banner sync-failed">⚠ Unable to sync — correct as at {fmtSyncTime(lastSynced)}</div>}
         {msg && !syncFailed && <div className="banner">{msg}</div>}
-        <PhoneCalendar properties={properties} onOpenUnit={(unit) => navigate(`/calendar/unit/${unit.id}`)} />
+        <div className="lf-row"><ListingFilter value={listFilter} onChange={setListFilter} shown={countUnits(applyFilter(properties, listFilter))} total={countUnits(properties)} /></div>
+        <PhoneCalendar properties={applyFilter(properties, listFilter)} onOpenUnit={(unit) => navigate(`/calendar/unit/${unit.id}`)} />
       </div>
     );
   } else if (path === '/calendar') {
@@ -309,6 +314,7 @@ export default function Main() {
       <div className="app">
         <header className="topbar">
           <span className="host">Calendar</span>
+          {hasUnits && <ListingFilter value={listFilter} onChange={setListFilter} shown={countUnits(applyFilter(properties, listFilter))} total={countUnits(properties)} />}
           {hasUnits && <BoardSearch onJump={jumpToBooking} onJumpDate={jumpToDate} />}
           <div className="spacer" />
           <button className="ghost" onClick={() => setStart(addMonths(start, -1))}>‹ month</button>
@@ -331,7 +337,7 @@ export default function Main() {
               </div>
             ) : (
               <Board
-                properties={properties}
+                properties={applyFilter(properties, listFilter)}
                 bookingsByUnit={bookingsByUnit}
                 floatingBookings={floatingBookings}
                 start={start}
@@ -510,3 +516,6 @@ export default function Main() {
     </div>
   );
 }
+
+// How many units (listings) the properties have.
+function countUnits(props) { return (props || []).reduce((n, p) => n + (p.units ? p.units.length : 0), 0); }

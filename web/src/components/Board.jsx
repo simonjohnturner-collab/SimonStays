@@ -83,6 +83,39 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
   // key `${unitId}|${iso}` -> { unitId, ds }. Click toggles; Shift-click fills a run in the row.
   const [sel, setSel] = useState(() => new Map());
   const [anchor, setAnchor] = useState(null);
+  // Dragging with the mouse along a row selects (or unselects) every night it passes.
+  const drag = useRef(null); // { unitId, from, base, adding }
+  const mouseDone = useRef(false); // the click after a mouse press is already handled
+  useEffect(() => {
+    const up = () => { drag.current = null; };
+    document.addEventListener('mouseup', up);
+    return () => document.removeEventListener('mouseup', up);
+  }, []);
+  function pressNight(e, u, ds, cov) {
+    if (e.button !== 0) return;
+    e.preventDefault(); // no text selection while dragging
+    mouseDone.current = true;
+    if (e.shiftKey) { pickNight(u, ds, true, cov); return; }
+    const k = `${u.id}|${ds}`;
+    const adding = !sel.has(k);
+    drag.current = { unitId: u.id, from: ds, base: new Map(sel), adding };
+    const next = new Map(sel);
+    if (adding) next.set(k, { unitId: u.id, ds }); else next.delete(k);
+    setSel(next); setAnchor({ unitId: u.id, ds });
+  }
+  function dragOver(u, ds, cov) {
+    const d = drag.current;
+    if (!d || d.unitId !== u.id) return;
+    const a = keys.indexOf(d.from), b = keys.indexOf(ds);
+    if (a < 0 || b < 0) return;
+    const next = new Map(d.base);
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) {
+      const k = `${u.id}|${keys[i]}`;
+      if (cov && cov[keys[i]] && cov[keys[i]].name) continue; // only free nights
+      if (d.adding) next.set(k, { unitId: u.id, ds: keys[i] }); else next.delete(k);
+    }
+    setSel(next); setAnchor({ unitId: u.id, ds });
+  }
   useEffect(() => {
     if (!sel.size) return;
     const esc = (e) => { if (e.key === 'Escape') setSel(new Map()); };
@@ -215,8 +248,14 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
       if (picked) cls.push('psel');
       return (
         <td key={key} className={cls.join(' ')}
-          onClick={(e) => (hasGuest ? onEditBooking(c.booking, c.floating ? null : u) : (u ? pickNight(u, key, e.shiftKey) : null))}
-          title={hasGuest ? cellTitle(c) : (c?.blue ? 'Checkout day · free for a new check-in\n' : '') + (nr ? priceTitle(nr) + '\n' : '') + (u ? 'Click to select (Shift-click for a run of nights), then price or book them' : '')}>
+          onMouseDown={!hasGuest && u ? (e) => pressNight(e, u, key, cov) : undefined}
+          onMouseEnter={!hasGuest && u ? () => dragOver(u, key, cov) : undefined}
+          onClick={(e) => {
+            if (hasGuest) { onEditBooking(c.booking, c.floating ? null : u); return; }
+            if (mouseDone.current) { mouseDone.current = false; return; }
+            if (u) pickNight(u, key, e.shiftKey, cov);
+          }}
+          title={hasGuest ? cellTitle(c) : (c?.blue ? 'Checkout day · free for a new check-in\n' : '') + (nr ? priceTitle(nr) + '\n' : '') + (u ? 'Click or drag to select nights (Shift-click for a run), then price or book them' : '')}>
           {i === 0 && bars}
           {nr && !c?.blue && nr.cents != null && (
             <span className={`cell-price${nr.overridden ? ' ovr' : ''}`}>{shortR(nr.cents)}{!nr.overridden && nr.bubblePercent > 0 ? <i className="trend up">↗</i> : !nr.overridden && nr.bubblePercent < 0 ? <i className="trend down">↘</i> : null}</span>
@@ -226,14 +265,14 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
     });
   }
   // Select / unselect a free night; Shift-click selects every night from the last one picked in that row.
-  function pickNight(u, ds, shift) {
+  function pickNight(u, ds, shift, cov) {
     setSel((prev) => {
       const next = new Map(prev);
       const k = `${u.id}|${ds}`;
       if (shift && anchor && anchor.unitId === u.id && anchor.ds !== ds) {
         const a = keys.indexOf(anchor.ds), b = keys.indexOf(ds);
         if (a >= 0 && b >= 0) {
-          for (let i = Math.min(a, b); i <= Math.max(a, b); i++) next.set(`${u.id}|${keys[i]}`, { unitId: u.id, ds: keys[i] });
+          for (let i = Math.min(a, b); i <= Math.max(a, b); i++) { if (cov && cov[keys[i]] && cov[keys[i]].name) continue; next.set(`${u.id}|${keys[i]}`, { unitId: u.id, ds: keys[i] }); }
           return next;
         }
       }
@@ -339,7 +378,7 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
         <span><i className="sw bar-end-sw late">🧹</i> late checkout</span>
         <span><i className="sw red-text">Aa</i> unpaid</span>
         <span>⏳ awaiting payment</span>
-        <span><span className="cell-price static">R1 450</span> SimonStays nightly price <span className="cell-price ovr static">R1 200</span> price you set <span className="muted">(↗ ↘ bubble surge or drop; click empty nights to price or book them)</span></span>
+        <span><span className="cell-price static">R1 450</span> SimonStays nightly price <span className="cell-price ovr static">R1 200</span> price you set <span className="muted">(↗ ↘ bubble surge or drop; click or drag across empty nights to price or book them)</span></span>
         <span><b className="src-tag src-airbnb static">A</b> Airbnb <b className="src-tag src-website static">SS</b> SimonStays <b className="src-tag src-manual static">D</b> direct</span>
       </div>
       {sel.size > 0 && (
