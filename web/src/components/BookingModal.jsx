@@ -5,7 +5,7 @@ import { GuestRatingChip } from './RatingsView.jsx';
 import StatementModal from './StatementModal.jsx';
 import CleanerSelect from './CleanerSelect.jsx';
 
-export default function BookingModal({ unit, booking, floating, units = [], groups = [], cleaners = [], onClose, onSaved, onInvoice, onMessage }) {
+export default function BookingModal({ unit, booking, floating, defaultCheckIn = '', defaultCheckOut = '', defaults = null, units = [], groups = [], cleaners = [], onClose, onSaved, onInvoice, onMessage }) {
   const editing = !!booking;
   const isFloating = floating || (editing && !booking.unitId);
   const [guestRating, setGuestRating] = useState(undefined);
@@ -14,25 +14,25 @@ export default function BookingModal({ unit, booking, floating, units = [], grou
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const [guestName, setGuestName] = useState(booking?.guestName || '');
+  const [guestName, setGuestName] = useState(booking?.guestName || defaults?.guestName || '');
   const [guestEmail, setGuestEmail] = useState(booking?.guestEmail || '');
-  const [guestPhone, setGuestPhone] = useState(booking?.guestPhone || '');
-  const [checkIn, setCheckIn] = useState(booking?.checkIn?.slice(0, 10) || '');
-  const [checkOut, setCheckOut] = useState(booking?.checkOut?.slice(0, 10) || '');
+  const [guestPhone, setGuestPhone] = useState(booking?.guestPhone || defaults?.guestPhone || '');
+  const [checkIn, setCheckIn] = useState(booking?.checkIn?.slice(0, 10) || defaultCheckIn);
+  const [checkOut, setCheckOut] = useState(booking?.checkOut?.slice(0, 10) || defaultCheckOut);
   const [cleaner, setCleaner] = useState(booking?.cleaner || '');
   const [comments, setComments] = useState(booking?.comments || '');
   const [checkoutNotes, setCheckoutNotes] = useState(booking?.checkoutNotes || '');
   const [recommendedBy, setRecommendedBy] = useState(booking?.recommendedBy || '');
   const [arrivalTime, setArrivalTime] = useState(booking?.arrivalTime || '');
-  const [guestCount, setGuestCount] = useState(booking?.guestCount ? String(booking.guestCount) : '');
+  const [guestCount, setGuestCount] = useState(booking?.guestCount ? String(booking.guestCount) : (defaults?.guestCount || ''));
   const [allocateUnitId, setAllocateUnitId] = useState('');
   const [moveUnitId, setMoveUnitId] = useState(booking?.unitId || ''); // reassign an allocated booking to another unit
   const [groupId, setGroupId] = useState(booking?.pricingGroupId || '');
 
   // Payment: paid / partial / unpaid, plus the quoted amount and what's been paid.
-  const [paymentStatus, setPaymentStatus] = useState(booking?.paymentStatus || (booking?.paid ? 'paid' : 'unpaid'));
+  const [paymentStatus, setPaymentStatus] = useState(booking?.paymentStatus || (booking?.paid ? 'paid' : (defaults?.paymentStatus || 'unpaid')));
   // Kept as text (the inputs' value) — centsToRand returns a number, and .trim() below needs a string.
-  const [quoted, setQuoted] = useState(booking?.quotedCents != null ? centsToRand(booking.quotedCents).toFixed(2) : '');
+  const [quoted, setQuoted] = useState(booking?.quotedCents != null ? centsToRand(booking.quotedCents).toFixed(2) : (defaults?.quoted || ''));
   const [amountPaid, setAmountPaid] = useState(booking?.amountPaidCents != null ? centsToRand(booking.amountPaidCents).toFixed(2) : '');
 
   const [earlyCheckIn, setEarlyCheckIn] = useState(booking?.earlyCheckIn || false);

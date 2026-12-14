@@ -24,6 +24,65 @@ router.post('/', async (req, res) => {
   res.status(201).json({ unit });
 });
 
+// GET /units/rates?from=YYYY-MM-DD&to=YYYY-MM-DD (to inclusive) — the main
+// calendar's nightly prices for every unit of this host, as the SimonStays
+// website charges them, with how each is made up:
+//   base (nightly, or the weekend rate on Fri/Sat) + seasonal flex %, then the
+//   pricing bubble's surge (+) or drop (−) %; a manual price for a night
+//   replaces all of that (no flex, no bubble), as in pricing.quote.
+// { rates: { unitId: { bubbleName, weekly, monthly, nights: { iso: n } } } } where
+// n = { cents, baseCents, weekend, flexPercent, seasonalCents, bubblePercent, bubbleCents, overridden }.
+router.get('/rates', async (req, res, next) => {
+  try {
+    const { effectiveNightly } = require('../utils/pricing');
+    const { bubbleAdjustments } = require('../utils/bubbles');
+    const { dateOnly } = require('../utils/ical');
+    const okDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+    if (!okDate(req.query.from) || !okDate(req.query.to)) return res.status(400).json({ error: 'from_and_to_required' });
+    const from = String(req.query.from), to = String(req.query.to);
+    const DAY = 864e5, t0 = Date.parse(`${from}T12:00:00Z`), t1 = Date.parse(`${to}T12:00:00Z`);
+    if (!(t1 >= t0) || (t1 - t0) / DAY > 120) return res.status(400).json({ error: 'bad_range' });
+    const dayAfter = new Date(t1 + DAY).toISOString().slice(0, 10);
+
+    const units = await prisma.unit.findMany({ where: { property: { hostId: req.hostId } }, include: { pricingGroup: true } });
+    const ids = units.map((u) => u.id);
+    const rows = ids.length ? await prisma.nightPrice.findMany({ where: { unitId: { in: ids }, date: { gte: dateOnly(from), lte: dateOnly(to) } } }) : [];
+    const ovBy = {};
+    rows.forEach((r) => { (ovBy[r.unitId] = ovBy[r.unitId] || {})[r.date.toISOString().slice(0, 10)] = r.priceCents; });
+    // A bubble's changes are the same for all of one host's units in it: work them out once.
+    const members = ids.length ? await prisma.bubbleMember.findMany({ where: { unitId: { in: ids } }, select: { unitId: true, bubbleId: true } }) : [];
+    const bubbleOf = Object.fromEntries(members.map((m) => [m.unitId, m.bubbleId]));
+    const bubbleMemo = {};
+
+    const rates = {};
+    for (const u of units) {
+      const rc = u.pricingGroup;
+      if (!rc) continue;
+      let bub = null;
+      const bid = bubbleOf[u.id];
+      if (bid) {
+        if (!(bid in bubbleMemo)) bubbleMemo[bid] = await bubbleAdjustments(u.id, from, dayAfter).catch(() => null);
+        bub = bubbleMemo[bid];
+      }
+      const ov = ovBy[u.id] || {};
+      const nights = {};
+      for (let t = t0; t <= t1; t += DAY) {
+        const iso = new Date(t).toISOString().slice(0, 10);
+        const e = effectiveNightly(rc, new Date(t), ov);
+        const bp = !e.overridden && bub && Number(bub.percents[iso]) ? Number(bub.percents[iso]) : 0;
+        const cents = bp ? Math.round(e.cents * (1 + bp / 100)) : e.cents;
+        nights[iso] = {
+          cents, baseCents: e.baseCents, weekend: e.weekend, overridden: e.overridden,
+          flexPercent: e.flexPercent || 0, seasonalCents: e.cents - e.baseCents,
+          bubblePercent: bp, bubbleCents: cents - e.cents,
+        };
+      }
+      rates[u.id] = { bubbleName: bub ? bub.bubbleName : null, weekly: rc.weeklyDiscountPercent || 0, monthly: rc.monthlyDiscountPercent || 0, nights };
+    }
+    res.json({ rates });
+  } catch (e) { next(e); }
+});
+
 // GET /units/:id — one unit with channels + feed URL.
 router.get('/:id', requireOwnedUnit, async (req, res) => {
   res.json({ unit: withFeedUrl(req.unit, req) });

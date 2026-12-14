@@ -147,6 +147,8 @@ export const api = {
   cleaningDay: (date) => req('GET', `/cleaners/day${date ? `?date=${date}` : ''}`),
   unitBookings: (id, from, to) => req('GET', `/units/${id}/bookings?from=${from}&to=${to}`),
   getNightRates: (id, from, to) => req('GET', `/units/${id}/night-rates?from=${from}&to=${to}`),
+  // Every unit's nightly website price for the main calendar, with its make-up.
+  calendarRates: (from, to) => req('GET', `/units/rates?from=${from}&to=${to}`),
   setNightPrices: (id, dates, priceCents) => req('PUT', `/units/${id}/night-prices`, { dates, priceCents }),
   syncUnit: (id) => req('POST', `/units/${id}/sync`),
   setCalendar: (id, importUrl) => req('PUT', `/units/${id}/calendar`, { importUrl }),

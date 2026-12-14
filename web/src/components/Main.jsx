@@ -56,7 +56,8 @@ export default function Main() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
 
-  const [bookingCtx, setBookingCtx] = useState(null); // { unit } | { booking, unit }
+  const [bookingCtx, setBookingCtx] = useState(null); // { unit, checkIn?, checkOut? } | { booking, unit }
+  const [rates, setRates] = useState({}); // unitId -> { nights: { iso: price make-up } }
   const [panelUnit, setPanelUnit] = useState(null);
   const [drawer, setDrawer] = useState(null); // 'property' | 'booking' — the properties/bookings side panel
   const [groups, setGroups] = useState([]);
@@ -107,6 +108,8 @@ export default function Main() {
   // succeeded — a dropped connection must never blank out the table.
   const loadBookings = useCallback(async (props) => {
     const units = props.flatMap((p) => p.units.map((u) => ({ ...u, propertyName: p.name })));
+    // Nightly prices for the board (they move with bookings, through the bubbles).
+    api.calendarRates(from, ymd(addDays(start, WINDOW_DAYS - 1))).then((r) => setRates(r.rates || {})).catch(() => {});
     try {
       const [entries, f] = await Promise.all([
         Promise.all(units.map(async (u) => { const r = await api.unitBookings(u.id, from, to); return [u.id, r.bookings]; })),
@@ -334,8 +337,15 @@ export default function Main() {
                 start={start}
                 days={WINDOW_DAYS}
                 focus={focus}
-                onNewBooking={(unit) => setBookingCtx({ unit })}
+                onNewBooking={(unit, dates) => setBookingCtx({ unit, ...(dates || {}) })}
                 onEditBooking={(booking, unit) => setBookingCtx({ booking, unit })}
+                rates={rates}
+                onBooked={() => loadBookings(properties)}
+                onSetPrices={async (groups, cents) => {
+                  for (const g of groups) await api.setNightPrices(g.unitId, g.dates, cents);
+                  const r = await api.calendarRates(from, ymd(addDays(start, WINDOW_DAYS - 1)));
+                  setRates(r.rates || {});
+                }}
                 onOpenUnit={(unit) => navigate(`/calendar/unit/${unit.id}`)}
                 onAddUnit={addUnit}
                 cleaners={cleaners}
@@ -448,6 +458,9 @@ export default function Main() {
           unit={bookingCtx.unit || null}
           booking={bookingCtx.booking}
           floating={bookingCtx.floating}
+          defaultCheckIn={bookingCtx.checkIn || ''}
+          defaultCheckOut={bookingCtx.checkOut || ''}
+          defaults={bookingCtx.booking ? null : bookingCtx}
           units={allUnits}
           groups={groups}
           cleaners={cleaners}

@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { range, ymd, weekday, dayMonth, isWeekend, today } from '../dates.js';
 import CleanerSelect from './CleanerSelect.jsx';
+import { api } from '../api.js';
 
 // Where a booking came from, as a small letter in the block's top-left corner.
 const SOURCE_TAG = {
@@ -76,8 +77,18 @@ function stayBars(bookings, keys) {
   return out;
 }
 
-export default function Board({ properties, bookingsByUnit, floatingBookings = [], start, days, focus, onNewBooking, onEditBooking, onOpenUnit, onAddUnit, cleaners = [], onSetCleaner }) {
+export default function Board({ properties, bookingsByUnit, floatingBookings = [], start, days, focus, onNewBooking, onEditBooking, onOpenUnit, onAddUnit, cleaners = [], onSetCleaner, rates = {}, onSetPrices, onBooked }) {
   const dates = useMemo(() => range(start, days), [start, days]);
+  // Selected empty nights, for their price make-up and setting a price:
+  // key `${unitId}|${iso}` -> { unitId, ds }. Click toggles; Shift-click fills a run in the row.
+  const [sel, setSel] = useState(() => new Map());
+  const [anchor, setAnchor] = useState(null);
+  useEffect(() => {
+    if (!sel.size) return;
+    const esc = (e) => { if (e.key === 'Escape') setSel(new Map()); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [sel.size]);
   // The quick cleaner picker, opened from a bar's broom end: { booking, x, y, value }.
   const [pick, setPick] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -199,15 +210,39 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
       if (isWeekend(d)) cls.push('weekend');
       if (key === TODAY) cls.push('today');
       if (c?.early) cls.push('early');
+      const nr = u && !hasGuest ? rates[u.id]?.nights?.[key] : null;
+      const picked = u && sel.has(`${u.id}|${key}`);
+      if (picked) cls.push('psel');
       return (
         <td key={key} className={cls.join(' ')}
-          onClick={() => (hasGuest ? onEditBooking(c.booking, c.floating ? null : u) : (u ? onNewBooking(u) : null))}
-          title={hasGuest ? cellTitle(c) : c?.blue ? 'Checkout day · free for a new check-in' : (u ? 'Click to add a booking' : '')}>
+          onClick={(e) => (hasGuest ? onEditBooking(c.booking, c.floating ? null : u) : (u ? pickNight(u, key, e.shiftKey) : null))}
+          title={hasGuest ? cellTitle(c) : (c?.blue ? 'Checkout day · free for a new check-in\n' : '') + (nr ? priceTitle(nr) + '\n' : '') + (u ? 'Click to select (Shift-click for a run of nights), then price or book them' : '')}>
           {i === 0 && bars}
+          {nr && !c?.blue && nr.cents != null && (
+            <span className={`cell-price${nr.overridden ? ' ovr' : ''}`}>{shortR(nr.cents)}{!nr.overridden && nr.bubblePercent > 0 ? <i className="trend up">↗</i> : !nr.overridden && nr.bubblePercent < 0 ? <i className="trend down">↘</i> : null}</span>
+          )}
         </td>
       );
     });
   }
+  // Select / unselect a free night; Shift-click selects every night from the last one picked in that row.
+  function pickNight(u, ds, shift) {
+    setSel((prev) => {
+      const next = new Map(prev);
+      const k = `${u.id}|${ds}`;
+      if (shift && anchor && anchor.unitId === u.id && anchor.ds !== ds) {
+        const a = keys.indexOf(anchor.ds), b = keys.indexOf(ds);
+        if (a >= 0 && b >= 0) {
+          for (let i = Math.min(a, b); i <= Math.max(a, b); i++) next.set(`${u.id}|${keys[i]}`, { unitId: u.id, ds: keys[i] });
+          return next;
+        }
+      }
+      if (next.has(k)) next.delete(k); else next.set(k, { unitId: u.id, ds });
+      return next;
+    });
+    setAnchor({ unitId: u.id, ds });
+  }
+
   // Include properties with no units as a placeholder row, so adding one is visible.
   const rows = properties.flatMap((p) =>
     p.units.length
@@ -304,8 +339,14 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
         <span><i className="sw bar-end-sw late">🧹</i> late checkout</span>
         <span><i className="sw red-text">Aa</i> unpaid</span>
         <span>⏳ awaiting payment</span>
+        <span><span className="cell-price static">R1 450</span> SimonStays nightly price <span className="cell-price ovr static">R1 200</span> price you set <span className="muted">(↗ ↘ bubble surge or drop; click empty nights to price or book them)</span></span>
         <span><b className="src-tag src-airbnb static">A</b> Airbnb <b className="src-tag src-website static">SS</b> SimonStays <b className="src-tag src-manual static">D</b> direct</span>
       </div>
+      {sel.size > 0 && (
+        <SelectionPanel sel={sel} rows={rows} rates={rates} onSetPrices={onSetPrices} onBooked={onBooked}
+          onClear={() => setSel(new Map())}
+          onNewBooking={(u, dates) => { setSel(new Map()); onNewBooking(u, dates); }} />
+      )}
       {pick && (
         <div className="cleaner-pop" style={{ left: pick.x, top: pick.y }}>
           <b>Checkout cleaner</b>
@@ -319,6 +360,193 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// "R1 450": whole rand, spaced thousands, for the small price in a cell.
+function shortR(cents) { return 'R' + String(Math.round((cents || 0) / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009'); }
+function moneyR(cents) { return (cents < 0 ? '−' : '') + 'R' + String(Math.abs(Math.round((cents || 0) / 100))).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+function pct(p) { return `${p > 0 ? '+' : '−'}${Math.abs(p)}%`; }
+
+function priceTitle(n) {
+  if (n.overridden) return `SimonStays price: ${moneyR(n.cents)} (price you set)`;
+  const parts = [`base ${moneyR(n.baseCents)}${n.weekend ? ' (weekend)' : ''}`];
+  if (n.flexPercent) parts.push(`seasonal ${pct(n.flexPercent)}`);
+  if (n.bubblePercent) parts.push(`bubble ${pct(n.bubblePercent)}`);
+  return `SimonStays price: ${moneyR(n.cents)} = ${parts.join(', ')}`;
+}
+
+// The selected nights in one panel with two tabs:
+//   Price: what each night costs on SimonStays and why; set a price, or go back to the rate card.
+//   Book:  a quick booking for exactly those nights (one unit, back to back).
+// Nothing is booked unless "Create booking" is pressed. The last tab used is remembered.
+const TAB_KEY = 'ss_nights_tab';
+function SelectionPanel({ sel, rows, rates, onSetPrices, onClear, onNewBooking, onBooked }) {
+  const [tab, setTabRaw] = useState(() => { try { return localStorage.getItem(TAB_KEY) === 'book' ? 'book' : 'price'; } catch { return 'price'; } });
+  const setTab = (t) => { setTabRaw(t); try { localStorage.setItem(TAB_KEY, t); } catch { /* ignore */ } };
+  const [price, setPrice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null); // { text, kind }
+  const [guest, setGuest] = useState({ guestName: '', guestPhone: '', guestCount: '', paymentStatus: 'unpaid', quoted: '' });
+  const [calc, setCalc] = useState(null); // rate-card total for the stay, from the server
+  const wide = typeof window !== 'undefined' && window.innerWidth > 760; // no jumping keyboard on phones
+
+  const order = new Map(rows.map((u, i) => [u.id, i]));
+  const unitOf = new Map(rows.map((u) => [u.id, u]));
+  const picked = [...sel.values()].sort((a, b) => (order.get(a.unitId) - order.get(b.unitId)) || (a.ds < b.ds ? -1 : a.ds > b.ds ? 1 : 0));
+  const lines = picked.map((p) => ({ ...p, u: unitOf.get(p.unitId), n: rates[p.unitId]?.nights?.[p.ds] || null }));
+  const total = lines.reduce((t, l) => t + (l.n ? l.n.cents : 0), 0);
+  const anySet = lines.some((l) => l.n && l.n.overridden);
+  const unitIds = [...new Set(picked.map((p) => p.unitId))];
+  const groups = unitIds.map((id) => ({ unitId: id, dates: picked.filter((p) => p.unitId === id).map((p) => p.ds) }));
+  const nextDay = (d) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+  // One unit and back-to-back nights: those nights can be booked.
+  let stay = null;
+  if (unitIds.length === 1) {
+    const ds = groups[0].dates;
+    if (ds.every((d, i) => i === 0 || nextDay(ds[i - 1]) === d)) stay = { unit: unitOf.get(unitIds[0]), checkIn: ds[0], checkOut: nextDay(ds[ds.length - 1]) };
+  }
+  const day = (ds) => new Date(ds + 'T12:00:00Z').toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const weekly = Math.max(0, ...unitIds.map((id) => rates[id]?.weekly || 0));
+  const monthly = Math.max(0, ...unitIds.map((id) => rates[id]?.monthly || 0));
+  const stayKey = stay ? `${stay.unit?.id}|${stay.checkIn}|${stay.checkOut}` : '';
+
+  // The rate-card quote for the stay (as the full booking form shows it).
+  useEffect(() => {
+    setCalc(null);
+    if (!stay || !stay.unit) return;
+    let off = false;
+    const t = setTimeout(() => {
+      api.quoteUnit(stay.unit.id, { checkIn: stay.checkIn, checkOut: stay.checkOut, cleans: 1 })
+        .then((r) => { if (!off) setCalc(r.quote ? r.quote.totalCents : null); }).catch(() => {});
+    }, 250);
+    return () => { off = true; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stayKey]);
+
+  const rand = (v) => { const n = Number(String(v).replace(/[^\d.]/g, '')); return String(v).trim() && n >= 0 ? Math.round(n * 100) : null; };
+
+  async function applyPrice(clear) {
+    let cents = null;
+    if (!clear) {
+      cents = rand(price);
+      if (!(cents > 0)) { setMsg({ text: 'Type the price per night first.', kind: 'err' }); return; }
+    }
+    setBusy(true); setMsg(null);
+    try {
+      await onSetPrices(groups, cents);
+      setPrice('');
+      setMsg({ text: clear ? '✓ Back on the rate card.' : `✓ ${moneyR(cents)} a night set for ${lines.length} night${lines.length === 1 ? '' : 's'}.`, kind: 'ok' });
+    } catch (e) { setMsg({ text: 'Could not save: ' + ((e.data && e.data.message) || e.message), kind: 'err' }); }
+    finally { setBusy(false); }
+  }
+
+  const g = (k) => (e) => setGuest({ ...guest, [k]: e.target.value });
+  const quotedCents = rand(guest.quoted) != null ? rand(guest.quoted) : calc;
+  const bookingPayload = () => ({
+    checkIn: stay.checkIn, checkOut: stay.checkOut,
+    guestName: guest.guestName.trim() || null,
+    guestPhone: guest.guestPhone.trim() || null,
+    guestCount: guest.guestCount === '' ? null : Number(guest.guestCount),
+    paymentStatus: guest.paymentStatus,
+    quotedCents: quotedCents != null ? quotedCents : null,
+  });
+  async function book() {
+    if (!guest.guestName.trim()) { setMsg({ text: 'Add the guest’s name first.', kind: 'err' }); return; }
+    setBusy(true); setMsg(null);
+    try {
+      await api.createBooking(stay.unit.id, bookingPayload());
+      onBooked && onBooked();
+      onClear();
+    } catch (e) {
+      setMsg({ text: e.status === 409 ? '⛔ Those nights clash with another booking on this unit.' : 'Could not book: ' + ((e.data && e.data.message) || e.message), kind: 'err' });
+    } finally { setBusy(false); }
+  }
+
+  const head = stay
+    ? <><b>{stay.unit ? `${stay.unit.propertyName} · ${stay.unit.name}` : ''}</b><span className="muted">{day(stay.checkIn)} → {day(stay.checkOut)}</span></>
+    : <b>{lines.length} night{lines.length === 1 ? '' : 's'}{unitIds.length > 1 ? ` · ${unitIds.length} units` : ''}</b>;
+
+  return (
+    <div className="price-panel" role="dialog" aria-label="Selected nights">
+      <div className="pp-head">
+        <div className="pp-title">{head}</div>
+        <span className="pp-total" title="SimonStays price for these nights">{lines.length} night{lines.length === 1 ? '' : 's'} · {moneyR(total)}</span>
+        <button type="button" className="pp-x" onClick={onClear} aria-label="Clear selection" title="Clear selection (Esc)">×</button>
+      </div>
+      <div className="pp-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'price'} className={tab === 'price' ? 'on' : ''} onClick={() => { setTab('price'); setMsg(null); }}>💰 Price</button>
+        <button type="button" role="tab" aria-selected={tab === 'book'} className={tab === 'book' ? 'on' : ''} onClick={() => { setTab('book'); setMsg(null); }}>📅 Book</button>
+      </div>
+
+      {tab === 'price' ? (
+        <>
+          <div className="pp-scroll">
+            <table className="pp-table">
+              <thead><tr>{unitIds.length > 1 && <th>Unit</th>}<th>Night</th><th className="num">Base</th><th className="num">Seasonal</th><th className="num">Bubble</th><th className="num">Price</th></tr></thead>
+              <tbody>
+                {lines.map((l) => (
+                  <tr key={l.unitId + l.ds} className={l.n && l.n.overridden ? 'ovr' : ''}>
+                    {unitIds.length > 1 && <td>{l.u ? `${l.u.propertyName} · ${l.u.name}` : ''}</td>}
+                    <td>{day(l.ds)}</td>
+                    {!l.n ? <td className="num muted" colSpan={4}>No rate card for this unit</td>
+                      : l.n.overridden ? <><td className="num muted" colSpan={3}>Price you set</td><td className="num"><b>{moneyR(l.n.cents)}</b></td></>
+                      : <>
+                        <td className="num">{moneyR(l.n.baseCents)}{l.n.weekend ? <span className="muted"> wknd</span> : null}</td>
+                        <td className="num">{l.n.flexPercent ? <>{pct(l.n.flexPercent)} <span className="muted">{moneyR(l.n.seasonalCents)}</span></> : <span className="muted">—</span>}</td>
+                        <td className={`num${l.n.bubblePercent > 0 ? ' up' : l.n.bubblePercent < 0 ? ' down' : ''}`}>{l.n.bubblePercent ? <>{pct(l.n.bubblePercent)} <span className="muted">{moneyR(l.n.bubbleCents)}</span></> : <span className="muted">—</span>}</td>
+                        <td className="num"><b>{moneyR(l.n.cents)}</b></td>
+                      </>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted small pp-note">
+            SimonStays website prices (Airbnb’s are set on Airbnb).
+            {(weekly || monthly) ? ` Stays of 7+ nights get ${weekly}% off${monthly ? `, 28+ nights ${monthly}% off` : ''}, on the whole stay.` : ''}
+            {' '}A price you set replaces the base, seasonal and bubble changes for that night.
+          </p>
+          <div className="pp-actions">
+            <label className="pp-price">New price per night
+              <span className="pp-rand"><i>R</i><input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="1 200"
+                onKeyDown={(e) => { if (e.key === 'Enter') applyPrice(false); }} disabled={busy} autoFocus={wide} /></span>
+            </label>
+            <button type="button" disabled={busy} onClick={() => applyPrice(false)}>{busy ? 'Saving…' : 'Set price'}</button>
+            {anySet && <button type="button" className="secondary" disabled={busy} onClick={() => applyPrice(true)}>Use rate card again</button>}
+          </div>
+        </>
+      ) : !stay ? (
+        <div className="pp-empty">To book, select <b>back-to-back nights on one unit</b>. Then the guest’s details go here.</div>
+      ) : (
+        <>
+          <div className="pp-book">
+            <label className="pp-wide">Guest name<input value={guest.guestName} onChange={g('guestName')} placeholder="Who’s staying" autoFocus={wide} disabled={busy} /></label>
+            <label>Phone<input type="tel" value={guest.guestPhone} onChange={g('guestPhone')} placeholder="WhatsApp number" disabled={busy} /></label>
+            <label>People<input type="number" min="1" max="99" value={guest.guestCount} onChange={g('guestCount')} placeholder="2" disabled={busy} /></label>
+            <label>Quote
+              <span className="pp-rand"><i>R</i><input inputMode="decimal" value={guest.quoted} onChange={g('quoted')} placeholder={calc != null ? String(Math.round(calc / 100)) : '…'} disabled={busy} /></span>
+            </label>
+            <label>Payment
+              <select value={guest.paymentStatus} onChange={g('paymentStatus')} disabled={busy}>
+                <option value="unpaid">Not paid yet</option>
+                <option value="paid">Paid</option>
+              </select>
+            </label>
+          </div>
+          <p className="muted small pp-note">
+            {calc != null ? <>Rate card for the stay: <b>{moneyR(calc)}</b> (cleaning and deposit included). Leave Quote empty to use it. </> : null}
+            Cleaner, requests and extras: use <b>More details</b>.
+          </p>
+          <div className="pp-actions">
+            <button type="button" disabled={busy} onClick={book}>{busy ? 'Booking…' : 'Create booking'}</button>
+            <button type="button" className="secondary" disabled={busy}
+              onClick={() => onNewBooking(stay.unit, { checkIn: stay.checkIn, checkOut: stay.checkOut, guestName: guest.guestName, guestPhone: guest.guestPhone, guestCount: guest.guestCount, quoted: guest.quoted, paymentStatus: guest.paymentStatus })}>More details…</button>
+          </div>
+        </>
+      )}
+      {msg && <div className={`small pp-msg ${msg.kind}`}>{msg.text}</div>}
     </div>
   );
 }

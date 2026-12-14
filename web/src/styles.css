@@ -1848,3 +1848,59 @@ td.cell.bars-host { overflow: visible; }
   .notif-panel, .notif-toast { position: fixed; top: 58px; left: 8px; right: 8px; width: auto; max-width: none; }
   .notif-panel { max-height: calc(100vh - 70px); }
 }
+
+/* --- Board: nightly prices in free cells, selecting nights, the price panel --- */
+td.cell .cell-price { position: absolute; left: 0; right: 0; bottom: 3px; font-size: 10px; line-height: 1; color: #8a929c; pointer-events: none; }
+td.cell .cell-price.ovr { color: var(--ink); font-weight: 700; }
+td.cell .cell-price .trend { font-style: normal; margin-left: 1px; }
+.cell-price .trend.up { color: #b45309; }
+.cell-price .trend.down { color: #2563eb; }
+.cell-price.static { position: static; font-size: 11px; color: #8a929c; }
+.cell-price.static.ovr { color: var(--ink); font-weight: 700; }
+td.cell.psel { background: #e3f3e8; box-shadow: inset 0 0 0 2px var(--green); }
+.price-panel { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(760px, calc(100vw - 20px)); max-height: 62vh; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0,0,0,.22); z-index: 80; }
+.pp-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.pp-total { margin-left: auto; font-weight: 700; }
+.pp-x { background: none; border: 0; font-size: 22px; line-height: 1; padding: 0 4px; width: auto; color: var(--muted); cursor: pointer; }
+.pp-scroll { overflow: auto; flex: 1 1 auto; }
+.pp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.pp-table th, .pp-table td { padding: 5px 10px; border-bottom: 1px solid #f0f2f5; text-align: left; white-space: nowrap; }
+.pp-table th { position: sticky; top: 0; background: #fafbfc; font-weight: 600; color: var(--muted); }
+.pp-table .num { text-align: right; }
+.pp-table td.up { color: #b45309; }
+.pp-table td.down { color: #2563eb; }
+.pp-table tr.ovr td { background: #fbfaf3; }
+.pp-note { margin: 6px 14px 0; }
+.pp-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 10px 14px 12px; }
+.pp-actions button { width: auto; }
+.pp-price { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 2px; }
+.pp-price input { width: 130px; }
+.pp-msg { padding: 0 14px 10px; color: var(--green-d); }
+@media (max-width: 760px) {
+  .price-panel { bottom: 0; width: 100vw; border-radius: 12px 12px 0 0; max-height: 70vh; }
+}
+
+/* Selected-nights panel: header, Price / Book tabs, the quick booking form */
+.pp-title { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pp-title b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-title .muted { font-size: 12px; }
+.pp-head .pp-total { font-size: 13px; white-space: nowrap; }
+.pp-tabs { display: flex; gap: 4px; margin: 10px 14px 4px; padding: 3px; background: #f1f3f2; border-radius: 10px; }
+.pp-tabs button { flex: 1; width: auto; background: none; border: 0; color: var(--muted); font-weight: 600; padding: 7px 10px; border-radius: 8px; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+.pp-tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.pp-tabs button:not(.on):hover { color: var(--ink); }
+.pp-empty { padding: 16px 14px 18px; color: var(--muted); font-size: 13px; }
+.pp-book { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px; padding: 8px 14px 0; }
+.pp-book label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.pp-book .pp-wide { grid-column: 1 / -1; }
+.pp-rand { position: relative; display: block; }
+.pp-rand i { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--muted); font-size: 13px; pointer-events: none; }
+.pp-rand input { padding-left: 22px; }
+.pp-msg.ok { color: var(--green-d); }
+.pp-msg.err { color: var(--red); }
+.price-panel { animation: pp-up .18s ease-out; }
+@keyframes pp-up { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (max-width: 760px) {
+  .pp-book { grid-template-columns: 1fr 1fr; }
+  @keyframes pp-up { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translate(-50%, 0); } }
+}
