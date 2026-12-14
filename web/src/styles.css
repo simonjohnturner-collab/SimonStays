@@ -1841,3 +1841,10 @@ td.cell.bars-host { overflow: visible; }
 .pw-wrap > input { padding-right: 40px; }
 .pw-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); background: none; border: 0; padding: 4px 6px; margin: 0; width: auto; cursor: pointer; font-size: 16px; line-height: 1; color: inherit; box-shadow: none; }
 .pw-eye:hover { background: none; opacity: .75; }
+
+/* Phones: the reports panel (and its pop-up) spans the screen under the top bar,
+   whatever sits beside the bell, so nothing is cut off at the left edge. */
+@media (max-width: 760px) {
+  .notif-panel, .notif-toast { position: fixed; top: 58px; left: 8px; right: 8px; width: auto; max-width: none; }
+  .notif-panel { max-height: calc(100vh - 70px); }
+}
