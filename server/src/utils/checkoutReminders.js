@@ -335,4 +335,22 @@ async function runLateChecks(now = new Date()) {
   return out;
 }
 
-module.exports = { catchUp, runInstant, runLateChecks, runDaily, runMorning, changesFor, remindForBooking, remindJob, enabled: wa.enabled, buildMessage };
+// "Send WhatsApp now" from the Cleaning tab: send this clean's message to its
+// cleaner straight away (even if she was told before), and record it like a
+// straight-away message so the 06:30 summary and the automatic sends know.
+async function sendNow(job, iso) {
+  if (!wa.enabled()) return { ok: false, reason: 'whatsapp_off' };
+  const r = await remindJob(job, iso, { force: true });
+  if (r.ok && job.hostId && job.cleaner) {
+    const who = cleanerKey(job.cleaner);
+    const where = { hostId_date_cleaner_kind: { hostId: job.hostId, date: iso, cleaner: who, kind: 'instant' } };
+    const prev = await prisma.cleanerNotice.findUnique({ where }).catch(() => null);
+    const told = [...((prev && prev.jobs) || []).filter((x) => x.key !== job.key), snap(job)];
+    await prisma.cleanerNotice.upsert({
+      where, create: { hostId: job.hostId, date: iso, cleaner: who, kind: 'instant', jobs: told }, update: { jobs: told, sentAt: new Date() },
+    }).catch((e) => console.error('[cleaner-sendnow] notice not saved', e.message));
+  }
+  return r;
+}
+
+module.exports = { catchUp, runInstant, runLateChecks, runDaily, runMorning, changesFor, remindForBooking, remindJob, sendNow, enabled: wa.enabled, buildMessage };

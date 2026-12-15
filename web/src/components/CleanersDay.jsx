@@ -41,6 +41,22 @@ export default function CleanersDay({ onClose, onOpenUnit, onOpenJob, onOpenRepo
       .catch((e) => { if (live) setErr((e.data && e.data.message) || e.message); });
     return () => { live = false; };
   }, [date, reload]);
+  // "Send WhatsApp now": this clean's message to its cleaner, straight away.
+  const [sending, setSending] = useState(null); // job key
+  const [sentNote, setSentNote] = useState({}); // job key -> { ok, text }
+  const sendNow = async (j) => {
+    const again = j.whatsapp && ['evening', 'morning', 'instant'].includes(j.whatsapp.status);
+    if (!window.confirm(`${again ? 'Send again' : 'Send'}: WhatsApp ${j.cleaner} about the ${j.label.toLowerCase()} at ${j.place} now?`)) return;
+    setSending(j.key);
+    try {
+      await api.sendJobWhatsApp(j.key);
+      setSentNote((m) => ({ ...m, [j.key]: { ok: true, text: `✓ Sent to ${j.cleaner} just now` } }));
+      setReload((n) => n + 1);
+    } catch (e) {
+      setSentNote((m) => ({ ...m, [j.key]: { ok: false, text: '⚠️ ' + ((e.data && e.data.message) || e.message) } }));
+    } finally { setSending(null); }
+  };
+
   const changeCleaner = async (j, name) => {
     setBusy(j.key);
     try { await api.setJobCleaner(j.key, name); setReload((n) => n + 1); }
@@ -110,6 +126,15 @@ export default function CleanersDay({ onClose, onOpenUnit, onOpenJob, onOpenRepo
                     onChange={(v) => { if (v || !j.cleanerIsDefault) changeCleaner(j, v); }} />
                   {busy === j.key && <span className="small">Saving…</span>}
                 </label>
+              )}
+              {!j.reportDone && j.cleaner && (
+                <div className="cd-send">
+                  <button type="button" className="mini" disabled={sending === j.key} onClick={(e) => { e.stopPropagation(); sendNow(j); }}
+                    title={`WhatsApp ${j.cleaner} this clean's details and report link now`}>
+                    {sending === j.key ? 'Sending…' : `📲 Send WhatsApp now`}
+                  </button>
+                  {sentNote[j.key] && <span className={`small ${sentNote[j.key].ok ? 'cd-wa ok' : 'cd-wa bad'}`}>{sentNote[j.key].text}</span>}
+                </div>
               )}
               </div>
             ))}

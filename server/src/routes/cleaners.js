@@ -84,6 +84,24 @@ router.put('/job/:key/cleaner', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// POST /cleaners/job/:key/whatsapp — "Send WhatsApp now": this clean's message to
+// its cleaner, straight away (also if she was already told).
+router.post('/job/:key/whatsapp', async (req, res, next) => {
+  try {
+    const jobs = require('../utils/cleaningJobs');
+    const found = await jobs.jobByKey(String(req.params.key));
+    if (!found || found.job.hostId !== req.hostId) return res.status(404).json({ error: 'not_found' });
+    const r = await require('../utils/checkoutReminders').sendNow(found.job, found.iso);
+    if (r.ok) return res.json({ ok: true, cleaner: r.cleaner });
+    const why = {
+      no_cleaner: 'Choose a cleaner first.',
+      no_phone: `${r.cleaner || 'This cleaner'} has no WhatsApp number in Service Providers (or isn’t in it: check the spelling).`,
+      whatsapp_off: 'WhatsApp isn’t set up on the server.',
+    }[r.reason] || `WhatsApp didn’t go: ${r.error || r.reason || 'unknown error'}${r.code ? ` (Twilio ${r.code})` : ''}.`;
+    res.status(400).json({ error: r.reason || 'send_failed', message: why });
+  } catch (e) { next(e); }
+});
+
 router.put('/', async (req, res) => {
   const list = Array.isArray(req.body?.cleaners) ? req.body.cleaners.map((s) => String(s).trim()).filter(Boolean) : [];
   const host = await prisma.host.update({ where: { id: req.hostId }, data: { cleaners: list }, select: { cleaners: true } });
