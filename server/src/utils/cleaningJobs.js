@@ -130,6 +130,37 @@ function instayJob(c) {
   };
 }
 
+// One unit can't have two stays ending on the same day: two checkouts for a unit
+// on one day are copies of one stay, typically a block echoed back by a second
+// channel as another guestless "Blocked". They need one clean, so keep one
+// booking and give it whatever the copies carry: the cleaner, the cleaner's
+// notes, a real guest name, late checkout, an extra mattress. The kept one is
+// the copy the host worked on (has a cleaner, then a real name, then notes),
+// else the oldest, so the clean's key (and the cleaner's link) stays put.
+const PLACEHOLDER_NAME = /^(blocked|reserved|booked|not available|airbnb( \(not available\))?|external)$/i;
+function mergeCopies(leaving) {
+  const byUnit = new Map();
+  for (const b of leaving) (byUnit.get(b.unitId) || byUnit.set(b.unitId, []).get(b.unitId)).push(b);
+  const out = [];
+  for (const list of byUnit.values()) {
+    if (list.length === 1) { out.push(list[0]); continue; }
+    const real = (b) => !!(b.guestName && b.guestName.trim() && !PLACEHOLDER_NAME.test(b.guestName.trim()));
+    const score = (b) => (b.cleaner && b.cleaner.trim() ? 4 : 0) + (real(b) ? 2 : 0) + (b.checkoutNotes && b.checkoutNotes.trim() ? 1 : 0);
+    const sorted = [...list].sort((a, b) => (score(b) - score(a)) || (new Date(a.createdAt) - new Date(b.createdAt)));
+    const keep = { ...sorted[0] };
+    const first = (f) => list.map(f).find((v) => v != null && String(v).trim() !== '');
+    keep.cleaner = (keep.cleaner && keep.cleaner.trim()) || first((b) => b.cleaner) || null;
+    keep.checkoutNotes = (keep.checkoutNotes && keep.checkoutNotes.trim()) || first((b) => b.checkoutNotes) || null;
+    if (!real(keep)) keep.guestName = (list.find(real) || keep).guestName;
+    keep.lateCheckOut = list.some((b) => b.lateCheckOut);
+    keep.extraMattress = list.some((b) => b.extraMattress);
+    keep.checkoutReminderAt = keep.checkoutReminderAt || first((b) => b.checkoutReminderAt) || null;
+    keep.mergedIds = list.map((b) => b.id).filter((id) => id !== keep.id);
+    out.push(keep);
+  }
+  return out;
+}
+
 // All cleans on `iso` (YYYY-MM-DD), for one host or (hostId null) everyone.
 async function jobsForDay(iso, { hostId = null } = {}) {
   const day = rangeOf(iso);
@@ -140,7 +171,7 @@ async function jobsForDay(iso, { hostId = null } = {}) {
     prisma.booking.findMany({ where: { AND: [...mine, { status: 'confirmed', checkIn: day, unitId: { not: null } }] }, select: { id: true, unitId: true } }),
     prisma.clean.findMany({ where: { date: day, booking: { AND: [...mine, { status: 'confirmed' }] } }, include: { booking: { include: UNIT } } }),
   ]);
-  const out = [...leaving, ...dayUse];
+  const out = [...mergeCopies(leaving), ...dayUse];
   const jobs = out.map((b) => checkoutJob(b, new Set(arriving.filter((a) => a.id !== b.id).map((a) => a.unitId))))
     .concat(cleans.map(instayJob));
   // Arrival and late-nudge state, and each clean's private link.
