@@ -1064,31 +1064,45 @@
         .then(function (r) { return r.json(); })
         .then(function (res) { if (!res || !res.id) throw new Error('submit failed'); SUBID = res.id; return SUBID; });
 
+    // Photos that didn't go, and why: shown to her, and saved with the report for Simon.
+    var failed = [];
+    var mb = function (n) { return (n / 1048576).toFixed(1) + ' MB'; };
+    var labelOf = function (fid) { var base = String(fid).split('__')[0]; var f = TEMPLATE && (TEMPLATE.fields || []).find(function (x) { return x && x.id === base; }); return f ? f.label : 'a photo'; };
     ensure.then(function (id) {
         var jobs = [];
         Object.keys(photoFiles).forEach(function (fid) { (photoFiles[fid] || []).forEach(function (file) {
           if (file._uploaded) return; // already sent on a previous attempt
+          var fail = function (why) { failed.push({ field: labelOf(fid), name: file.name || 'photo', size: file.size || 0, type: file.type || '?', why: why }); };
           jobs.push(prep(file, 1600, 0.82).then(function (p) {
-            if (!p || !p.dataBase64) return;
+            if (!p || !p.dataBase64) { fail('the phone couldn’t read this photo'); return; }
             return fetch('/public/forms/' + id + '/photos', { method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ fieldId: fid, dataBase64: p.dataBase64, contentType: p.contentType, filename: file.name }) })
-              .then(function (r) { if (r.ok) file._uploaded = true; }, function () {}); })); }); });
+              .then(function (r) {
+                if (r.ok) { file._uploaded = true; return; }
+                return r.json().catch(function () { return {}; }).then(function (d) {
+                  fail(r.status === 413 ? 'too big to send (' + mb(file.size || 0) + ')' : ((d && (d.message || d.error)) || ('server said ' + r.status)));
+                });
+              }, function () { fail('no connection while sending'); }); }, function () { fail('the phone couldn’t read this photo'); })); }); });
         return Promise.all(jobs).then(function () { return id; });
       })
       .then(function (id) {
         // Finalize: the server confirms the required room photos actually arrived.
-        return fetch('/public/forms/' + id + '/finalize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+        return fetch('/public/forms/' + id + '/finalize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uploadErrors: failed }) })
           .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); });
       })
       .then(function (res) {
+        var why = failed.length ? (' ' + failed.length + ' photo' + (failed.length === 1 ? '' : 's') + ' didn’t upload: ' +
+          failed.map(function (f) { return f.field + ' (' + f.why + ')'; }).join('; ') + '.') : '';
         if (!res.ok) {
           var miss = (res.d && res.d.missing) || [];
-          showErr(miss.length
-            ? ('These photos are required and didn’t upload — please add them and submit again: ' + miss.join(', '))
-            : ((res.d && res.d.message) || 'Please add the required photos and submit again.'));
+          showErr((miss.length
+            ? ('These photos are required and didn’t upload — please add them and submit again: ' + miss.join(', ') + '.')
+            : ((res.d && res.d.message) || 'Please add the required photos and submit again.')) + why +
+            (failed.length ? ' If it keeps happening, take a screenshot of this and WhatsApp it to Simon.' : ''));
           btn.disabled = false; btn.textContent = 'Submit clean report';
           return;
         }
+        if (failed.length) { alert('Your report is in, but' + why.replace(/^ /, ' ') + ' Please WhatsApp those photos to Simon.'); }
         clearDraft();
         document.getElementById('form').classList.add('hidden'); document.getElementById('done').classList.remove('hidden'); window.scrollTo(0, 0);
       })

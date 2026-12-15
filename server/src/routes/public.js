@@ -963,7 +963,22 @@ router.post('/forms/:id/finalize', async (req, res, next) => {
     const have = sub.photos.map((p) => p.fieldId || '');
     const hasFor = (baseId) => have.some((fid) => fid === baseId || fid.startsWith(baseId + '__'));
     const missing = reqPhotoFields.filter((f) => !hasFor(f.id)).map((f) => f.label);
-    if (missing.length) return res.status(400).json({ error: 'photos_required', message: 'Please add the required photos.', missing });
+    // Photos the phone couldn't send, and why: kept on the report (and logged), so a
+    // cleaner who "can't upload" can be helped without guessing.
+    const uploadErrors = Array.isArray((req.body || {}).uploadErrors) ? req.body.uploadErrors.slice(0, 40).map((e) => ({
+      field: String((e && e.field) || '').slice(0, 120), name: String((e && e.name) || '').slice(0, 120),
+      size: Number(e && e.size) || 0, type: String((e && e.type) || '').slice(0, 60), why: String((e && e.why) || '').slice(0, 200),
+    })) : [];
+    if (uploadErrors.length) {
+      console.error('[clean] photo uploads failed', sub.id, sub.submitterName || '', JSON.stringify(uploadErrors));
+      const prev = Array.isArray(sub.answers && sub.answers._uploadErrors) ? sub.answers._uploadErrors : [];
+      await prisma.formSubmission.update({ where: { id: sub.id }, data: { answers: { ...(sub.answers || {}), _uploadErrors: [...prev, { at: new Date().toISOString(), photos: uploadErrors }].slice(-10) } } }).catch(() => {});
+      sub.answers = { ...(sub.answers || {}), _uploadErrors: [...prev, { at: new Date().toISOString(), photos: uploadErrors }].slice(-10) };
+    }
+    if (missing.length) {
+      console.error('[clean] report held back: required photos missing', sub.id, sub.submitterName || '', missing.join(', '));
+      return res.status(400).json({ error: 'photos_required', message: 'Please add the required photos.', missing });
+    }
     if (sub.status === 'incomplete') await prisma.formSubmission.update({ where: { id: sub.id }, data: { status: 'new' } });
     // Opened from the cleaner's link: bring in the photos sent in the helper chat
     // and how they found the unit on arrival.
