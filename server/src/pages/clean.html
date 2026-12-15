@@ -33,6 +33,10 @@
   .pbtn { flex:1; text-align:center; padding:11px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); font-size:14px; font-weight:600; cursor:pointer; }
   .pbtn:hover { border-color:var(--green); color:var(--green); }
   .pbtn input { display:none; }
+  .chrome-help { position:sticky; top:0; z-index:50; margin:0; padding:12px 14px; background:#fff7e6; border-bottom:2px solid #f0b429; color:#5c3d00; font-size:14px; line-height:1.4; }
+  .chrome-help .ch-btn { display:inline-block; margin:10px 8px 0 0; padding:10px 16px; background:#1a73e8; color:#fff; border-radius:9px; font-weight:700; text-decoration:none; }
+  .chrome-help .ch-copy { margin-top:10px; padding:9px 14px; background:#fff; border:1px solid #d9b45a; border-radius:9px; font-size:14px; font-weight:600; color:#5c3d00; }
+  .chrome-help .ch-hint { margin-top:8px; font-size:12px; color:#7a5a12; }
   .photo-warn { margin-top:8px; padding:9px 11px; border:1px solid #f2c7c7; background:#fdeeee; color:#8a1f1f; border-radius:10px; font-size:13px; line-height:1.35; }
   .photo-warn .anyway { display:inline-block; margin-top:8px; padding:8px 14px; background:#fff; border:1px solid #c9a0a0; border-radius:8px; color:#8a1f1f; font-size:14px; font-weight:600; cursor:pointer; }
   .photo-warn.soft { border-color:#cfe3cf; background:#f1f8f1; color:#2f5e2f; }
@@ -228,6 +232,57 @@
   };
   window.addEventListener('error', function (e) { DIAG('js_error', String(e.message || e) + ' @' + (e.lineno || '?')); });
   window.addEventListener('unhandledrejection', function (e) { DIAG('promise_error', String((e.reason && (e.reason.message || e.reason)) || 'unknown')); });
+  // WhatsApp's own browser on some Android phones (seen: Redmi, Android 15) never
+  // opens the photo picker. When a tap on "Add photo" doesn't take the phone to
+  // the gallery/camera within ~2s, show how to open this link in Chrome instead.
+  var IN_APP = /; wv\)|WA4A|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
+  var IS_ANDROID = /Android/i.test(navigator.userAgent);
+  function chromeUrl() {
+    var u = location.href.replace(/^https?:\/\//, '');
+    return 'intent://' + u + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end';
+  }
+  function showChromeHelp(why) {
+    var box = document.getElementById('chrome-help');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'chrome-help'; box.className = 'chrome-help';
+      document.body.insertBefore(box, document.body.firstChild);
+    }
+    box.innerHTML = '';
+    var t = document.createElement('div');
+    t.innerHTML = '<b>📷 Photos not opening?</b><br>' + (why === 'stuck'
+      ? 'Your phone didn’t open the photos. WhatsApp’s browser is blocking it. Open this page in Chrome — everything you’ve filled in is saved.'
+      : 'If “Add photo” does nothing, open this page in Chrome — everything you’ve filled in is saved.');
+    box.appendChild(t);
+    if (IS_ANDROID) {
+      var a = document.createElement('a'); a.className = 'ch-btn'; a.href = chromeUrl(); a.textContent = 'Open in Chrome';
+      a.onclick = function () { DIAG('open_chrome', why); };
+      box.appendChild(a);
+    }
+    var c = document.createElement('button'); c.type = 'button'; c.className = 'ch-copy'; c.textContent = 'Copy link';
+    c.onclick = function () {
+      var done = function () { c.textContent = '✓ Copied — paste it in Chrome'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(done, function () { prompt('Copy this link:', location.href); });
+      else prompt('Copy this link:', location.href);
+    };
+    box.appendChild(c);
+    var h = document.createElement('div'); h.className = 'ch-hint';
+    h.textContent = 'Or in WhatsApp: tap ⋮ (top right) → “Open in browser”. Also check Settings → Apps → WhatsApp → Permissions → Photos and videos → Allow.';
+    box.appendChild(h);
+    if (why === 'stuck') box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  var pickWatchAt = 0;
+  window.watchPicker = function (field) {
+    var now = Date.now(); if (now - pickWatchAt < 800) return; pickWatchAt = now;
+    var left = false;
+    function gone() { left = true; }
+    document.addEventListener('visibilitychange', gone, { once: true });
+    window.addEventListener('blur', gone, { once: true });
+    window.addEventListener('pagehide', gone, { once: true });
+    setTimeout(function () {
+      document.removeEventListener('visibilitychange', gone); window.removeEventListener('blur', gone); window.removeEventListener('pagehide', gone);
+      if (!left && !document.hidden) { DIAG('picker_no_open', { field: field, inApp: IN_APP }); showChromeHelp('stuck'); }
+    }, 2200);
+  };
   var fdesc = function (f) { return { type: (f && f.type) || '?', kb: f && f.size ? Math.round(f.size / 1024) : 0 }; };
   var answers = {}, photoFiles = {}, rendered = [], SUBID = null;
   // Duplicate-clean guard: an existing clean for this unit + checkout day + cleaner.
@@ -663,7 +718,7 @@
             .catch(function () { file._invLoading = false; file._invReceipts = []; file._invErr = 'failed'; renderLiveSummary(); });
         });
       }
-      l.addEventListener('click', function () { DIAG('tap_add_photos', f.id); });
+      l.addEventListener('click', function (ev) { if (ev.target === inp) return; DIAG('tap_add_photos', f.id); watchPicker(f.id); });
       l.appendChild(inp); btns.appendChild(l); q.appendChild(btns); q.appendChild(checking); q.appendChild(warn);
       if (strict) {
         INVOICE_FIELD_ID = f.id;
@@ -1267,7 +1322,7 @@
       note.onchange = function () { post('/arrival', { condition: 'bad', note: note.value }).catch(function () {}); };
       q1.appendChild(note);
       q1.appendChild(el('div', 'jx-hint', 'Please take photos before you start cleaning.'));
-      var pl = el('label', 'jx-photo', '📷 Add photos of the unit'); var pin = el('input'); pin.type = 'file'; pin.accept = 'image/*'; pin.multiple = true; pin.hidden = true;
+      var pl = el('label', 'jx-photo', '📷 Add photos of the unit'); var pin = el('input'); pin.type = 'file'; pin.accept = 'image/*'; pin.multiple = true; pin.hidden = true; pl.addEventListener('click', function (ev) { if (ev.target === pin) return; DIAG('tap_jx_photo', null); watchPicker('jx'); });
       var sent = el('span', 'jx-done', '');
       pin.onchange = function () {
         var files = Array.prototype.slice.call(pin.files || []); pin.value = ''; var n = 0;
@@ -1316,7 +1371,7 @@
         placeCard(card, f); return;
       }
       if (f.wantsPhoto) {
-        var pl = el('label', 'jx-photo', '📷 Add photo'); var pin = el('input'); pin.type = 'file'; pin.accept = 'image/*'; pin.multiple = true; pin.hidden = true;
+        var pl = el('label', 'jx-photo', '📷 Add photo'); var pin = el('input'); pin.type = 'file'; pin.accept = 'image/*'; pin.multiple = true; pin.hidden = true; pl.addEventListener('click', function (ev) { if (ev.target === pin) return; DIAG('tap_jx_photo', null); watchPicker('jx'); });
         var st = el('span', 'jx-done', f.photos ? ' ✓ ' + f.photos + ' sent' : '');
         pin.onchange = function () {
           var files = Array.prototype.slice.call(pin.files || []); pin.value = ''; st.textContent = ' Sending…';
