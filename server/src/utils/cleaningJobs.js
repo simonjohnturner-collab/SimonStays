@@ -106,6 +106,7 @@ function checkoutJob(b, arrivals) {
   if (b.checkoutNotes && b.checkoutNotes.trim()) notes.push(b.checkoutNotes.trim());
   return {
     key: `co-${b.id}`, kind: 'checkout', label: 'Checkout clean', date: isoDay(shownCheckOut(b)),
+    dayUse: !!b.dayUse,
     bookingId: b.id, cleanId: null, hostId: hostIdOf(b), unitId: b.unitId, propertyId: b.unit?.propertyId || null,
     place: placeOf(b), guestName: b.guestName || null, ref: b.ref || null,
     cleaner: cleanerOf(b.cleaner, b), cleanerIsDefault: !b.cleaner && !!cleanerOf(null, b),
@@ -130,32 +131,46 @@ function instayJob(c) {
   };
 }
 
-// One unit can't have two stays ending on the same day: two checkouts for a unit
-// on one day are copies of one stay, typically a block echoed back by a second
-// channel as another guestless "Blocked". They need one clean, so keep one
-// booking and give it whatever the copies carry: the cleaner, the cleaner's
-// notes, a real guest name, late checkout, an extra mattress. The kept one is
-// the copy the host worked on (has a cleaner, then a real name, then notes),
-// else the oldest, so the clean's key (and the cleaner's link) stays put.
+// One unit needs one clean a day. Overlapping bookings make copies: a block
+// echoed back by a second channel as another guestless "Blocked" (two checkout
+// cleans), or a block over a stay (a checkout clean and an in-stay clean). The
+// copies become one clean:
+//   kept = the copy the cleaner already started (arrived, so photos sit under
+//   its key), else the one the host gave a cleaner, else a checkout clean, else
+//   one with a real guest name; it takes the others' cleaner, notes, guest name
+//   and reminder. Links to the other copies open the kept one (see jobByKey),
+//   so a link a cleaner already has keeps working.
+// Day-use cleans aren't merged (a day use can follow a checkout on the same day).
 const PLACEHOLDER_NAME = /^(blocked|reserved|booked|not available|airbnb( \(not available\))?|external)$/i;
-function mergeCopies(leaving) {
-  const byUnit = new Map();
-  for (const b of leaving) (byUnit.get(b.unitId) || byUnit.set(b.unitId, []).get(b.unitId)).push(b);
-  const out = [];
-  for (const list of byUnit.values()) {
-    if (list.length === 1) { out.push(list[0]); continue; }
-    const real = (b) => !!(b.guestName && b.guestName.trim() && !PLACEHOLDER_NAME.test(b.guestName.trim()));
-    const score = (b) => (b.cleaner && b.cleaner.trim() ? 4 : 0) + (real(b) ? 2 : 0) + (b.checkoutNotes && b.checkoutNotes.trim() ? 1 : 0);
-    const sorted = [...list].sort((a, b) => (score(b) - score(a)) || (new Date(a.createdAt) - new Date(b.createdAt)));
-    const keep = { ...sorted[0] };
-    const first = (f) => list.map(f).find((v) => v != null && String(v).trim() !== '');
-    keep.cleaner = (keep.cleaner && keep.cleaner.trim()) || first((b) => b.cleaner) || null;
-    keep.checkoutNotes = (keep.checkoutNotes && keep.checkoutNotes.trim()) || first((b) => b.checkoutNotes) || null;
-    if (!real(keep)) keep.guestName = (list.find(real) || keep).guestName;
-    keep.lateCheckOut = list.some((b) => b.lateCheckOut);
-    keep.extraMattress = list.some((b) => b.extraMattress);
-    keep.checkoutReminderAt = keep.checkoutReminderAt || first((b) => b.checkoutReminderAt) || null;
-    keep.mergedIds = list.map((b) => b.id).filter((id) => id !== keep.id);
+const STAYING_NOTE = 'The guest is staying: clean around them';
+function mergeJobs(list, arrivedKeys) {
+  const byUnit = new Map(), out = [];
+  for (const j of list) {
+    if (!j.unitId || j.dayUse) { out.push(j); continue; }
+    (byUnit.get(j.unitId) || byUnit.set(j.unitId, []).get(j.unitId)).push(j);
+  }
+  const real = (j) => !!(j.guestName && j.guestName.trim() && !PLACEHOLDER_NAME.test(j.guestName.trim()));
+  const own = (j) => !!(j.cleaner && !j.cleanerIsDefault);
+  for (const group of byUnit.values()) {
+    if (group.length === 1) { out.push(group[0]); continue; }
+    const score = (j) => (arrivedKeys.has(j.key) ? 100 : 0) + (own(j) ? 8 : 0) + (j.kind === 'checkout' ? 4 : 0) + (real(j) ? 2 : 0);
+    const sorted = [...group].sort((x, y) => score(y) - score(x));
+    const keep = sorted[0];
+    const co = sorted.find((j) => j.kind === 'checkout');
+    const named = group.find(own);
+    if (!own(keep) && named) { keep.cleaner = named.cleaner; keep.cleanerIsDefault = false; }
+    if (!real(keep)) { const r = group.find(real); if (r) keep.guestName = r.guestName; }
+    if (co && keep !== co) {
+      // Really the unit's checkout clean: say so, with its start time.
+      keep.label = co.label;
+      if (keep.timeFrom === 'default') { keep.time = co.time; keep.timeFrom = co.timeFrom; }
+    }
+    const notes = [];
+    for (const j of [keep, ...sorted.slice(1)]) for (const n of j.notes) if (!notes.includes(n) && !(co && n === STAYING_NOTE)) notes.push(n);
+    keep.notes = notes;
+    keep.reminded = group.some((j) => j.reminded);
+    keep.arrivalToday = group.some((j) => j.arrivalToday);
+    keep.mergedKeys = group.filter((j) => j !== keep).map((j) => j.key);
     out.push(keep);
   }
   return out;
@@ -171,22 +186,13 @@ async function jobsForDay(iso, { hostId = null } = {}) {
     prisma.booking.findMany({ where: { AND: [...mine, { status: 'confirmed', checkIn: day, unitId: { not: null } }] }, select: { id: true, unitId: true } }),
     prisma.clean.findMany({ where: { date: day, booking: { AND: [...mine, { status: 'confirmed' }] } }, include: { booking: { include: UNIT } } }),
   ]);
-  const out = [...mergeCopies(leaving), ...dayUse];
-  let jobs = out.map((b) => checkoutJob(b, new Set(arriving.filter((a) => a.id !== b.id).map((a) => a.unitId))))
+  const out = [...leaving, ...dayUse];
+  const raw = out.map((b) => checkoutJob(b, new Set(arriving.filter((a) => a.id !== b.id).map((a) => a.unitId))))
     .concat(cleans.map(instayJob));
-  // A checkout clean and an in-stay clean for the same unit on the same day are one
-  // clean of one unit (overlapping bookings, e.g. a block over a stay): keep the
-  // checkout clean, with the in-stay clean's cleaner if the checkout has none of its own.
-  const coByUnit = new Map(jobs.filter((j) => j.kind === 'checkout' && j.unitId).map((j) => [j.unitId, j]));
-  jobs = jobs.filter((j) => {
-    const co = j.kind === 'instay' ? coByUnit.get(j.unitId) : null;
-    if (!co) return true;
-    if ((!co.cleaner || co.cleanerIsDefault) && j.cleaner && !j.cleanerIsDefault) { co.cleaner = j.cleaner; co.cleanerIsDefault = false; }
-    co.mergedKeys = (co.mergedKeys || []).concat(j.key);
-    return false;
-  });
-  // Arrival and late-nudge state, and each clean's private link.
-  const seen = jobs.length ? await prisma.cleanArrival.findMany({ where: { jobKey: { in: jobs.map((j) => j.key) } } }) : [];
+  // Arrival and late-nudge state (looked up for every copy, so the merge keeps the one she started).
+  const seen = raw.length ? await prisma.cleanArrival.findMany({ where: { jobKey: { in: raw.map((j) => j.key) } } }) : [];
+  const jobs = mergeJobs(raw, new Set(seen.filter((x) => x.arrivedAt).map((x) => x.jobKey)));
+  // Each clean's arrival state and private link.
   for (const j of jobs) {
     const a = seen.find((x) => x.jobKey === j.key);
     j.arrivedAt = a ? a.arrivedAt : null;
@@ -196,7 +202,7 @@ async function jobsForDay(iso, { hostId = null } = {}) {
     j.link = jobLink(j.key);
   }
   // Which cleans already have their report in.
-  const keys = jobs.map((j) => j.key);
+  const keys = jobs.flatMap((j) => [j.key, ...(j.mergedKeys || [])]);
   const sent = keys.length ? await prisma.formSubmission.findMany({
     where: { type: 'clean', status: { not: 'incomplete' }, OR: keys.map((k) => ({ answers: { path: ['_job'], equals: k } })) },
     select: { id: true, answers: true },
@@ -205,7 +211,8 @@ async function jobsForDay(iso, { hostId = null } = {}) {
   // Reports filled in from the general cleaner link (not her WhatsApp link) aren't
   // tied to a clean: match those by unit and day (the day she chose on the form,
   // or the day it was submitted, in SA time).
-  const loose = jobs.filter((j) => !byKey.has(j.key) && j.unitId);
+  const reportOf = (j) => byKey.get(j.key) || (j.mergedKeys || []).map((k) => byKey.get(k)).find(Boolean) || null;
+  const loose = jobs.filter((j) => !reportOf(j) && j.unitId);
   let others = [];
   if (loose.length) {
     // Reports are often submitted a day or two after the clean, so look a few days on.
@@ -225,7 +232,7 @@ async function jobsForDay(iso, { hostId = null } = {}) {
   };
   const used = new Set();
   jobs.forEach((j) => {
-    let id = byKey.get(j.key) || null;
+    let id = reportOf(j);
     if (!id && j.unitId) {
       // Same unit, same day; if there's a choice, the one from the same cleaner.
       const fits = others.filter((s) => !used.has(s.id) && s.unitId === j.unitId && !(s.answers && s.answers._job) && reportDay(s) === iso);
@@ -289,7 +296,9 @@ async function jobByKey(key) {
     if (b) iso = isoDay(shownCheckOut(b));
   }
   if (!iso) return null;
-  const job = (await jobsForDay(iso)).find((j) => j.key === key);
+  const day = await jobsForDay(iso);
+  // A link to a copy merged into another clean opens that clean.
+  const job = day.find((j) => j.key === key) || day.find((j) => (j.mergedKeys || []).includes(key));
   return job ? { iso, job } : null;
 }
 
