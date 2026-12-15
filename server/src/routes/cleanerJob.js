@@ -42,6 +42,24 @@ router.get('/job/:token', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// POST /job/:token/diag { stage, detail, ua } — what happened on the cleaner's phone
+// while she added photos (picked, refused and why, uploaded, errors), kept on the
+// clean (last 300) and logged, so a "photos won't work" can be traced.
+router.post('/job/:token/diag', async (req, res) => {
+  try {
+    const found = await jobOf(req);
+    const b = req.body || {};
+    const entry = { at: new Date().toISOString(), stage: String(b.stage || '').slice(0, 40), detail: b.detail == null ? null : JSON.stringify(b.detail).slice(0, 800), ua: String(b.ua || req.get('user-agent') || '').slice(0, 300) };
+    console.log('[clean-diag]', found ? `${found.job.cleaner} ${found.job.place}` : 'unknown job', entry.stage, entry.detail || '');
+    if (found) {
+      const prisma = require('../lib/prisma');
+      const row = await prisma.cleanArrival.findUnique({ where: { jobKey: found.job.key }, select: { diag: true } });
+      if (row) await prisma.cleanArrival.update({ where: { jobKey: found.job.key }, data: { diag: [...(Array.isArray(row.diag) ? row.diag : []), entry].slice(-300) } });
+    }
+  } catch (e) { /* diagnostics never fail the page */ }
+  res.json({ ok: true });
+});
+
 router.post('/job/:token/arrive', async (req, res, next) => {
   try {
     const found = await jobOf(req);

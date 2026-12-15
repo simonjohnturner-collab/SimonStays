@@ -1081,6 +1081,7 @@ model CleanArrival {
   checks       Int       @default(0) // follow-up checks run on this clean
   checkSig     String? // the report as last checked (so an unchanged report isn't checked again)
   submissionId String? // the submitted report
+  diag         Json? // what happened on her phone while adding photos: [{ at, stage, detail, ua }] (last 300)
   createdAt    DateTime  @default(now())
 
   @@index([date])

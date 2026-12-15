@@ -215,6 +215,20 @@
   // Opened from the cleaner's WhatsApp link (?job=): the clean is known, so the
   // name, day, property and unit are filled in, and "I've arrived" comes first.
   var JOB = new URLSearchParams(location.search).get('job'), JOB_CTX = null, UNITS_LOADED = false;
+  // Diagnostics for a clean opened from the cleaner's link: each step of adding a
+  // photo (and any error) is sent to the server with the phone's browser, so when
+  // "photos won't work" we can see exactly where it stops. Never blocks anything.
+  var DIAG_JOB = JOB;
+  window.DIAG = function (stage, detail) {
+    try {
+      if (!DIAG_JOB) return;
+      fetch('/public/cleaning/job/' + encodeURIComponent(DIAG_JOB) + '/diag', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stage: String(stage), detail: detail == null ? null : detail, ua: navigator.userAgent }) }).catch(function () {});
+    } catch (e) {}
+  };
+  window.addEventListener('error', function (e) { DIAG('js_error', String(e.message || e) + ' @' + (e.lineno || '?')); });
+  window.addEventListener('unhandledrejection', function (e) { DIAG('promise_error', String((e.reason && (e.reason.message || e.reason)) || 'unknown')); });
+  var fdesc = function (f) { return { type: (f && f.type) || '?', kb: f && f.size ? Math.round(f.size / 1024) : 0 }; };
   var answers = {}, photoFiles = {}, rendered = [], SUBID = null;
   // Duplicate-clean guard: an existing clean for this unit + checkout day + cleaner.
   var DUP = null, DUP_CHOICE = null, EDITID = null;
@@ -583,15 +597,18 @@
         warn.style.display = 'block';
       }
       inp.onchange = function (e) {
-        var files = Array.prototype.slice.call(e.target.files); e.target.value = '';
+        var files = Array.prototype.slice.call(e.target.files || []); e.target.value = '';
+        DIAG('picked', { field: f.id, n: files.length, files: files.slice(0, 6).map(fdesc) });
         if (!files.length) return;
         checking.style.display = 'block';
         var dupMsg = null, softMsg = null;
         files.reduce(function (chain, file) {
           return chain.then(function () {
             return fileHash(file).then(function (hash) {
+              if (!hash) DIAG('hash_none', fdesc(file));
               var holder = fieldHoldingHash(hash);
               if (holder) {
+                DIAG('dup_exact', { field: f.id, holder: holder });
                 dupMsg = holder === f.id
                   ? '✓ You already added that photo and it’s saved, so it hasn’t been added again.'
                   : '⚠️ That photo is already added under “' + photoLabels[holder] + '”, so it hasn’t been added again. Please take a new photo for this question.';
@@ -599,17 +616,19 @@
               }
               file._hash = hash;
               return assessPhoto(file, strict).then(function (res) {
-                if (!res.ok) return reject(file, res.reason);
+                if (!res.ok) { DIAG('rejected', { field: f.id, reason: res.reason, file: fdesc(file) }); return reject(file, res.reason); }
                 return photoFingerprint(file).then(function (fp) {
                 file._fp = fp;
+                if (!fp) DIAG('fp_none', fdesc(file));
                 var like = strict ? null : fieldHoldingLookalike(fp);
                 if (like) {
+                  DIAG('lookalike', { field: f.id, like: like });
                   dupMsg = like === f.id
                     ? '⚠️ That looks the same as a photo you already added here, so it hasn’t been added again. Please take a photo of something different.'
                     : '⚠️ That looks the same as the photo under “' + photoLabels[like] + '”, so it hasn’t been added again. Please take a new photo for this question.';
                   return;
                 }
-                accept(file);
+                accept(file); DIAG('accepted', { field: f.id, file: fdesc(file) });
                 if (res.soft) softMsg = '✓ Photo added. It looks a little soft; if you can, hold the phone still and take another. If not, that’s fine.';
                 });
               });
@@ -618,6 +637,10 @@
         }, Promise.resolve()).then(function () {
           checking.style.display = 'none';
           if (warn.style.display === 'none') { if (dupMsg) warnMsg(dupMsg); else if (softMsg) { warnMsg(softMsg); warn.classList.add('soft'); } }
+        }).catch(function (err) {
+          checking.style.display = 'none';
+          DIAG('add_error', { field: f.id, error: String((err && err.message) || err) });
+          warnMsg('⚠️ That photo couldn’t be added (' + String((err && err.message) || err) + '). Please try again, or WhatsApp it to Simon.');
         });
       };
       // Read a just-added invoice with the AI, dedup it, and refresh the live summary.
@@ -640,6 +663,7 @@
             .catch(function () { file._invLoading = false; file._invReceipts = []; file._invErr = 'failed'; renderLiveSummary(); });
         });
       }
+      l.addEventListener('click', function () { DIAG('tap_add_photos', f.id); });
       l.appendChild(inp); btns.appendChild(l); q.appendChild(btns); q.appendChild(checking); q.appendChild(warn);
       if (strict) {
         INVOICE_FIELD_ID = f.id;
@@ -1148,9 +1172,12 @@
         if (file._liveId || file._liveBusy) return;
         file._liveBusy = true; uploading++;
         prep(file, 1600, 0.82).then(function (p) {
-          if (!p || !p.dataBase64) return;
-          return post('/photo', { fieldId: fid, dataBase64: p.dataBase64, contentType: p.contentType, filename: file.name }).then(function (d) { if (d && d.id) { file._liveId = d.id; photoSent(); } });
-        }).catch(function () {}).then(function () { file._liveBusy = false; uploading--; });
+          if (!p || !p.dataBase64) { DIAG('live_prep_none', { field: fid, file: fdesc(file) }); return; }
+          return post('/photo', { fieldId: fid, dataBase64: p.dataBase64, contentType: p.contentType, filename: file.name }).then(function (d) {
+            if (d && d.id) { file._liveId = d.id; photoSent(); DIAG('live_uploaded', { field: fid }); }
+            else DIAG('live_refused', { field: fid, reply: d });
+          });
+        }).catch(function (e) { DIAG('live_error', { field: fid, error: String((e && e.message) || e) }); }).then(function () { file._liveBusy = false; uploading--; });
       });
     });
   }
@@ -1293,6 +1320,7 @@
         var st = el('span', 'jx-done', f.photos ? ' ✓ ' + f.photos + ' sent' : '');
         pin.onchange = function () {
           var files = Array.prototype.slice.call(pin.files || []); pin.value = ''; st.textContent = ' Sending…';
+          DIAG('fu_picked', { n: files.length, files: files.slice(0, 6).map(fdesc) });
           files.reduce(function (p, file) { return p.then(function () { return prep(file, 1600, 0.82).then(function (ph) { return ph && post('/photo', { fieldId: 'fu_' + f.id, dataBase64: ph.dataBase64, contentType: ph.contentType, filename: file.name }).then(function (d) { if (d && d.id) { f.photos = (f.photos || 0) + 1; if (!f.answer) f.answer = '📷'; } }); }); }).catch(function () {}); }, Promise.resolve())
             .then(function () { drawFollowups(); photoSent(); });
         };
