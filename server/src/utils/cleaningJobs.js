@@ -172,8 +172,19 @@ async function jobsForDay(iso, { hostId = null } = {}) {
     prisma.clean.findMany({ where: { date: day, booking: { AND: [...mine, { status: 'confirmed' }] } }, include: { booking: { include: UNIT } } }),
   ]);
   const out = [...mergeCopies(leaving), ...dayUse];
-  const jobs = out.map((b) => checkoutJob(b, new Set(arriving.filter((a) => a.id !== b.id).map((a) => a.unitId))))
+  let jobs = out.map((b) => checkoutJob(b, new Set(arriving.filter((a) => a.id !== b.id).map((a) => a.unitId))))
     .concat(cleans.map(instayJob));
+  // A checkout clean and an in-stay clean for the same unit on the same day are one
+  // clean of one unit (overlapping bookings, e.g. a block over a stay): keep the
+  // checkout clean, with the in-stay clean's cleaner if the checkout has none of its own.
+  const coByUnit = new Map(jobs.filter((j) => j.kind === 'checkout' && j.unitId).map((j) => [j.unitId, j]));
+  jobs = jobs.filter((j) => {
+    const co = j.kind === 'instay' ? coByUnit.get(j.unitId) : null;
+    if (!co) return true;
+    if ((!co.cleaner || co.cleanerIsDefault) && j.cleaner && !j.cleanerIsDefault) { co.cleaner = j.cleaner; co.cleanerIsDefault = false; }
+    co.mergedKeys = (co.mergedKeys || []).concat(j.key);
+    return false;
+  });
   // Arrival and late-nudge state, and each clean's private link.
   const seen = jobs.length ? await prisma.cleanArrival.findMany({ where: { jobKey: { in: jobs.map((j) => j.key) } } }) : [];
   for (const j of jobs) {
