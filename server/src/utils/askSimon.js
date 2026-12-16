@@ -90,6 +90,7 @@ async function factsFor(propertyId, unitId) {
     out.push('', `UNIT ${u.name}${u.id === unitId ? ' (the unit the guest is looking at)' : ''}:`,
       line('Sleeps', u.capacity), line('Bedrooms', u.bedrooms), line('Bathrooms', u.bathrooms),
       line('Description', u.description),
+      line('The photos show', u.photoSummary),
       line('Check-in from', u.checkInTime), line('Check-out by', u.checkOutTime),
       line('Minimum stay (nights)', u.minNights || null),
       line('Getting in', u.accessMethod), line('Access', u.access), line('Security', u.security),
@@ -195,9 +196,21 @@ async function ask({ propertyId, unitId = null, question, sessionId = null, gues
 // Tell the guest about a later answer: into their booking's messages when there
 // is one (also emailed). Either way it shows in their Ask Simon chat history.
 async function deliver(q, answer) {
-  if (!q.bookingId) return false;
-  const r = await messaging.sendHostMessage(q.bookingId, `You asked Simon: “${q.question}”\n\n${answer}`).catch(() => null);
-  return !!(r && r.ok);
+  let sent = false;
+  if (q.bookingId) {
+    const r = await messaging.sendHostMessage(q.bookingId, `You asked Simon: “${q.question}”\n\n${answer}`).catch(() => null);
+    sent = !!(r && r.ok);
+  }
+  // A visitor on the front-page search who left an email: send it there too.
+  if (!sent && q.contact && q.contact.includes('@')) {
+    const site = (process.env.SHOPFRONT_URL || 'https://simonstays.co.za').trim().replace(/\/$/, '');
+    const ok = await require('./mailer').sendMail({
+      to: q.contact, subject: 'Your question to SimonStays',
+      text: `Hi! You asked Simon on SimonStays a question we've now answered:\n\n${answer}\n\nFind your stay at ${site}`,
+    }).catch(() => false);
+    sent = !!ok;
+  }
+  return sent;
 }
 
 // After the host teaches something, give Simon another go at the questions still
@@ -210,6 +223,7 @@ async function retryWaiting(hostId, propertyId, { limit = 10 } = {}) {
   let resolved = 0;
   const factsCache = {};
   for (const q of waiting) {
+    if (!q.propertyId) continue; // front-page search questions: answered by the host only
     try {
       factsCache[q.propertyId] = factsCache[q.propertyId] || await factsFor(q.propertyId, null);
       const r = await callSimon(factsCache[q.propertyId].text, q.question);
@@ -238,6 +252,7 @@ async function teach(hostId, questionId, { answer, question, scope = 'property' 
     data: { status: 'taught', hostAnswer: answer.trim(), knowledgeId: k.id, answeredAt: new Date() },
   });
   const delivered = await deliver(q, answer.trim());
+  try { require('./simonSearch').forget(); } catch (e) { /* the search catalogue picks the answer up next build */ }
   return { question: updated, knowledge: k, delivered, retry: retryWaiting(hostId, scope === 'all' ? null : q.propertyId) };
 }
 

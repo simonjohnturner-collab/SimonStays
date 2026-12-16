@@ -40,7 +40,8 @@ router.get('/questions', async (req, res, next) => {
     res.json({
       questions: qs.map((q) => ({
         id: q.id, question: q.question, answer: q.answer, hostAnswer: q.hostAnswer, status: q.status,
-        propertyId: q.propertyId, propertyName: q.property ? q.property.name : null,
+        propertyId: q.propertyId, propertyName: q.property ? q.property.name : (q.source === 'search' ? 'Front-page search' : null),
+        fromSearch: q.source === 'search', contact: q.contact || null,
         guest: q.guestAccountId && byId[q.guestAccountId] ? (byId[q.guestAccountId].name || byId[q.guestAccountId].email) : null,
         hasBooking: !!q.bookingId, createdAt: q.createdAt, answeredAt: q.answeredAt,
       })),

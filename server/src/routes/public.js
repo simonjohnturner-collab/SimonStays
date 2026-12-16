@@ -1128,3 +1128,6 @@ function decodeFormPhoto(body) {
 }
 
 module.exports = router;
+
+// Shared with the Simon search agent (utils/simonSearch.js).
+module.exports.helpers = { shopQuote, fromNightlyCents, hostInfo, unitInclude };

@@ -489,6 +489,8 @@ model Unit {
   parkingBays     Int?
   parkingNotes    String?
   description     String? // listing description (for the public booking site)
+  photoSummary    String? // what the listing photos show, written by Claude once, for Simon's search
+  photoSummaryN   Int? // how many photos that summary was written from (rewritten when it changes)
   publishToken    String              @default(cuid()) // secret in the export-feed URL
   createdAt       DateTime            @default(now())
   bookings        Booking[]
@@ -904,10 +906,12 @@ model AskQuestion {
   id             String    @id @default(uuid())
   hostId         String
   host           Host      @relation(fields: [hostId], references: [id], onDelete: Cascade)
-  propertyId     String
-  property       Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyId     String? // null for a question asked in the front-page Simon search, about no one stay
+  property       Property? @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   unitId         String?
   sessionId      String? // the shopfront visitor's chat session (localStorage)
+  source         String? // 'search' = asked in the front-page Simon search chat
+  contact        String? // an email or WhatsApp number the visitor left so the host can reply
   guestAccountId String? // set when the guest was signed in
   bookingId      String? // their booking at this property, if any — the host's answer is messaged there
   question       String

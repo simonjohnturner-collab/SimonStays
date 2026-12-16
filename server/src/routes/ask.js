@@ -67,4 +67,66 @@ router.get('/history', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// ---- Simon search: the front-page concierge (utils/simonSearch.js) ----
+const simon = require('../utils/simonSearch');
+const SEARCH_LIMITS = { ip: 40, session: 40 }; // chat turns per hour
+const LANG_NAMES = { af: 'Afrikaans', zu: 'isiZulu', xh: 'isiXhosa', st: 'Sesotho', fr: 'French', de: 'German', pt: 'Portuguese', es: 'Spanish', zh: 'Mandarin Chinese (Simplified Chinese characters)' };
+
+// GET /public/ask/simon/status — is the AI search on? (No key → classic search only.)
+router.get('/simon/status', (req, res) => res.json({ enabled: simon.enabled() }));
+
+// POST /public/ask/simon { message, history:[{role,text}], sessionId, focusUnitId?, lang? }
+router.post('/simon', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const message = String(b.message || '').trim();
+    const sessionId = cleanSession(b.sessionId);
+    if (!message) return res.status(400).json({ error: 'empty', message: 'Tell Simon what you’re looking for first.' });
+    if (message.length > 1500) return res.status(400).json({ error: 'too_long', message: 'Please keep it under 1 500 characters.' });
+    if (overLimit('sip:' + req.ip, SEARCH_LIMITS.ip) || (sessionId && overLimit('ss:' + sessionId, SEARCH_LIMITS.session))) {
+      return res.status(429).json({ error: 'rate_limited', message: 'You’ve sent Simon a lot of messages. Please try again a bit later, or use the search.' });
+    }
+    // A contact left after Simon asked for one: attach it to their waiting question.
+    const contact = simon.contactIn(message);
+    if (contact && (sessionId || req.guestId)) {
+      await prisma.askQuestion.updateMany({
+        where: { source: 'search', status: 'needs_answer', contact: null, ...(req.guestId ? { guestAccountId: req.guestId } : { sessionId }) },
+        data: { contact },
+      }).catch(() => {});
+    }
+    const lc = String((b.lang && b.lang.code) || '').toLowerCase();
+    const lang = LANG_NAMES[lc] ? { code: lc, name: LANG_NAMES[lc] } : null;
+    let reply;
+    try {
+      reply = await simon.chat({ message, history: Array.isArray(b.history) ? b.history : [], focusUnitId: b.focusUnitId ? String(b.focusUnitId) : null, lang });
+    } catch (e) {
+      console.error('[simon-search] chat failed:', e.status || '', e.message);
+      return res.status(502).json({ error: 'failed', message: 'Simon couldn’t answer just now. Please try again, or use the search.' });
+    }
+    let waiting = null;
+    if (reply.needs_host) {
+      const q = await simon.escalate({ reply, question: message, sessionId, guestAccountId: req.guestId || null, contact }).catch((e) => { console.error('[simon-search] escalate failed', e.message); return null; });
+      waiting = q ? q.id : null;
+    }
+    res.json({ message: reply.message, recommendations: reply.recommendations, waiting });
+  } catch (e) { next(e); }
+});
+
+// GET /public/ask/simon/answers?sessionId= — the host's replies to this visitor's
+// search questions, for the chat to show.
+router.get('/simon/answers', async (req, res, next) => {
+  try {
+    const sessionId = cleanSession(req.query.sessionId);
+    if (!req.guestId && !sessionId) return res.json({ answers: [] });
+    const who = [];
+    if (req.guestId) who.push({ guestAccountId: req.guestId });
+    if (sessionId) who.push({ sessionId });
+    const qs = await prisma.askQuestion.findMany({
+      where: { source: 'search', OR: who, status: { in: ['needs_answer', 'taught', 'answered'] } },
+      orderBy: { createdAt: 'asc' }, take: 30,
+    });
+    res.json({ answers: qs.map((q) => ({ id: q.id, waiting: q.status === 'needs_answer', answer: q.status === 'needs_answer' ? null : (q.hostAnswer || q.answer), answeredAt: q.answeredAt })) });
+  } catch (e) { next(e); }
+});
+
 module.exports = router;

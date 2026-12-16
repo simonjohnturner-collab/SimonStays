@@ -531,6 +531,56 @@
   .pw-wrap{ position:relative; display:block; width:100%; }
   .pw-wrap > input{ padding-right:40px; width:100%; }
   .pw-eye{ position:absolute; right:4px; top:50%; transform:translateY(-50%); background:none; border:0; padding:4px 6px; margin:0; width:auto; cursor:pointer; font-size:16px; line-height:1; box-shadow:none; }
+  /* ---- Simon search: the front-page AI concierge ---- */
+  .mode-tabs{ display:flex; gap:6px; margin:6px 0 10px; }
+  .mode-tabs button{ background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:999px; padding:9px 16px; font-size:14px; font-weight:600; }
+  .mode-tabs button.on{ background:var(--green); color:#fff; border-color:var(--green); }
+  .mode-tabs .new{ font-size:10px; font-weight:800; background:#ffd84d; color:#5c4400; border-radius:999px; padding:1px 6px; margin-left:4px; vertical-align:2px; }
+  .simon{ background:#fff; border:1px solid #cfe6d6; border-radius:18px; padding:14px; box-shadow:0 6px 24px rgba(26,122,58,.08); margin-bottom:14px; }
+  .simon-head{ display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .simon-av{ flex-shrink:0; width:40px; height:40px; border-radius:50%; background:linear-gradient(135deg,#1a7a3a,#2fa35a); color:#fff; display:flex; align-items:center; justify-content:center; font-size:20px; }
+  .simon-head b{ display:block; font-size:16px; } .simon-head span{ color:var(--muted); font-size:13px; }
+  .simon-head .simon-reset{ margin-left:auto; background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:5px 10px; font-size:12px; font-weight:500; }
+  .simon-thread{ display:flex; flex-direction:column; gap:10px; max-height:min(62vh,640px); overflow-y:auto; padding:4px 2px; scroll-behavior:smooth; }
+  .simon-thread .sb{ max-width:88%; padding:10px 13px; border-radius:16px; font-size:15px; line-height:1.45; white-space:pre-wrap; word-break:break-word; }
+  .simon-thread .sb.me{ align-self:flex-end; background:#dff0e6; border-bottom-right-radius:5px; }
+  .simon-thread .sb.si{ align-self:flex-start; background:#f6f7f9; border:1px solid var(--line); border-bottom-left-radius:5px; }
+  .simon-thread .sb.host{ border-color:#f0c36d; background:#fff8e6; }
+  .simon-thread .sb.wait{ color:var(--muted); }
+  .simon-thread .dots span{ display:inline-block; width:6px; height:6px; margin:0 2px; border-radius:50%; background:var(--muted); animation:simonDot 1.2s infinite; }
+  .simon-thread .dots span:nth-child(2){ animation-delay:.2s } .simon-thread .dots span:nth-child(3){ animation-delay:.4s }
+  @keyframes simonDot{ 0%,80%,100%{ opacity:.25; transform:translateY(0) } 40%{ opacity:1; transform:translateY(-3px) } }
+  .sm-cards{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; align-self:stretch; }
+  .sm-card{ border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#fff; display:flex; flex-direction:column; cursor:pointer; transition:box-shadow .15s; }
+  .sm-card:hover{ box-shadow:0 6px 18px rgba(0,0,0,.1); }
+  .sm-ph{ height:140px; background:#e9ecef center/cover no-repeat; position:relative; }
+  .sm-ph .sm-rank{ position:absolute; top:8px; left:8px; background:#fff; color:var(--ink); border-radius:999px; padding:3px 9px; font-size:12px; font-weight:700; box-shadow:0 1px 4px rgba(0,0,0,.15); }
+  .sm-tx{ padding:10px 12px 12px; display:flex; flex-direction:column; gap:4px; flex:1; font-size:14px; }
+  .sm-tx b{ font-size:15px; } .sm-meta{ color:var(--muted); font-size:12.5px; }
+  .sm-hl{ font-size:13.5px; line-height:1.4; color:#245a37; }
+  .sm-price{ font-size:13.5px; margin-top:auto; padding-top:4px; } .sm-price s{ color:var(--muted); margin-right:4px; } .sm-price b{ font-size:15px; }
+  .sm-card button{ margin-top:6px; width:100%; padding:10px; border-radius:10px; font-weight:700; }
+  .simon-chips{ display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 2px; }
+  .simon-chips button{ background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:999px; padding:7px 12px; font-size:13px; font-weight:400; text-align:left; }
+  .simon-input{ display:flex; gap:8px; align-items:flex-end; margin-top:10px; }
+  .simon-input textarea{ flex:1; font:inherit; font-size:16px; padding:11px 13px; border:1px solid var(--line); border-radius:14px; min-height:50px; max-height:180px; resize:none; }
+  .simon-input textarea:focus{ outline:2px solid #bfe3cb; border-color:var(--green); }
+  .simon-mic{ flex-shrink:0; width:50px; height:50px; border-radius:50%; padding:0; font-size:21px; background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .simon-mic.on{ background:#c0392b; color:#fff; border-color:#c0392b; animation:simonPulse 1.3s infinite; }
+  @keyframes simonPulse{ 0%{ box-shadow:0 0 0 0 rgba(192,57,43,.5) } 70%{ box-shadow:0 0 0 12px rgba(192,57,43,0) } 100%{ box-shadow:0 0 0 0 rgba(192,57,43,0) } }
+  .simon-go{ flex-shrink:0; height:50px; padding:0 22px; border-radius:14px; font-size:16px; font-weight:800; }
+  .simon-note{ font-size:12.5px; color:var(--muted); margin-top:6px; min-height:1em; }
+  .simon-note.warn{ color:#8a1f1f; }
+  .ask-simon-link{ width:100%; display:flex; align-items:center; gap:10px; text-align:left; background:transparent; color:var(--ink); padding:0; font-weight:400; }
+  .ask-simon-link:hover{ background:transparent; }
+  .ask-box .simon{ box-shadow:none; border:0; padding:0; margin:0; background:transparent; }
+  @media (max-width:760px){
+    .simon{ padding:12px; border-radius:16px; }
+    .simon-thread{ max-height:58vh; }
+    .sm-cards{ grid-template-columns:1fr; }
+    .sm-card{ flex-direction:row; } .sm-ph{ width:112px; height:auto; min-height:120px; flex-shrink:0; }
+    .simon-go{ padding:0 16px; }
+  }
 </style>
 </head>
 <body>
@@ -559,6 +609,11 @@
     <div class="count" id="tsCount"></div>
     <div id="tsResults" class="grid" style="margin-top:10px"></div>
   </section>
+  <div class="mode-tabs" id="modeTabs" hidden>
+    <button type="button" data-mode="simon">✨ Ask Simon<span class="new">NEW</span></button>
+    <button type="button" data-mode="classic">🔎 Search</button>
+  </div>
+  <section class="simon" id="simonFront" hidden aria-label="Ask Simon"></section>
   <div class="search-bar">
     <div class="search">
       <div class="fld q"><label>Where to?</label><input id="q" placeholder="Search area, complex or address…" /></div>
@@ -1046,63 +1101,165 @@
     if(!v){ v='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,10); try{ localStorage.setItem(k,v); }catch(e){} }
     return v;
   }
-  var ASK_POLL=null;
-  function renderAsk(box, p, u){
-    if(!box) return;
-    clearInterval(ASK_POLL);
-    var sid=askSession(), items=[], busy=false, open=false;
-    var SUGGEST=['Is there parking?','What’s the Wi-Fi like?','Is there backup power?','Can I check in early?'];
-    function headers(){ return Object.assign({'Content-Type':'application/json'}, authHeaders()); }
-    async function loadHistory(){
-      try{
-        var r=await fetch(API+'/public/ask/history?propertyId='+encodeURIComponent(p.id)+'&sessionId='+encodeURIComponent(sid),{headers:authHeaders()});
-        if(!r.ok) return; var d=await r.json(); items=d.questions||[];
-      }catch(e){}
-    }
-    function closed(){
-      box.innerHTML='<button class="ask-open"><span class="ask-av">💬</span><span><b>Ask Simon</b><span class="sub">Questions about this stay? Simon answers right away'+(items.length?' · '+items.length+' asked':'')+'</span></span></button>';
-      box.querySelector('.ask-open').onclick=function(){ open=true; draw(); };
-    }
+
+  // ---- Simon search: the front-page AI concierge (server: utils/simonSearch.js) ----
+  // One conversation per browser tab (sessionStorage), shared by the front page and a
+  // stay's "Ask Simon" box. Guests can type, or tap 🎤 and talk (the browser's own
+  // speech recognition), then press Go.
+  var SIMON={ on:false, key:'ss_simon_thread', busy:false, poll:null, views:[] };
+  function simonLoad(){ try{ return JSON.parse(sessionStorage.getItem(SIMON.key)||'[]')||[]; }catch(e){ return []; } }
+  function simonSave(t){ try{ sessionStorage.setItem(SIMON.key, JSON.stringify(t.slice(-40))); }catch(e){} }
+  function simonRedrawAll(){ SIMON.views=SIMON.views.filter(function(v){ return v.root.isConnected; }); SIMON.views.forEach(function(v){ v.draw(); }); }
+  var SIMON_SPEECH={ af:'af-ZA', zu:'zu-ZA', xh:'xh-ZA', st:'st-ZA', fr:'fr-FR', de:'de-DE', pt:'pt-PT', es:'es-ES', zh:'zh-CN' };
+  function simonMoney(c){ return 'R'+Math.round(c/100).toLocaleString('en-ZA').replace(/,/g,' '); }
+  function simonCard(r,i){
+    var img=r.coverPhotoId?('background-image:url('+API+'/photos/'+r.coverPhotoId+'?w=480)'):'';
+    var meta=[r.area, r.bedrooms!=null?(r.bedrooms+' bed'):null, r.capacity?('sleeps '+r.capacity):null, r.rating?('★ '+r.rating.average+' ('+r.rating.count+')'):null].filter(Boolean).join(' · ');
+    var price='';
+    if(r.checkIn&&r.checkOut){
+      price=fmtDay(r.checkIn)+' → '+fmtDay(r.checkOut)+' · '+r.nights+' night'+(r.nights===1?'':'s')+'<br>'+(r.totalCents!=null?((r.wasCents?'<s>'+simonMoney(r.wasCents)+'</s>':'')+'<b>'+simonMoney(r.totalCents)+'</b> total'):'Price on request');
+    } else if(r.fromNightlyCents!=null){ price='From <b>'+simonMoney(r.fromNightlyCents)+'</b> a night · choose your dates'; }
+    return '<div class="sm-card" data-i="'+i+'"><div class="sm-ph" style="'+img+'"><span class="sm-rank">'+(i===0?'⭐ Top pick':'#'+(i+1))+'</span></div><div class="sm-tx"><b>'+esc(r.title)+'</b>'+(meta?'<div class="sm-meta">'+esc(meta)+'</div>':'')+(r.highlight?'<div class="sm-hl">'+esc(r.highlight)+'</div>':'')+(price?'<div class="sm-price">'+price+'</div>':'')+'<button type="button">View &amp; book</button></div></div>';
+  }
+  function simonOpenRec(r){
+    if(r.checkIn&&r.checkOut){ $('#ci').value=r.checkIn; $('#co').value=r.checkOut; }
+    if(window.ssTrack) ssTrack('simon_open',{unitId:r.unitId,propertyId:r.propertyId,label:r.title});
+    openUnit({ propertyId:r.propertyId, unitId:r.unitId });
+  }
+  // Mount the chat in root. opts.focus = { unitId, name } when opened from a stay.
+  function simonChat(root, opts){
+    opts=opts||{};
+    var CHIPS=opts.focus?['Is there backup power?','Is it safe at night?','What’s nearby?','Is there parking?']
+      :['A 1-bedroom on the ground floor with backup power, next weekend','Somewhere for 4 people from 20 to 27 January under R1 500 a night','A quiet place with fast Wi-Fi for a month of remote work','What’s good near Rosebank?'];
+    var rec=null, listening=false, base='';
+    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     function draw(){
-      if(!box.isConnected){ clearInterval(ASK_POLL); return; }
-      if(!open){ closed(); return; }
-      var bubbles=items.map(function(q){
-        return '<div class="bub me">'+esc(q.question)+'</div>'+
-          '<div class="bub simon'+(q.waiting?' wait':'')+'">'+esc(q.answer||'')+'<span class="when">'+(q.fromHost?'Your host':'Simon')+(q.waiting?' · waiting for your host':'')+'</span></div>';
-      }).join('');
-      box.innerHTML='<div style="display:flex;align-items:center;gap:10px"><span class="ask-av">💬</span><div style="flex:1"><b>Ask Simon</b><div class="note small">Simon is an AI assistant that knows this stay. If it doesn’t know, your host answers.</div></div><button class="th-back" id="askClose" style="margin:0">Close</button></div>'+
-        '<div class="ask-thread">'+(bubbles||'<div class="bub simon">Hi! I’m Simon. Ask me anything about '+esc(p.name)+' — parking, check-in, what’s nearby, backup power…</div>')+'</div>'+
-        (items.length?'':'<div class="ask-chips">'+SUGGEST.map(function(t){ return '<button data-q="'+esc(t)+'">'+esc(t)+'</button>'; }).join('')+'</div>')+
-        '<div class="reply"><textarea id="askTxt" rows="1" maxlength="500" placeholder="Ask a question…"></textarea><button id="askGo"'+(busy?' disabled':'')+'>'+(busy?'…':'Ask')+'</button></div>'+
-        '<div id="askMsg"></div>';
-      var th=box.querySelector('.ask-thread'); th.scrollTop=th.scrollHeight;
-      box.querySelector('#askClose').onclick=function(){ open=false; draw(); };
-      box.querySelectorAll('.ask-chips button').forEach(function(b){ b.onclick=function(){ send(b.getAttribute('data-q')); }; });
-      var ta=box.querySelector('#askTxt');
-      box.querySelector('#askGo').onclick=function(){ send(ta.value); };
-      ta.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); send(ta.value); } });
+      var t=simonLoad();
+      var intro=opts.focus?('Hi! I’m Simon. Ask me anything about '+opts.focus.name+', or what else is free for your dates.')
+        :'Hi, I’m Simon 👋 Tell me what you’re after: dates, how many people, bedrooms, budget and must-haves like backup power or a ground floor. Type it, or tap 🎤 and just say it.';
+      var bubbles='<div class="sb si">'+esc(intro)+'</div>'+t.map(function(m,mi){
+        if(m.role==='user') return '<div class="sb me">'+esc(m.text)+'</div>';
+        var cls='sb si'+(m.host?' host':'');
+        return '<div class="'+cls+'">'+(m.host?'<b>💬 Your host replied:</b>\n':'')+esc(m.text)+(m.waiting?'\n<span class="note">⏳ Passed to your host. Their reply will appear here.</span>':'')+'</div>'+
+          ((m.recs&&m.recs.length)?'<div class="sm-cards" data-m="'+mi+'">'+m.recs.map(simonCard).join('')+'</div>':'');
+      }).join('')+(SIMON.busy?'<div class="sb si wait"><span class="dots"><span></span><span></span><span></span></span> Simon is checking the calendars…</div>':'');
+      var keep=root.querySelector('#'+root.id+'Txt'), typed=keep?keep.value:'';
+      root.innerHTML=(opts.focus?'':'<div class="simon-head"><span class="simon-av">✨</span><div><b>Ask Simon</b><span>Your SimonStays concierge. Simon checks live availability and prices.</span></div>'+(t.length?'<button type="button" class="simon-reset">Start over</button>':'')+'</div>')+
+        '<div class="simon-thread">'+bubbles+'</div>'+
+        (t.length?'':'<div class="simon-chips">'+CHIPS.map(function(c){ return '<button type="button" data-q="'+esc(c)+'">'+esc(c)+'</button>'; }).join('')+'</div>')+
+        '<div class="simon-input"><textarea id="'+root.id+'Txt" rows="1" maxlength="1500" placeholder="'+(opts.focus?'Ask about this stay…':'Tell Simon what you need…')+'"></textarea>'+
+        '<button type="button" class="simon-mic'+(listening?' on':'')+'" aria-label="Talk instead of typing" title="Talk instead of typing">'+(listening?'⏹':'🎤')+'</button>'+
+        '<button type="button" class="simon-go"'+(SIMON.busy?' disabled':'')+'>Go</button></div>'+
+        '<div class="simon-note"></div>';
+      var ta=root.querySelector('textarea'); ta.value=typed;
+      var grow=function(){ ta.style.height='auto'; ta.style.height=Math.min(180,ta.scrollHeight+2)+'px'; }; grow();
+      ta.oninput=grow;
+      ta.onkeydown=function(e){ if(e.key==='Enter'&&!e.shiftKey&&!window.matchMedia('(pointer:coarse)').matches){ e.preventDefault(); send(ta.value); } };
+      var th=root.querySelector('.simon-thread'); th.scrollTop=th.scrollHeight;
+      root.querySelector('.simon-go').onclick=function(){ if(listening&&rec) rec.stop(); send(ta.value); };
+      root.querySelector('.simon-mic').onclick=mic;
+      var rs=root.querySelector('.simon-reset'); if(rs) rs.onclick=function(){ simonSave([]); simonRedrawAll(); };
+      root.querySelectorAll('.simon-chips button').forEach(function(b){ b.onclick=function(){ send(b.getAttribute('data-q')); }; });
+      root.querySelectorAll('.sm-cards').forEach(function(box){
+        var m=t[+box.getAttribute('data-m')];
+        box.querySelectorAll('.sm-card').forEach(function(c){ c.onclick=function(){ simonOpenRec(m.recs[+c.getAttribute('data-i')]); }; });
+      });
+    }
+    function note(text,warn){ var n=root.querySelector('.simon-note'); if(n){ n.textContent=text||''; n.className='simon-note'+(warn?' warn':''); } }
+    function mic(){
+      var ta=root.querySelector('textarea');
+      if(!SR){ note('Voice isn’t supported in this browser. Tap the 🎤 on your phone’s keyboard instead, or open this page in Chrome or Safari.',true); ta.focus(); return; }
+      if(listening){ try{ rec.stop(); }catch(e){} return; }
+      rec=new SR();
+      var lg=window.SS_LANG&&window.SS_LANG(); rec.lang=(lg&&SIMON_SPEECH[lg.code])||'en-ZA';
+      rec.continuous=true; rec.interimResults=true;
+      base=ta.value.trim()?ta.value.trim()+' ':'';
+      rec.onresult=function(e){ var said=''; for(var i=0;i<e.results.length;i++) said+=e.results[i][0].transcript; var x=root.querySelector('textarea'); if(x){ x.value=base+said; x.dispatchEvent(new Event('input')); } };
+      rec.onerror=function(e){
+        if(e.error==='not-allowed'||e.error==='service-not-allowed') note('Please allow the microphone for simonstays.co.za, then tap 🎤 again.',true);
+        else if(e.error!=='no-speech'&&e.error!=='aborted') note('I couldn’t hear that ('+e.error+'). Please try again, or type it.',true);
+      };
+      rec.onend=function(){ listening=false; var m=root.querySelector('.simon-mic'); if(m){ m.classList.remove('on'); m.textContent='🎤'; } var x=root.querySelector('textarea'); if(x&&x.value.trim()) note('Got it. Check the text, then tap Go.'); };
+      try{ rec.start(); }catch(e){ note('The microphone didn’t start. Please try again.',true); return; }
+      listening=true; var m=root.querySelector('.simon-mic'); m.classList.add('on'); m.textContent='⏹';
+      note('Listening… say what you need, then tap ⏹ (or just tap Go).');
+      if(window.ssTrack) ssTrack('simon_voice',{});
     }
     async function send(text){
-      text=(text||'').trim(); if(!text||busy) return;
-      busy=true; items.push({ question:text, answer:'Simon is typing…' }); draw();
+      text=String(text||'').trim(); if(!text||SIMON.busy) return;
+      var t=simonLoad();
+      var history=t.map(function(m){ return { role:m.role, text:m.text+((m.recs&&m.recs.length)?('\n(Recommended: '+m.recs.map(function(r){ return r.title+(r.checkIn?(' '+r.checkIn+' to '+r.checkOut):''); }).join('; ')+')'):'') }; });
+      t.push({ role:'user', text:text }); simonSave(t);
+      var x=root.querySelector('textarea'); if(x) x.value='';
+      SIMON.busy=true; simonRedrawAll();
+      if(window.ssTrack) ssTrack('simon_ask',{label:text.slice(0,120)});
+      var reply=null, err=null;
       try{
-        var r=await fetch(API+'/public/ask',{method:'POST',headers:headers(),body:JSON.stringify({ propertyId:p.id, unitId:u&&u.id, question:text, sessionId:sid, lang:(window.SS_LANG&&window.SS_LANG())||null })});
-        var d=await r.json();
-        items.pop();
-        if(!r.ok){ busy=false; draw(); box.querySelector('#askMsg').innerHTML='<div class="msg err">'+esc(d.message||'Simon couldn’t answer just now. Please try again.')+'</div>'; return; }
-        items.push(d.question);
-      }catch(e){ items.pop(); busy=false; draw(); box.querySelector('#askMsg').innerHTML='<div class="msg err">Simon couldn’t answer just now. Please try again.</div>'; return; }
-      busy=false; draw();
+        var r=await fetch(API+'/public/ask/simon',{ method:'POST', headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
+          body:JSON.stringify({ message:text, history:history, sessionId:askSession(), focusUnitId:opts.focus?opts.focus.unitId:null, lang:(window.SS_LANG&&window.SS_LANG())||null }) });
+        var d=await r.json().catch(function(){ return {}; });
+        if(r.ok) reply=d; else err=d.message||'Simon couldn’t answer just now. Please try again.';
+      }catch(e){ err='Simon couldn’t answer just now. Check your connection and try again.'; }
+      SIMON.busy=false;
+      t=simonLoad();
+      if(reply){ t.push({ role:'assistant', text:reply.message, recs:reply.recommendations||[], waiting:reply.waiting||null }); simonSave(t); }
+      else { t.pop(); simonSave(t); }
+      simonRedrawAll();
+      if(err){ var y=root.querySelector('textarea'); if(y) y.value=text; note(err,true); }
+      if(reply&&reply.waiting) simonPoll();
     }
-    // Pick up host answers to waiting questions while the page is open.
-    ASK_POLL=setInterval(async function(){
-      if(!box.isConnected){ clearInterval(ASK_POLL); return; }
-      if(busy || !items.some(function(q){ return q.waiting; })) return;
-      var typing=box.querySelector('#askTxt'); if(typing && typing.value.trim()) return;
-      await loadHistory(); draw();
-    }, 20000);
-    closed();
-    loadHistory().then(function(){ if(!busy) draw(); });
+    SIMON.views.push({ root:root, draw:draw });
+    draw();
+    simonPoll();
+    return { draw:draw };
+  }
+  // The host's replies to questions Simon passed on.
+  function simonPoll(){
+    if(SIMON.poll) return;
+    if(!simonLoad().some(function(m){ return m.waiting; })) return;
+    SIMON.poll=setInterval(async function(){
+      var t=simonLoad(), waiting=t.filter(function(m){ return m.waiting; });
+      if(!waiting.length){ clearInterval(SIMON.poll); SIMON.poll=null; return; }
+      try{
+        var r=await fetch(API+'/public/ask/simon/answers?sessionId='+encodeURIComponent(askSession()),{headers:authHeaders()});
+        if(!r.ok) return; var d=await r.json(), changed=false;
+        (d.answers||[]).forEach(function(a){
+          if(a.waiting||!a.answer) return;
+          var m=t.find(function(x){ return x.waiting===a.id; });
+          if(m){ m.waiting=null; t.push({ role:'assistant', text:a.answer, host:true }); changed=true; }
+        });
+        if(changed){ simonSave(t); simonRedrawAll(); }
+      }catch(e){}
+    }, 25000);
+  }
+  // Front page: the Ask Simon / Search toggle.
+  function simonMode(mode){
+    var simonOn=mode==='simon'&&SIMON.on;
+    $('#simonFront').hidden=!simonOn;
+    document.querySelector('.search-bar').hidden=simonOn;
+    document.querySelectorAll('#modeTabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-mode')===(simonOn?'simon':'classic')); });
+    try{ localStorage.setItem('ss_search_mode', simonOn?'simon':'classic'); }catch(e){}
+    if(simonOn&&!$('#simonFront').firstChild) simonChat($('#simonFront'));
+  }
+  SIMON.ready=fetch(API+'/public/ask/simon/status').then(function(r){ return r.json(); }).then(function(d){
+    SIMON.on=!!(d&&d.enabled);
+    if(!SIMON.on) return;
+    $('#modeTabs').hidden=false;
+    document.querySelectorAll('#modeTabs button').forEach(function(b){ b.onclick=function(){ simonMode(b.getAttribute('data-mode')); if(b.getAttribute('data-mode')==='simon'){ var x=$('#simonFrontTxt'); if(x&&!window.matchMedia('(pointer:coarse)').matches) x.focus(); } }; });
+    var saved=null; try{ saved=localStorage.getItem('ss_search_mode'); }catch(e){}
+    simonMode(saved==='classic'?'classic':'simon');
+  }).catch(function(){});
+  // A stay's page: "Ask Simon about this stay" opens the same chat, focused on it.
+  function renderAskSimon(box, p, u){
+    if(!box) return;
+    if(!SIMON.on){ if(SIMON.ready&&!SIMON.checked){ SIMON.checked=true; SIMON.ready.then(function(){ if(box.isConnected) renderAskSimon(box,p,u); }); return; } box.remove(); return; }
+    var name=p.name+(u&&u.name&&u.name!==p.name?(' · Unit '+u.name):'');
+    box.innerHTML='<button type="button" class="ask-simon-link"><span class="ask-av">💬</span><span><b>Ask Simon about this stay</b><span class="sub" style="display:block;color:var(--muted);font-size:13px">Backup power, parking, safety, what’s nearby… Type or tap 🎤 to talk.</span></span></button>';
+    box.querySelector('button').onclick=function(){
+      box.innerHTML='<div class="simon" id="simonStay"></div>';
+      simonChat(box.querySelector('#simonStay'), { focus:{ unitId:u&&u.id, name:name } });
+      var x=box.querySelector('textarea'); if(x) x.focus();
+    };
   }
 
   function startMonth(){ var d=new Date(); d.setDate(1); d.setHours(0,0,0,0); return d; }
@@ -1186,7 +1343,7 @@
       '<div class="book-panel" id="bookPanel"></div>'+
       '</div></div>';
     host.innerHTML=''; host.appendChild(overlay);
-    renderAsk(overlay.querySelector('#askBox'), p, u);
+    renderAskSimon(overlay.querySelector('#askBox'), p, u);
     overlay.querySelector('.x').onclick=function(){ host.innerHTML=''; };
     bindGalleries(overlay);
     overlay.querySelector('.share-h').onclick=function(){ shareListing(p.id,u.id,p.name+' · Unit '+(u.name||'')); };

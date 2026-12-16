@@ -77,7 +77,7 @@ function Questions({ status, onChanged }) {
         const open = waiting || d.open;
         return (
           <section key={q.id} className="sp-card">
-            <div className="muted small">{q.propertyName} · {fmtWhen(q.createdAt)}{q.guest ? ` · ${q.guest}` : ' · visitor'}</div>
+            <div className="muted small">{q.propertyName} · {fmtWhen(q.createdAt)}{q.guest ? ` · ${q.guest}` : ' · visitor'}{q.contact ? ` · 📇 ${q.contact}` : ''}</div>
             <div className="teach-q">“{q.question}”</div>
             {!waiting && <div className="msg-preview small"><b>Simon:</b> {q.answer}</div>}
             {open ? (
@@ -86,8 +86,8 @@ function Questions({ status, onChanged }) {
                   placeholder={waiting ? 'Your answer — Simon will use it for every guest from now on' : 'The correct answer'}
                   value={d.answer || ''} onChange={(e) => setDraft(q.id, { answer: e.target.value })} />
                 <div className="msg-send-row">
-                  <select value={d.scope || 'property'} onChange={(e) => setDraft(q.id, { scope: e.target.value })}>
-                    <option value="property">Applies to {q.propertyName}</option>
+                  <select value={d.scope || (q.propertyId ? 'property' : 'all')} onChange={(e) => setDraft(q.id, { scope: e.target.value })}>
+                    {q.propertyId && <option value="property">Applies to {q.propertyName}</option>}
                     <option value="all">Applies to all my properties</option>
                   </select>
                   <span>
@@ -97,6 +97,7 @@ function Questions({ status, onChanged }) {
                     <button disabled={!(d.answer || '').trim()} onClick={() => teach(q)}>🧠 Teach Simon</button>
                   </span>
                 </div>
+                {q.fromSearch && <p className="muted small">Asked in the front-page Simon search. Your answer shows in their chat{q.contact && q.contact.includes('@') ? ' and is emailed to them' : q.contact ? '; they left a number, so you can also WhatsApp them' : ''}.</p>}
                 {q.hasBooking && <p className="muted small">This guest has a booking — your answer is also sent to their messages.</p>}
               </>
             ) : (
