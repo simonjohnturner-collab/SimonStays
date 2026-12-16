@@ -576,6 +576,11 @@
   .sm-hl{ font-size:13.5px; line-height:1.4; color:#245a37; }
   .sm-price{ font-size:13.5px; margin-top:auto; padding-top:4px; } .sm-price s{ color:var(--muted); margin-right:4px; } .sm-price b{ font-size:15px; }
   .sm-card button{ margin-top:6px; width:100%; padding:10px; border-radius:10px; font-weight:700; }
+  .sm-web{ margin:8px 0 4px; display:grid; gap:8px; }
+  .sm-web-k{ font-size:12.5px; color:var(--muted); font-weight:600; }
+  .sm-wc{ border:1px dashed #b9cbbf; border-radius:12px; padding:10px 12px; background:#fbfdfc; font-size:14px; }
+  .sm-wc a{ display:inline-block; margin-top:6px; margin-right:12px; color:var(--green); font-weight:700; text-decoration:none; }
+  .sm-ph2{ display:inline-block; margin-top:6px; font-size:13px; color:var(--muted); }
   .simon-chips{ display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 2px; }
   .simon-chips button{ background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:999px; padding:7px 12px; font-size:13px; font-weight:400; text-align:left; }
   /* One rounded text box with the mic and play buttons tucked inside on the right. */
@@ -1166,6 +1171,12 @@
     if(window.ssTrack) ssTrack('simon_open',{unitId:r.unitId,propertyId:r.propertyId,label:r.title});
     openUnit({ propertyId:r.propertyId, unitId:r.unitId });
   }
+  function simonWebCard(w){
+    var site=/^https?:\/\//i.test(w.website||'')?w.website:'';
+    var meta=[w.area,w.price].filter(Boolean).join(' · ');
+    return '<div class="sm-wc"><b>'+esc(w.name)+'</b>'+(meta?'<div class="sm-meta">'+esc(meta)+'</div>':'')+(w.why?'<div class="sm-hl">'+esc(w.why)+'</div>':'')+
+      (site?'<a href="'+esc(site)+'" target="_blank" rel="noopener noreferrer nofollow">Visit their website ↗</a>':'')+(w.phone?'<span class="sm-ph2">📞 '+esc(w.phone)+'</span>':'')+'</div>';
+  }
   // Mount the chat in root. opts.focus = { unitId, name } when opened from a stay.
   function simonChat(root, opts){
     opts=opts||{};
@@ -1181,7 +1192,8 @@
         if(m.role==='user') return '<div class="sb me">'+esc(m.text)+'</div>';
         var cls='sb si'+(m.host?' host':'');
         return '<div class="'+cls+'">'+(m.host?'<b>💬 Your host replied:</b>\n':'')+esc(m.text)+(m.waiting?'\n<span class="note">⏳ Passed to your host. Their reply will appear here.</span>':'')+'</div>'+
-          ((m.recs&&m.recs.length)?'<div class="sm-cards" data-m="'+mi+'">'+m.recs.map(simonCard).join('')+'</div>':'');
+          ((m.recs&&m.recs.length)?'<div class="sm-cards" data-m="'+mi+'">'+m.recs.map(simonCard).join('')+'</div>':'')+
+          ((m.web&&m.web.length)?'<div class="sm-web"><div class="sm-web-k">🌐 Found on the web · not SimonStays listings</div>'+m.web.map(simonWebCard).join('')+'</div>':'');
       }).join('')+(SIMON.busy?'<div class="sb si wait"><span class="dots"><span></span><span></span><span></span></span> Simon is checking the calendars…</div>':'');
       var keep=root.querySelector('#'+root.id+'Txt'), typed=keep?keep.value:'';
       root.innerHTML=(opts.focus?'':'<div class="simon-head"><span class="simon-av">✨</span><div><b>Ask Simon</b><span>Your SimonStays concierge. Simon checks live availability and prices.</span></div>'+(t.length?'<button type="button" class="simon-reset">Start over</button>':'')+'</div>')+
@@ -1219,16 +1231,17 @@
         if(e.error==='not-allowed'||e.error==='service-not-allowed') note('Please allow the microphone for simonstays.co.za, then tap the microphone again.',true);
         else if(e.error!=='no-speech'&&e.error!=='aborted') note('I couldn’t hear that ('+e.error+'). Please try again, or type it.',true);
       };
-      rec.onend=function(){ listening=false; var m=root.querySelector('.simon-mic'); if(m){ m.classList.remove('on'); m.innerHTML=MIC_SVG; } var x=root.querySelector('textarea'); if(x&&x.value.trim()) note('Got it. Check the text, then tap Go.'); };
+      rec.onend=function(){ listening=false; var m=root.querySelector('.simon-mic'); if(m){ m.classList.remove('on'); m.innerHTML=MIC_SVG; } var x=root.querySelector('textarea'); if(x&&x.value.trim()) note('Got it. Check the text, then tap ▶.'); };
       try{ rec.start(); }catch(e){ note('The microphone didn’t start. Please try again.',true); return; }
       listening=true; var m=root.querySelector('.simon-mic'); m.classList.add('on'); m.innerHTML=STOP_SVG;
-      note('Listening… say what you need, then tap the stop button (or just tap Go).');
+      note('Listening… say what you need, then tap the stop button (or just tap ▶).');
       if(window.ssTrack) ssTrack('simon_voice',{});
     }
     async function send(text){
       text=String(text||'').trim(); if(!text||SIMON.busy) return;
       var t=simonLoad();
-      var history=t.map(function(m){ return { role:m.role, text:m.text+((m.recs&&m.recs.length)?('\n(Recommended: '+m.recs.map(function(r){ return r.title+(r.checkIn?(' '+r.checkIn+' to '+r.checkOut):''); }).join('; ')+')'):'') }; });
+      var history=t.map(function(m){ return { role:m.role, text:m.text+((m.recs&&m.recs.length)?('\n(Recommended: '+m.recs.map(function(r){ return r.title+(r.checkIn?(' '+r.checkIn+' to '+r.checkOut):''); }).join('; ')+')'):'')
+        +((m.web&&m.web.length)?('\n(Found on the web: '+m.web.map(function(w,i){ return (i+1)+'. '+[w.name,w.area,w.website,w.email&&('email '+w.email),w.phone&&('phone '+w.phone),w.price].filter(Boolean).join(' | '); }).join('; ')+')'):'') }; });
       t.push({ role:'user', text:text }); simonSave(t);
       var x=root.querySelector('textarea'); if(x) x.value='';
       SIMON.busy=true; simonRedrawAll();
@@ -1242,7 +1255,7 @@
       }catch(e){ err='Simon couldn’t answer just now. Check your connection and try again.'; }
       SIMON.busy=false;
       t=simonLoad();
-      if(reply){ t.push({ role:'assistant', text:reply.message, recs:reply.recommendations||[], waiting:reply.waiting||null }); simonSave(t); }
+      if(reply){ t.push({ role:'assistant', text:reply.message, recs:reply.recommendations||[], web:reply.webPlaces||[], waiting:reply.waiting||null }); simonSave(t); }
       else { t.pop(); simonSave(t); }
       simonRedrawAll();
       if(err){ var y=root.querySelector('textarea'); if(y) y.value=text; note(err,true); }

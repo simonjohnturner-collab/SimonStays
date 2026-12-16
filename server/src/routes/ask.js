@@ -98,7 +98,7 @@ router.post('/simon', async (req, res, next) => {
     const lang = LANG_NAMES[lc] ? { code: lc, name: LANG_NAMES[lc] } : null;
     let reply;
     try {
-      reply = await simon.chat({ message, history: Array.isArray(b.history) ? b.history : [], focusUnitId: b.focusUnitId ? String(b.focusUnitId) : null, lang });
+      reply = await simon.chat({ message, history: Array.isArray(b.history) ? b.history : [], focusUnitId: b.focusUnitId ? String(b.focusUnitId) : null, lang, key: sessionId || req.guestId || req.ip });
     } catch (e) {
       console.error('[simon-search] chat failed:', e.status || '', e.message);
       return res.status(502).json({ error: 'failed', message: 'Simon couldn’t answer just now. Please try again, or use the search.' });
@@ -108,7 +108,10 @@ router.post('/simon', async (req, res, next) => {
       const q = await simon.escalate({ reply, question: message, sessionId, guestAccountId: req.guestId || null, contact }).catch((e) => { console.error('[simon-search] escalate failed', e.message); return null; });
       waiting = q ? q.id : null;
     }
-    res.json({ message: reply.message, recommendations: reply.recommendations, waiting });
+    if (reply.referral) {
+      await simon.createReferral({ referral: reply.referral, sessionId }).catch((e) => console.error('[simon-search] referral failed', e.message));
+    }
+    res.json({ message: reply.message, recommendations: reply.recommendations, webPlaces: reply.web_places || [], waiting });
   } catch (e) { next(e); }
 });
 

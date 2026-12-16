@@ -1315,3 +1315,29 @@ model TownshipPayment {
 
   @@index([hostId, createdAt])
 }
+
+// Simon search: when no SimonStays listing suits a guest, Simon can search the
+// web. If the guest picks a place found there, Simon drafts an email telling
+// that place SimonStays referred a guest (and inviting them to list). It waits
+// here until the host approves it from the link in their alert email.
+model WebReferral {
+  id           String    @id @default(uuid())
+  token        String    @unique // the secret in the host's approve link
+  hostId       String
+  sessionId    String?
+  guestName    String? // only with the guest's permission
+  placeName    String
+  placeWebsite String?
+  placeEmail   String?
+  placePhone   String?
+  checkIn      String?
+  checkOut     String?
+  needs        String?
+  subject      String
+  body         String
+  status       String    @default("pending") // pending | sent | dismissed
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([sessionId])
+}
