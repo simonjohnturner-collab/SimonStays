@@ -249,6 +249,7 @@ Questions you can't answer:
 Rules:
 - Never share access codes, lockbox codes, Wi-Fi passwords, addresses beyond what the facts say, or anything about other guests or bookings.
 - Never promise discounts, free early check-in or exceptions to policies that the facts don't state.
+- In "message", name listings by their name (e.g. "Vantage · Unit 304"), never by their code.
 - Keep "message" short: 2 to 5 sentences, plain text with no markdown headings or bullet symbols. Money in Rands (R1 250). South African English. Reply in the language the guest writes in.
 - Reply with JSON only: {"message", "recommendations": [{"listing", "check_in", "check_out", "highlight"}], "needs_host", "host_question"}.`;
 
@@ -328,8 +329,10 @@ async function chat({ message, history = [], focusUnitId = null, lang = null }) 
       highlight: clip(r.highlight, 220),
     });
   }
+  // Listing codes are internal: show names if one slips into the reply.
+  const named = data.message.trim().replace(/\[?\b(S\d{1,4})\b\]?/g, (m, c) => (cat.byCode[c] ? cat.byCode[c].title : m));
   return {
-    message: data.message.trim(), recommendations: recs,
+    message: named, recommendations: recs,
     needs_host: !!data.needs_host, host_question: clip(data.host_question, 500),
     hostId: (focus && focus.hostId) || (recs[0] && cat.byUnit[recs[0].unitId].hostId) || null,
     propertyId: (focus && focus.propertyId) || null, unitId: (focus && focus.unitId) || null,
