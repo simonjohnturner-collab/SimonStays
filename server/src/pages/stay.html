@@ -578,13 +578,16 @@
   .sm-card button{ margin-top:6px; width:100%; padding:10px; border-radius:10px; font-weight:700; }
   .simon-chips{ display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 2px; }
   .simon-chips button{ background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:999px; padding:7px 12px; font-size:13px; font-weight:400; text-align:left; }
-  .simon-input{ display:flex; gap:8px; align-items:flex-end; margin-top:10px; }
-  .simon-input textarea{ flex:1; font:inherit; font-size:16px; padding:11px 13px; border:1px solid var(--line); border-radius:14px; min-height:50px; max-height:180px; resize:none; }
-  .simon-input textarea:focus{ outline:2px solid #bfe3cb; border-color:var(--green); }
-  .simon-mic{ flex-shrink:0; width:50px; height:50px; border-radius:50%; padding:0; display:flex; align-items:center; justify-content:center; color:#3c4043 !important; background:#fff; color:var(--ink); border:1px solid var(--line); }
+  /* One rounded text box with the mic and play buttons tucked inside on the right. */
+  .simon-input{ display:flex; gap:6px; align-items:flex-end; margin-top:10px; background:#fff; border:1px solid var(--line); border-radius:26px; padding:5px 5px 5px 16px; }
+  .simon-input:focus-within{ border-color:var(--green); box-shadow:0 0 0 2px #bfe3cb; }
+  .simon-input textarea{ flex:1; min-width:0; font:inherit; font-size:16px; padding:9px 0; border:0; background:transparent; border-radius:0; min-height:42px; max-height:180px; resize:none; line-height:1.4; }
+  .simon-input textarea:focus{ outline:none; }
+  .simon-mic{ flex-shrink:0; width:42px; height:42px; border-radius:50%; padding:0; display:flex; align-items:center; justify-content:center; color:#3c4043 !important; background:transparent; border:0; }
+  .simon-mic:hover{ background:#f1f3f4; }
   .simon-mic.on{ background:#c0392b; color:#fff !important; border-color:#c0392b; animation:simonPulse 1.3s infinite; }
   @keyframes simonPulse{ 0%{ box-shadow:0 0 0 0 rgba(192,57,43,.5) } 70%{ box-shadow:0 0 0 12px rgba(192,57,43,0) } 100%{ box-shadow:0 0 0 0 rgba(192,57,43,0) } }
-  .simon-go{ flex-shrink:0; width:50px; height:50px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  .simon-go{ flex-shrink:0; width:42px; height:42px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; }
   .simon-go svg{ margin-left:3px; }
   .simon-note{ font-size:12.5px; color:var(--muted); margin-top:6px; min-height:1em; }
   .simon-note.warn{ color:#8a1f1f; }
@@ -1189,7 +1192,7 @@
         '<button type="button" class="simon-go"'+(SIMON.busy?' disabled':'')+' aria-label="Go" title="Go"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor"/></svg></button></div>'+
         '<div class="simon-note"></div>';
       var ta=root.querySelector('textarea'); ta.value=typed;
-      var grow=function(){ ta.style.height='auto'; ta.style.height=Math.min(180,ta.scrollHeight+2)+'px'; }; grow();
+      var grow=function(){ ta.style.height='auto'; ta.style.height=Math.min(180,ta.scrollHeight)+'px'; }; grow();
       ta.oninput=grow;
       ta.onkeydown=function(e){ if(e.key==='Enter'&&!e.shiftKey&&!window.matchMedia('(pointer:coarse)').matches){ e.preventDefault(); send(ta.value); } };
       var th=root.querySelector('.simon-thread'); th.scrollTop=th.scrollHeight;
