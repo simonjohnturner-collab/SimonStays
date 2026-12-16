@@ -32,7 +32,7 @@ export default function TodayView({ properties, teachCount = 0, onOpenBooking })
 
   const t0 = ymd(today()), t7 = ymd(addDays(today(), 7));
   const list = bookings || [];
-  const real = list.filter((b) => b.status !== 'enquiry' && b.status !== 'pending');
+  const real = list.filter((b) => b.status !== 'enquiry' && b.status !== 'pending' && !b.closed); // closed Airbnb nights aren't stays
   const out = real.filter((b) => dayKey(b.checkOut) === t0);
   const inn = real.filter((b) => dayKey(b.checkIn) === t0);
   const staying = real.filter((b) => dayKey(b.checkIn) <= t0 && dayKey(b.checkOut) > t0);

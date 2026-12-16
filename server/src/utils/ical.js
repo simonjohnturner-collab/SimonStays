@@ -116,4 +116,19 @@ function dateFromIcal(d) {
 const shownCheckOut = (b) => (b.dayUse ? b.checkIn : b.checkOut);
 const shownNights = (b) => (b.dayUse ? 0 : Math.max(0, Math.round((new Date(b.checkOut) - new Date(b.checkIn)) / 864e5)));
 
-module.exports = { HOLDS_DATES, holdsDates, parseFeed, buildFeed, overlaps, dateOnly, dateFromIcal, isGenericTitle, extractResCode, shownCheckOut, shownNights };
+/**
+ * An Airbnb "Not available" night with no guest behind it: Airbnb closes a listing
+ * for the night once its same-day booking cutoff passes (e.g. 8 pm), and a host
+ * block looks the same. Real Airbnb reservations always carry a reservation code.
+ * It still holds the dates (nobody can book them), but it isn't a stay: no
+ * checkout clean, shown as "Closed". A cleaner set on it by hand makes it a clean
+ * again (a block that is really an off-platform guest).
+ */
+function isClosedBlock(b) {
+  if (!b) return false;
+  const airbnb = b.channelType === 'airbnb' || b.source === 'airbnb';
+  return airbnb && !!b.externalUid && !b.resCode && String(b.guestName || '').trim().toLowerCase() === 'blocked'
+    && !String(b.cleaner || '').trim();
+}
+
+module.exports = { isClosedBlock, HOLDS_DATES, holdsDates, parseFeed, buildFeed, overlaps, dateOnly, dateFromIcal, isGenericTitle, extractResCode, shownCheckOut, shownNights };

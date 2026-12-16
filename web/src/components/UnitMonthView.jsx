@@ -52,7 +52,7 @@ export default function UnitMonthView({ unit, propertyName, onClose, units = [],
     const m = {};
     const add = (ds, what) => { (m[ds] = m[ds] || []).push(what); };
     (bookings || []).forEach((b) => {
-      if (b.status !== 'confirmed') return;
+      if (b.status !== 'confirmed' || b.closed) return; // closed Airbnb nights: nothing to clean
       add((b.dayUse ? b.checkIn : b.checkOut).slice(0, 10), `Checkout clean${b.cleaner ? `: ${b.cleaner}` : ' (no cleaner yet)'}`);
       (b.cleans || []).forEach((c) => { if (c.date) add(c.date.slice(0, 10), `In-stay clean${c.cleaner ? `: ${c.cleaner}` : ' (no cleaner yet)'}`); });
     });
@@ -127,13 +127,13 @@ export default function UnitMonthView({ unit, propertyName, onClose, units = [],
       let n1 = c1 + (startsHere ? 0.5 : 0), n2 = c2 + (endsHere ? 0.5 : 1);
       if (co <= ci) { n1 = c1; n2 = c1 + 1; } // same-day use: fill the day
       const inL = startsHere ? 3 : 0, inR = endsHere ? 3 : 0; // gap between back-to-back stays
-      const cls = `um-bar${startsHere ? ' s' : ''}${endsHere ? ' e' : ''}${co < todayISO ? ' past' : ''}${isRed(b) ? ' owe' : ''}`;
+      const cls = `um-bar${b.closed ? ' closed' : ''}${startsHere ? ' s' : ''}${endsHere ? ' e' : ''}${co < todayISO ? ' past' : ''}${isRed(b) ? ' owe' : ''}`;
       bars.push(
         <div key={'bar' + b.id + '-' + w} className={cls} role="button"
           style={{ left: `calc(${at(n1, c1)} + ${inL}px)`, width: `calc(${at(n2 - n1, c2 - c1)} - ${inL + inR}px)` }}
           onClick={() => setEdit({ booking: b })}
-          title={`${b.guestName || 'Booking'} · ${b.checkIn.slice(0, 10)} → ${b.checkOut.slice(0, 10)}`}>
-          {n2 - n1 >= 1 && <span>{b.guestName || '(guest)'}</span>}{/* no name on a half-day stub */}
+          title={b.closed ? `Closed for booking (not available on Airbnb, no guest) · ${b.checkIn.slice(0, 10)} → ${b.checkOut.slice(0, 10)}` : `${b.guestName || 'Booking'} · ${b.checkIn.slice(0, 10)} → ${b.checkOut.slice(0, 10)}`}>
+          {n2 - n1 >= 1 && <span>{b.closed ? 'Closed' : b.guestName || '(guest)'}</span>}{/* no name on a half-day stub */}
         </div>
       );
     });

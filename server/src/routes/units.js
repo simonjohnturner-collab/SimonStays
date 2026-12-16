@@ -128,7 +128,9 @@ router.get('/:id/bookings', requireOwnedUnit, async (req, res) => {
   const where = { unitId: req.unit.id, status: { notIn: ['cancelled', 'enquiry'] } };
   if (from) where.checkOut = { gte: new Date(from) };
   if (to) where.checkIn = { lte: new Date(to) };
-  const bookings = await prisma.booking.findMany({ where, orderBy: { checkIn: 'asc' }, include: { cleans: true } });
+  const { isClosedBlock } = require('../utils/ical');
+  const bookings = (await prisma.booking.findMany({ where, orderBy: { checkIn: 'asc' }, include: { cleans: true } }))
+    .map((b) => ({ ...b, closed: isClosedBlock(b) }));
   res.json({ bookings });
 });
 

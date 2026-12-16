@@ -1740,6 +1740,9 @@ td.cell.bars-host { overflow: visible; }
 .stay-bar.e { border-top-right-radius: 999px; border-bottom-right-radius: 999px; }
 .stay-bar.yellow { background: var(--yellow); border-color: #e6d98a; }
 .stay-bar.past { opacity: .65; }
+/* Airbnb closed the night (no guest): grey, hatched, quiet. */
+.stay-bar.closed, .um-bar.closed { background: repeating-linear-gradient(135deg, #eceef1 0 6px, #f6f7f9 6px 12px); border-color: #d5d9df; color: #6b7280; }
+.stay-bar.closed .stay-name, .um-bar.closed span { color: #6b7280; font-style: italic; font-weight: 500; }
 .stay-bar:hover { border-color: var(--green); }
 .stay-bar .src-tag { position: static; flex: 0 0 auto; margin-left: 5px; }
 .stay-bar.s .src-tag { margin-left: 8px; }

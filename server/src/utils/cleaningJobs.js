@@ -8,7 +8,7 @@
 // "12h00", "12.00", "start at 12", "noon"), which wins.
 const crypto = require('crypto');
 const prisma = require('../lib/prisma');
-const { shownCheckOut } = require('./ical');
+const { shownCheckOut, isClosedBlock } = require('./ical');
 
 // ---- Private links for cleaners (no sign-in): one per clean, one per cleaner's day ----
 const SITE = () => (process.env.SHOPFRONT_URL || 'https://simonstays.co.za').trim().replace(/\/$/, '');
@@ -186,7 +186,8 @@ async function jobsForDay(iso, { hostId = null } = {}) {
     prisma.booking.findMany({ where: { AND: [...mine, { status: 'confirmed', checkIn: day, unitId: { not: null } }] }, select: { id: true, unitId: true } }),
     prisma.clean.findMany({ where: { date: day, booking: { AND: [...mine, { status: 'confirmed' }] } }, include: { booking: { include: UNIT } } }),
   ]);
-  const out = [...leaving, ...dayUse];
+  // Airbnb closing a night (no guest) isn't a stay, so it has no checkout clean.
+  const out = [...leaving.filter((b) => !isClosedBlock(b)), ...dayUse];
   const raw = out.map((b) => checkoutJob(b, new Set(arriving.filter((a) => a.id !== b.id).map((a) => a.unitId))))
     .concat(cleans.map(instayJob));
   // Arrival and late-nudge state (looked up for every copy, so the merge keeps the one she started).

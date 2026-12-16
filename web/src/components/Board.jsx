@@ -17,6 +17,9 @@ function SourceTag({ b }) {
 // Occupancy (guest name) covers the nights stayed: check-in .. check-out-1.
 // The check-out day itself is the departure morning — clean needed, and free for
 // a new check-in — so it gets a blue highlight with NO guest name.
+// Airbnb "Not available" nights with no guest (the same-day cutoff, e.g. after 8 pm, or a host block).
+const CLOSED_TITLE = 'Closed for booking: not available on Airbnb, no guest (e.g. the same-day booking cutoff has passed, or blocked on Airbnb).\nNo clean needed. If a guest really is staying, open it and set a cleaner.';
+
 function coverage(bookings, defaultCleaner = null) {
   const map = {}; // ymd -> { name, blue, red, floating, booking, early, lateCheckout, cleanerCheckout, checkoutBooking, insta[] }
   const ensure = (key) => (map[key] = map[key] || {});
@@ -29,8 +32,9 @@ function coverage(bookings, defaultCleaner = null) {
     // Nights actually occupied (name shown).
     for (let d = new Date(start); d.getTime() < end.getTime(); d.setUTCDate(d.getUTCDate() + 1)) {
       const cell = ensure(ymd(d));
-      cell.name = b.guestName || (b.source === 'manual' ? '(guest)' : 'Booked');
-      cell.red = !b.paid;
+      cell.name = b.closed ? 'Closed' : b.guestName || (b.source === 'manual' ? '(guest)' : 'Booked');
+      cell.closed = !!b.closed;
+      cell.red = !b.paid && !b.closed;
       cell.floating = floating;
       cell.booking = b;
     }
@@ -39,7 +43,8 @@ function coverage(bookings, defaultCleaner = null) {
     if (b.earlyCheckIn) ensure(ymd(start)).early = true;
 
     // Check-out day: blue clean cell (no name), plus the checkout cleaner + late flag.
-    if (!floating) {
+    // Airbnb closing nights (no guest) leaves nothing to clean.
+    if (!floating && !b.closed) {
       const cell = ensure(ymd(end));
       cell.blue = true;
       cell.cleanerCheckout = b.cleaner || defaultCleaner || null;
@@ -196,23 +201,24 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
       const GAP = 2; // half the gap between back-to-back stays
       const left = cols[c1].x + (dayUse || !startsHere ? 0 : cols[c1].w / 2 + GAP);
       const right = cols[c2].x + (dayUse || !endsHere ? cols[c2].w : cols[c2].w / 2 - GAP);
-      const c = { name: b.guestName || (b.source === 'manual' ? '(guest)' : 'Booked'), red: !b.paid, booking: b };
+      const c = { name: b.closed ? 'Closed' : b.guestName || (b.source === 'manual' ? '(guest)' : 'Booked'), red: !b.paid && !b.closed, booking: b };
       const floating = b.status === 'floating';
       const cls = ['stay-bar'];
       if (startsHere || dayUse) cls.push('s');
       if (endsHere || dayUse) cls.push('e');
       if (floating) cls.push('yellow');
+      if (b.closed) cls.push('closed');
       if (ymd(new Date(b.checkOut)) < TODAY) cls.push('past');
       const insta = b.status === 'confirmed' ? (b.cleans || []).filter((cl) => cl.date) : [];
       // The checkout clean lives in the bar's rounded end on the checkout day:
       // a broom, and a red outline on just that end while no cleaner is allocated.
-      const cap = endsHere && !floating;
+      const cap = endsHere && !floating && !b.closed;
       const capW = cap ? Math.max(14, cols[c2].w / 2 - GAP) : 0;
       const cleaner = b.cleaner || u?.defaultCleaner || null;
       return (
         <div key={b.id} className={cls.join(' ')} style={{ left, width: Math.max(8, right - left), paddingRight: capW }}
           onClick={(e) => { e.stopPropagation(); onEditBooking(b, floating ? null : u); }}
-          title={cellTitle(c) + (floating ? ' · FLOATING (does not block)' : '')}>
+          title={b.closed ? CLOSED_TITLE : cellTitle(c) + (floating ? ' · FLOATING (does not block)' : '')}>
           <SourceTag b={b} />
           <span className={`stay-name ${c.red ? 'red' : ''}`}>
             {b.status === 'pending' && <span className="badge-inline" title={b.paymentStatus === 'paid' ? 'Marked paid, dates blocked. Press Confirm booking to confirm it and tell the guest' : "Awaiting payment — not confirmed, doesn't block the calendar"}>⏳ </span>}
@@ -255,7 +261,7 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
             if (mouseDone.current) { mouseDone.current = false; return; }
             if (u) pickNight(u, key, e.shiftKey, cov);
           }}
-          title={hasGuest ? cellTitle(c) : (c?.blue ? 'Checkout day · free for a new check-in\n' : '') + (nr ? priceTitle(nr) + '\n' : '') + (u ? 'Click or drag to select nights (Shift-click for a run), then price or book them' : '')}>
+          title={hasGuest ? (c.closed ? CLOSED_TITLE : cellTitle(c)) : (c?.blue ? 'Checkout day · free for a new check-in\n' : '') + (nr ? priceTitle(nr) + '\n' : '') + (u ? 'Click or drag to select nights (Shift-click for a run), then price or book them' : '')}>
           {i === 0 && bars}
           {nr && !c?.blue && nr.cents != null && (
             <span className={`cell-price${nr.overridden ? ' ovr' : ''}`}>{shortR(nr.cents)}{!nr.overridden && nr.bubblePercent > 0 ? <i className="trend up">↗</i> : !nr.overridden && nr.bubblePercent < 0 ? <i className="trend down">↘</i> : null}</span>
