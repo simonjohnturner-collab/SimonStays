@@ -584,7 +584,8 @@
   .simon-mic{ flex-shrink:0; width:50px; height:50px; border-radius:50%; padding:0; display:flex; align-items:center; justify-content:center; color:#3c4043 !important; background:#fff; color:var(--ink); border:1px solid var(--line); }
   .simon-mic.on{ background:#c0392b; color:#fff !important; border-color:#c0392b; animation:simonPulse 1.3s infinite; }
   @keyframes simonPulse{ 0%{ box-shadow:0 0 0 0 rgba(192,57,43,.5) } 70%{ box-shadow:0 0 0 12px rgba(192,57,43,0) } 100%{ box-shadow:0 0 0 0 rgba(192,57,43,0) } }
-  .simon-go{ flex-shrink:0; height:50px; padding:0 22px; border-radius:14px; font-size:16px; font-weight:800; }
+  .simon-go{ flex-shrink:0; width:50px; height:50px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  .simon-go svg{ margin-left:3px; }
   .simon-note{ font-size:12.5px; color:var(--muted); margin-top:6px; min-height:1em; }
   .simon-note.warn{ color:#8a1f1f; }
   .ask-simon-link{ width:100%; display:flex; align-items:center; gap:10px; text-align:left; background:transparent; color:var(--ink); padding:0; font-weight:400; }
@@ -595,7 +596,7 @@
     .simon-thread{ max-height:58vh; }
     .sm-cards{ grid-template-columns:1fr; }
     .sm-card{ flex-direction:row; } .sm-ph{ width:112px; height:auto; min-height:120px; flex-shrink:0; }
-    .simon-go{ padding:0 16px; }
+    .simon-go{ padding:0; }
   }
 </style>
 </head>
@@ -1185,7 +1186,7 @@
         (t.length?'':'<div class="simon-chips">'+CHIPS.map(function(c){ return '<button type="button" data-q="'+esc(c)+'">'+esc(c)+'</button>'; }).join('')+'</div>')+
         '<div class="simon-input"><textarea id="'+root.id+'Txt" rows="1" maxlength="1500" placeholder="'+(opts.focus?'Ask about this stay…':'Tell Simon what you need…')+'"></textarea>'+
         '<button type="button" class="simon-mic'+(listening?' on':'')+'" aria-label="Talk instead of typing" title="Talk instead of typing">'+(listening?STOP_SVG:MIC_SVG)+'</button>'+
-        '<button type="button" class="simon-go"'+(SIMON.busy?' disabled':'')+'>Go</button></div>'+
+        '<button type="button" class="simon-go"'+(SIMON.busy?' disabled':'')+' aria-label="Go" title="Go"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor"/></svg></button></div>'+
         '<div class="simon-note"></div>';
       var ta=root.querySelector('textarea'); ta.value=typed;
       var grow=function(){ ta.style.height='auto'; ta.style.height=Math.min(180,ta.scrollHeight+2)+'px'; }; grow();
