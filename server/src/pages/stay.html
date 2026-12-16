@@ -307,6 +307,22 @@
   .eve-pts{ margin:8px 0 0; font-size:13px; color:#e5e7eb; line-height:1.4; }
   .eve-pts b{ color:#fff; }
   @media (max-width:760px){ .eve{ flex-direction:column; align-items:flex-start; gap:10px; } }
+  /* Ask Simon promo: the AI search, sold big */
+  .ai-promo{ margin:12px 0 4px; padding:22px 22px 20px; border-radius:18px; color:#fff; position:relative; overflow:hidden;
+    background:radial-gradient(circle at 92% 8%,rgba(255,216,77,.35),transparent 42%),linear-gradient(135deg,#0f5a2a 0%,#1a7a3a 45%,#0e7c86 100%); box-shadow:0 10px 30px rgba(15,90,42,.25); }
+  .ai-promo .ai-badge{ display:inline-block; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#3d2e00; background:#ffd84d; border-radius:999px; padding:4px 11px; }
+  .ai-promo h2{ margin:10px 0 6px; font-size:26px; line-height:1.15; letter-spacing:-.4px; color:#fff; }
+  .ai-promo p{ margin:0; font-size:15px; line-height:1.5; color:#e6f4ea; max-width:720px; }
+  .ai-promo .ai-say{ margin:14px 0; padding:12px 14px; border-radius:14px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); font-size:15px; line-height:1.45; display:flex; gap:10px; align-items:flex-start; }
+  .ai-promo .ai-say svg{ flex-shrink:0; margin-top:1px; }
+  .ai-promo .ai-pts{ list-style:none; margin:0 0 16px; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px 16px; font-size:14px; color:#f1faf4; }
+  .ai-promo .ai-pts b{ color:#fff; }
+  .ai-promo .ai-btns{ display:flex; flex-wrap:wrap; gap:10px; }
+  .ai-promo .ai-btns button{ padding:12px 20px; border-radius:12px; font-size:15px; font-weight:800; display:inline-flex; align-items:center; gap:8px; }
+  .ai-promo .ai-try{ background:#ffd84d; color:#3d2e00; border:0; }
+  .ai-promo .ai-talk{ background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.7); }
+  @media (max-width:760px){ .ai-promo{ padding:18px 16px; } .ai-promo h2{ font-size:22px; } .ai-promo .ai-btns button{ flex:1; justify-content:center; } }
+  @media (min-width:1680px){ .promos .ai-promo{ margin:0; padding:16px; } .promos .ai-promo h2{ font-size:19px; } .promos .ai-promo .ai-pts{ grid-template-columns:1fr; } .promos .ai-promo .ai-btns button{ width:100%; justify-content:center; } }
   .ref-box{ display:flex; gap:8px; margin:10px 0; }
   .ref-box input{ flex:1; font-family:ui-monospace,Menlo,monospace; font-size:13px; }
   .q-welcome{ color:var(--green-d); font-weight:600; }
@@ -565,8 +581,8 @@
   .simon-input{ display:flex; gap:8px; align-items:flex-end; margin-top:10px; }
   .simon-input textarea{ flex:1; font:inherit; font-size:16px; padding:11px 13px; border:1px solid var(--line); border-radius:14px; min-height:50px; max-height:180px; resize:none; }
   .simon-input textarea:focus{ outline:2px solid #bfe3cb; border-color:var(--green); }
-  .simon-mic{ flex-shrink:0; width:50px; height:50px; border-radius:50%; padding:0; font-size:21px; background:#fff; color:var(--ink); border:1px solid var(--line); }
-  .simon-mic.on{ background:#c0392b; color:#fff; border-color:#c0392b; animation:simonPulse 1.3s infinite; }
+  .simon-mic{ flex-shrink:0; width:50px; height:50px; border-radius:50%; padding:0; display:flex; align-items:center; justify-content:center; color:#3c4043 !important; background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .simon-mic.on{ background:#c0392b; color:#fff !important; border-color:#c0392b; animation:simonPulse 1.3s infinite; }
   @keyframes simonPulse{ 0%{ box-shadow:0 0 0 0 rgba(192,57,43,.5) } 70%{ box-shadow:0 0 0 12px rgba(192,57,43,0) } 100%{ box-shadow:0 0 0 0 rgba(192,57,43,0) } }
   .simon-go{ flex-shrink:0; height:50px; padding:0 22px; border-radius:14px; font-size:16px; font-weight:800; }
   .simon-note{ font-size:12.5px; color:var(--muted); margin-top:6px; min-height:1em; }
@@ -659,6 +675,24 @@
       <h2 id="eveTitle">Ride Eve</h2>
       <p class="eve-tag">A homegrown e-hailing app, built to be fair.</p>
       <p class="eve-pts">Fair compensation for drivers · Cashless · Invite only</p>
+    </div>
+  </section>
+  <section class="ai-promo" id="aiPromo" hidden aria-labelledby="aiPromoTitle">
+    <span class="ai-badge">✨ New · AI-powered</span>
+    <h2 id="aiPromoTitle">Just say what you want. Simon finds it.</h2>
+    <p>SimonStays runs on AI. Forget filters and endless scrolling: type it or say it in your own words, and Simon checks every listing’s live calendar, real prices, reviews and photos, then hands you the best options in seconds.</p>
+    <div class="ai-say"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg><span>“A 2-bedroom on the ground floor with backup power, 20 to 23 January, under R1 500 a night.”</span></div>
+    <ul class="ai-pts">
+      <li>🗣️ <b>Talk or type</b>, in plain words</li>
+      <li>📅 <b>Live availability</b> and real prices</li>
+      <li>⭐ <b>Picks backed by real reviews</b></li>
+      <li>🔄 <b>Other dates suggested</b> if yours are taken</li>
+      <li>💬 <b>Ask anything</b>: parking, safety, what’s nearby</li>
+      <li>🙋 <b>Stumped?</b> Your host answers you personally</li>
+    </ul>
+    <div class="ai-btns">
+      <button type="button" class="ai-try" id="aiTry">✨ Try Ask Simon</button>
+      <button type="button" class="ai-talk" id="aiTalk"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>Talk to Simon</button>
     </div>
   </section>
   </div>
@@ -1110,6 +1144,8 @@
   function simonLoad(){ try{ return JSON.parse(sessionStorage.getItem(SIMON.key)||'[]')||[]; }catch(e){ return []; } }
   function simonSave(t){ try{ sessionStorage.setItem(SIMON.key, JSON.stringify(t.slice(-40))); }catch(e){} }
   function simonRedrawAll(){ SIMON.views=SIMON.views.filter(function(v){ return v.root.isConnected; }); SIMON.views.forEach(function(v){ v.draw(); }); }
+  var MIC_SVG='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>';
+  var STOP_SVG='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>';
   var SIMON_SPEECH={ af:'af-ZA', zu:'zu-ZA', xh:'xh-ZA', st:'st-ZA', fr:'fr-FR', de:'de-DE', pt:'pt-PT', es:'es-ES', zh:'zh-CN' };
   function simonMoney(c){ return 'R'+Math.round(c/100).toLocaleString('en-ZA').replace(/,/g,' '); }
   function simonCard(r,i){
@@ -1136,7 +1172,7 @@
     function draw(){
       var t=simonLoad();
       var intro=opts.focus?('Hi! I’m Simon. Ask me anything about '+opts.focus.name+', or what else is free for your dates.')
-        :'Hi, I’m Simon 👋 Tell me what you’re after: dates, how many people, bedrooms, budget and must-haves like backup power or a ground floor. Type it, or tap 🎤 and just say it.';
+        :'Hi, I’m Simon 👋 Tell me what you’re after: dates, how many people, bedrooms, budget and must-haves like backup power or a ground floor. Type it, or tap the microphone and just say it.';
       var bubbles='<div class="sb si">'+esc(intro)+'</div>'+t.map(function(m,mi){
         if(m.role==='user') return '<div class="sb me">'+esc(m.text)+'</div>';
         var cls='sb si'+(m.host?' host':'');
@@ -1148,7 +1184,7 @@
         '<div class="simon-thread">'+bubbles+'</div>'+
         (t.length?'':'<div class="simon-chips">'+CHIPS.map(function(c){ return '<button type="button" data-q="'+esc(c)+'">'+esc(c)+'</button>'; }).join('')+'</div>')+
         '<div class="simon-input"><textarea id="'+root.id+'Txt" rows="1" maxlength="1500" placeholder="'+(opts.focus?'Ask about this stay…':'Tell Simon what you need…')+'"></textarea>'+
-        '<button type="button" class="simon-mic'+(listening?' on':'')+'" aria-label="Talk instead of typing" title="Talk instead of typing">'+(listening?'⏹':'🎤')+'</button>'+
+        '<button type="button" class="simon-mic'+(listening?' on':'')+'" aria-label="Talk instead of typing" title="Talk instead of typing">'+(listening?STOP_SVG:MIC_SVG)+'</button>'+
         '<button type="button" class="simon-go"'+(SIMON.busy?' disabled':'')+'>Go</button></div>'+
         '<div class="simon-note"></div>';
       var ta=root.querySelector('textarea'); ta.value=typed;
@@ -1176,13 +1212,13 @@
       base=ta.value.trim()?ta.value.trim()+' ':'';
       rec.onresult=function(e){ var said=''; for(var i=0;i<e.results.length;i++) said+=e.results[i][0].transcript; var x=root.querySelector('textarea'); if(x){ x.value=base+said; x.dispatchEvent(new Event('input')); } };
       rec.onerror=function(e){
-        if(e.error==='not-allowed'||e.error==='service-not-allowed') note('Please allow the microphone for simonstays.co.za, then tap 🎤 again.',true);
+        if(e.error==='not-allowed'||e.error==='service-not-allowed') note('Please allow the microphone for simonstays.co.za, then tap the microphone again.',true);
         else if(e.error!=='no-speech'&&e.error!=='aborted') note('I couldn’t hear that ('+e.error+'). Please try again, or type it.',true);
       };
-      rec.onend=function(){ listening=false; var m=root.querySelector('.simon-mic'); if(m){ m.classList.remove('on'); m.textContent='🎤'; } var x=root.querySelector('textarea'); if(x&&x.value.trim()) note('Got it. Check the text, then tap Go.'); };
+      rec.onend=function(){ listening=false; var m=root.querySelector('.simon-mic'); if(m){ m.classList.remove('on'); m.innerHTML=MIC_SVG; } var x=root.querySelector('textarea'); if(x&&x.value.trim()) note('Got it. Check the text, then tap Go.'); };
       try{ rec.start(); }catch(e){ note('The microphone didn’t start. Please try again.',true); return; }
-      listening=true; var m=root.querySelector('.simon-mic'); m.classList.add('on'); m.textContent='⏹';
-      note('Listening… say what you need, then tap ⏹ (or just tap Go).');
+      listening=true; var m=root.querySelector('.simon-mic'); m.classList.add('on'); m.innerHTML=STOP_SVG;
+      note('Listening… say what you need, then tap the stop button (or just tap Go).');
       if(window.ssTrack) ssTrack('simon_voice',{});
     }
     async function send(text){
@@ -1245,6 +1281,17 @@
     SIMON.on=!!(d&&d.enabled);
     if(!SIMON.on) return;
     $('#modeTabs').hidden=false;
+    $('#aiPromo').hidden=false;
+    var goSimon=function(talk){
+      simonMode('simon');
+      if(window.ssTrack) ssTrack('simon_promo',{label:talk?'talk':'try'});
+      // Start the mic inside the same tap, or browsers block it.
+      if(talk){ var m=document.querySelector('#simonFront .simon-mic'); if(m) m.click(); }
+      $('#modeTabs').scrollIntoView({behavior:'smooth',block:'start'});
+      if(!talk&&!window.matchMedia('(pointer:coarse)').matches){ var x=$('#simonFrontTxt'); if(x) setTimeout(function(){ x.focus({preventScroll:true}); },400); }
+    };
+    $('#aiTry').onclick=function(){ goSimon(false); };
+    $('#aiTalk').onclick=function(){ goSimon(true); };
     document.querySelectorAll('#modeTabs button').forEach(function(b){ b.onclick=function(){ simonMode(b.getAttribute('data-mode')); if(b.getAttribute('data-mode')==='simon'){ var x=$('#simonFrontTxt'); if(x&&!window.matchMedia('(pointer:coarse)').matches) x.focus(); } }; });
     var saved=null; try{ saved=localStorage.getItem('ss_search_mode'); }catch(e){}
     simonMode(saved==='classic'?'classic':'simon');
@@ -1254,7 +1301,7 @@
     if(!box) return;
     if(!SIMON.on){ if(SIMON.ready&&!SIMON.checked){ SIMON.checked=true; SIMON.ready.then(function(){ if(box.isConnected) renderAskSimon(box,p,u); }); return; } box.remove(); return; }
     var name=p.name+(u&&u.name&&u.name!==p.name?(' · Unit '+u.name):'');
-    box.innerHTML='<button type="button" class="ask-simon-link"><span class="ask-av">💬</span><span><b>Ask Simon about this stay</b><span class="sub" style="display:block;color:var(--muted);font-size:13px">Backup power, parking, safety, what’s nearby… Type or tap 🎤 to talk.</span></span></button>';
+    box.innerHTML='<button type="button" class="ask-simon-link"><span class="ask-av">💬</span><span><b>Ask Simon about this stay</b><span class="sub" style="display:block;color:var(--muted);font-size:13px">Backup power, parking, safety, what’s nearby… Type, or tap the microphone to talk.</span></span></button>';
     box.querySelector('button').onclick=function(){
       box.innerHTML='<div class="simon" id="simonStay"></div>';
       simonChat(box.querySelector('#simonStay'), { focus:{ unitId:u&&u.id, name:name } });
