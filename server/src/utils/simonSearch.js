@@ -60,6 +60,7 @@ async function catalogue() {
     const cover = u.photos[0] || p.photos[0] || null;
     listings.push({
       code, unitId: u.id, propertyId: p.id, hostId: p.hostId, bubble: bubbleOf[u.id] || null,
+      lat: Number.isFinite(p.latitude) ? p.latitude : null, lng: Number.isFinite(p.longitude) ? p.longitude : null,
       title: `${p.name}${u.name && u.name !== p.name ? ' · Unit ' + u.name : ''}`,
       propertyName: p.name, unitName: u.name, address: p.address || null,
       bedrooms: u.bedrooms ?? null, bathrooms: u.bathrooms ?? null, capacity: u.capacity ?? null,
@@ -244,6 +245,62 @@ async function toolSearchWeb(input, key) {
     : { places: [], note: 'Nothing suitable found on the web.' };
 }
 
+// ---------------------------------------------------------------------------
+// Distances: where the guest wants to go (OpenStreetMap's Nominatim, as the
+// shopfront's "within X km" search uses) to each listing's map pin, by road
+// (the OSRM routing service), else as the crow flies.
+const geoCache = new Map();
+async function geocode(q) {
+  const key = q.toLowerCase();
+  const hit = geoCache.get(key);
+  if (hit && Date.now() - hit.at < 7 * 864e5) return hit.r;
+  const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=za&q=' + encodeURIComponent(q);
+  const a = await fetch(url, { headers: { 'User-Agent': 'SimonStays/1.0 (concierge distance lookup)', Accept: 'application/json' }, signal: AbortSignal.timeout(8000) }).then((r) => r.json());
+  const r = Array.isArray(a) && a[0] ? { lat: parseFloat(a[0].lat), lng: parseFloat(a[0].lon), label: a[0].display_name } : null;
+  geoCache.set(key, { r, at: Date.now() });
+  if (geoCache.size > 500) geoCache.delete(geoCache.keys().next().value);
+  return r;
+}
+function crowKm(a, b) {
+  const R = 6371, rad = (x) => (x * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+async function toolMeasureDistance(cat, input) {
+  const dest = clip(input && input.destination, 200);
+  if (!dest) return { error: 'Give the destination, e.g. "OR Tambo International Airport, Johannesburg".' };
+  const want = (input.listings || []).map((c) => cat.byCode[String(c).replace(/[[\]\s]/g, '')]).filter(Boolean);
+  const pool = (want.length ? want : cat.listings);
+  // One per property: units of a building share its pin.
+  const seen = new Set(), pins = [], noPin = [];
+  for (const l of pool) {
+    if (l.lat == null || l.lng == null) { noPin.push(l.code); continue; }
+    if (seen.has(l.propertyId)) continue;
+    seen.add(l.propertyId); pins.push(l);
+  }
+  if (!pins.length) return { error: 'These listings have no map location, so the distance can\'t be measured.', no_location: noPin };
+  let place;
+  try { place = await geocode(dest); } catch (e) { return { error: 'The map lookup isn\'t working right now.' }; }
+  if (!place) return { error: `Couldn't find "${dest}" on the map. Ask the guest for a more exact place or address.` };
+  const top = pins.slice(0, 20);
+  let road = null;
+  try {
+    const coords = [place, ...top].map((x) => `${x.lng.toFixed(6)},${x.lat.toFixed(6)}`).join(';');
+    const t = await fetch(`https://router.project-osrm.org/table/v1/driving/${coords}?sources=${top.map((_, i) => i + 1).join(';')}&destinations=0&annotations=distance,duration`,
+      { headers: { 'User-Agent': 'SimonStays/1.0' }, signal: AbortSignal.timeout(8000) }).then((r) => r.json());
+    if (t && t.code === 'Ok') road = top.map((_, i) => ({ m: t.distances[i][0], s: t.durations[i][0] }));
+  } catch (e) { /* straight-line only */ }
+  const results = top.map((l, i) => ({
+    property: l.propertyName, listings_here: pool.filter((x) => x.propertyId === l.propertyId).map((x) => x.code),
+    straight_line_km: Math.round(crowKm(l, place) * 10) / 10,
+    driving_km: road && road[i].m != null ? Math.round(road[i].m / 100) / 10 : null,
+    driving_minutes_no_traffic: road && road[i].s != null ? Math.max(1, Math.round(road[i].s / 60)) : null,
+  })).sort((a, b) => (a.driving_km ?? a.straight_line_km) - (b.driving_km ?? b.straight_line_km));
+  return { destination_found: clip(place.label, 160), results, ...(noPin.length ? { no_location: noPin } : {}),
+    note: road ? 'Driving times are without traffic; in Johannesburg peak traffic they can be much longer.' : 'Road routing was unavailable: straight-line distances only.' };
+}
+
 const TOOLS = [
   {
     name: 'check_availability',
@@ -273,6 +330,19 @@ const TOOLS = [
         to: { type: 'string', description: 'YYYY-MM-DD, end of the window (latest check-in)' },
       },
       required: ['listings', 'nights', 'from', 'to'],
+    },
+  },
+  {
+    name: 'measure_distance',
+    description: 'Distance from listings to a place the guest names (an address, office, school, mall, stadium, airport, hospital…): driving km and minutes without traffic, and the straight-line km. Leave listings empty to measure every listing (nearest first). Always use this for distance or "how far / how close" questions; never estimate.',
+    strict: true,
+    input_schema: {
+      type: 'object', additionalProperties: false,
+      properties: {
+        destination: { type: 'string', description: 'The place, as specific as possible, with the suburb and city, e.g. "Sandton City, Sandton, Johannesburg"' },
+        listings: { type: 'array', items: { type: 'string' }, description: 'Listing codes like S3; empty for all' },
+      },
+      required: ['destination', 'listings'],
     },
   },
   {
@@ -360,6 +430,10 @@ When SimonStays has nothing suitable:
 - In your reply to that answer, fill in "referral" once, for that place: place_name, website, email and phone from the web result; guest_name only if they agreed to share it (else empty); check_in and check_out as YYYY-MM-DD if known (else empty); needs as a short summary of what they wanted (e.g. "a 2-bedroom for 4 with backup power"). Tell them SimonStays will let the place know they're coming their way.
 - web_places is empty unless this reply presents web results. Every field of "referral" is empty except in that one reply.
 
+Distances:
+- When the guest asks how far a listing is from somewhere, or wants a stay near a place, use measure_distance; never guess a distance. Give driving km and minutes, rounded ("about 6 km, roughly 12 minutes' drive without traffic"), and say traffic can make it longer at peak times. If road distance isn't available, give the straight-line distance and say so.
+- If the place can't be found, ask for a more exact name or address. If a listing has no map location, say you can't measure that one.
+
 Discounts:
 - Never offer, promise or hint at a discount yourself, and never say one is likely. The host doesn't like giving discounts.
 - If the guest asks for one, be warm and honest: the prices are already fair, and they follow demand (when check_availability shows a "was" price, point out the guest is already getting a lower price). Make sure you know which listing and dates (check them with check_availability), then ask what total amount they would be prepared to pay for the stay.
@@ -424,6 +498,7 @@ async function chat({ message, history = [], focusUnitId = null, lang = null, ke
       try {
         out = b.name === 'check_availability' ? await toolCheckAvailability(cat, b.input || {})
           : b.name === 'find_open_dates' ? await toolFindOpenDates(cat, b.input || {})
+            : b.name === 'measure_distance' ? await toolMeasureDistance(cat, b.input || {})
             : b.name === 'search_web' ? await toolSearchWeb(b.input || {}, key)
               : { error: 'Unknown tool' };
       } catch (e) { out = { error: e.message }; }
@@ -623,4 +698,4 @@ function contactIn(text) {
   return ph ? ph[1].replace(/[\s-]/g, '') : null;
 }
 
-module.exports = { chat, escalate, createReferral, referralEmail, toolSearchWeb, contactIn, catalogue, forget, describeSomePhotos, enabled: claude.enabled, toolCheckAvailability, toolFindOpenDates };
+module.exports = { chat, escalate, createReferral, referralEmail, toolSearchWeb, contactIn, catalogue, forget, describeSomePhotos, enabled: claude.enabled, toolCheckAvailability, toolFindOpenDates, toolMeasureDistance };
