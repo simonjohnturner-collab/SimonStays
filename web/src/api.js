@@ -299,6 +299,7 @@ export const api = {
   teachCount: () => req('GET', '/teach/count'),
   teachQuestions: (status) => req('GET', `/teach/questions?status=${status}`),
   teachAnswer: (id, data) => req('POST', `/teach/questions/${id}/answer`, data),
+  teachOffer: (id, data) => req('POST', `/teach/questions/${id}/offer`, data),
   teachDismiss: (id) => req('POST', `/teach/questions/${id}/dismiss`),
   listKnowledge: () => req('GET', '/teach/knowledge'),
   createKnowledge: (data) => req('POST', '/teach/knowledge', data),

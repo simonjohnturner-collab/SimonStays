@@ -128,7 +128,11 @@ router.get('/simon/answers', async (req, res, next) => {
       where: { source: 'search', OR: who, status: { in: ['needs_answer', 'taught', 'answered'] } },
       orderBy: { createdAt: 'asc' }, take: 30,
     });
-    res.json({ answers: qs.map((q) => ({ id: q.id, waiting: q.status === 'needs_answer', answer: q.status === 'needs_answer' ? null : (q.hostAnswer || q.answer), answeredAt: q.answeredAt })) });
+    const site = (process.env.SHOPFRONT_URL || 'https://simonstays.co.za').trim().replace(/\/$/, '');
+    res.json({ answers: qs.map((q) => ({
+      id: q.id, waiting: q.status === 'needs_answer', answer: q.status === 'needs_answer' ? null : (q.hostAnswer || q.answer), answeredAt: q.answeredAt,
+      offer: q.offerToken ? { link: `${site}/invoice/${q.offerToken}`, cents: q.offerCents } : null,
+    })) });
   } catch (e) { next(e); }
 });
 

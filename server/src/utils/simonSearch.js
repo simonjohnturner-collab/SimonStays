@@ -49,6 +49,8 @@ async function catalogue() {
   const reviews = {};
   for (const id of propIds) reviews[id] = await ratings.propertyReviews(id, 4).catch(() => []);
   const knowledge = await prisma.knowledgeEntry.findMany({ orderBy: { createdAt: 'asc' } });
+  const members = await Promise.resolve().then(() => prisma.bubbleMember.findMany({ select: { unitId: true, bubbleId: true, bubble: { select: { name: true } } } })).catch(() => []);
+  const bubbleOf = Object.fromEntries(members.map((m) => [m.unitId, { id: m.bubbleId, name: m.bubble ? m.bubble.name : 'similar homes' }]));
 
   const listings = [];
   let i = 0;
@@ -57,7 +59,7 @@ async function catalogue() {
     const code = 'S' + i;
     const cover = u.photos[0] || p.photos[0] || null;
     listings.push({
-      code, unitId: u.id, propertyId: p.id, hostId: p.hostId,
+      code, unitId: u.id, propertyId: p.id, hostId: p.hostId, bubble: bubbleOf[u.id] || null,
       title: `${p.name}${u.name && u.name !== p.name ? ' · Unit ' + u.name : ''}`,
       propertyName: p.name, unitName: u.name, address: p.address || null,
       bedrooms: u.bedrooms ?? null, bathrooms: u.bathrooms ?? null, capacity: u.capacity ?? null,
@@ -90,7 +92,7 @@ async function catalogue() {
   const general = knowledge.filter((k) => !k.propertyId).slice(-25)
     .map((k) => `- Q: ${clip(k.question, 160)}\n  A: ${clip(k.answer, 300)}`).join('\n');
   CAT = {
-    listings, byCode: Object.fromEntries(listings.map((l) => [l.code, l])),
+    listings, groups: listings.reduce((g, l) => { if (l.bubble) (g[l.bubble.id] = g[l.bubble.id] || []).push(l); return g; }, {}), byCode: Object.fromEntries(listings.map((l) => [l.code, l])),
     byUnit: Object.fromEntries(listings.map((l) => [l.unitId, l])),
     text: `LISTINGS (${listings.length}). Refer to a listing by its code in square brackets.\n\n${listings.map((l) => l.facts).join('\n\n')}\n\nHOST ANSWERS THAT APPLY TO EVERY STAY:\n${general || '- (none yet)'}`,
   };
@@ -112,6 +114,20 @@ async function priceFor(l, ci, co) {
   return { totalCents: q.rentalCents, wasCents: q.withoutBubble && q.withoutBubble.rentalCents > q.rentalCents ? q.withoutBubble.rentalCents : null };
 }
 
+// How many homes in a listing's pricing bubble (e.g. "Rosebank 2-bed") are free
+// for the dates: Simon's honest "only 2 left" signal. memo: per tool call.
+async function groupAvailability(cat, l, ci, co, memo = {}) {
+  if (!l.bubble || !cat.groups || !cat.groups[l.bubble.id]) return null;
+  const key = l.bubble.id + ci + co;
+  if (!memo[key]) {
+    const all = cat.groups[l.bubble.id];
+    let free = 0;
+    for (const m of all) if ((await checkAvailability(m.unitId, ci, co, null).catch(() => ({ available: false }))).available) free++;
+    memo[key] = { group: l.bubble.name, free, total: all.length };
+  }
+  return memo[key];
+}
+
 async function toolCheckAvailability(cat, input) {
   const ci = input.check_in, co = input.check_out;
   if (!validIso(ci) || !validIso(co) || co <= ci) return { error: 'Use YYYY-MM-DD dates with check_out after check_in.' };
@@ -119,7 +135,7 @@ async function toolCheckAvailability(cat, input) {
   const n = nightsOf(ci, co);
   const pool = (input.listings && input.listings.length ? input.listings.map((c) => cat.byCode[c]).filter(Boolean) : cat.listings)
     .filter((l) => !input.guests || !l.capacity || l.capacity >= input.guests);
-  const free = [], taken = [];
+  const free = [], taken = [], memo = {};
   for (const l of pool) {
     const av = await checkAvailability(l.unitId, ci, co, null).catch(() => ({ available: false }));
     if (!av.available) { taken.push(l.code); continue; }
@@ -130,6 +146,7 @@ async function toolCheckAvailability(cat, input) {
       per_night: p ? rand(p.totalCents / n) : null,
       was: p && p.wasCents ? rand(p.wasCents) : null,
       below_minimum_stay: l.minNights && n < l.minNights ? `needs at least ${l.minNights} nights` : null,
+      similar_homes_free: await groupAvailability(cat, l, ci, co, memo).then((g) => (g ? `${g.free} of ${g.total} in ${g.group}` : null)),
     });
   }
   return { check_in: ci, check_out: co, nights: n, free, booked: taken };
@@ -310,8 +327,13 @@ const REPLY_SCHEMA = {
       },
       required: ['place_name', 'website', 'email', 'phone', 'guest_name', 'check_in', 'check_out', 'needs'],
     },
+    discount: {
+      type: 'object', additionalProperties: false,
+      properties: { listing: { type: 'string' }, check_in: { type: 'string' }, check_out: { type: 'string' }, offered_total: { type: 'string' } },
+      required: ['listing', 'check_in', 'check_out', 'offered_total'],
+    },
   },
-  required: ['message', 'recommendations', 'needs_host', 'host_question', 'web_places', 'referral'],
+  required: ['message', 'recommendations', 'needs_host', 'host_question', 'web_places', 'referral', 'discount'],
 };
 
 const SYSTEM = `You are Simon, the concierge and salesperson for SimonStays, a short-stay apartment business in South Africa (mostly Johannesburg). Guests talk to you on the front page of simonstays.co.za to find a place to stay. Your job is to find them the right stay and make them want to book it.
@@ -338,6 +360,13 @@ When SimonStays has nothing suitable:
 - In your reply to that answer, fill in "referral" once, for that place: place_name, website, email and phone from the web result; guest_name only if they agreed to share it (else empty); check_in and check_out as YYYY-MM-DD if known (else empty); needs as a short summary of what they wanted (e.g. "a 2-bedroom for 4 with backup power"). Tell them SimonStays will let the place know they're coming their way.
 - web_places is empty unless this reply presents web results. Every field of "referral" is empty except in that one reply.
 
+Discounts:
+- Never offer, promise or hint at a discount yourself, and never say one is likely. The host doesn't like giving discounts.
+- If the guest asks for one, be warm and honest: the prices are already fair, and they follow demand (when check_availability shows a "was" price, point out the guest is already getting a lower price). Make sure you know which listing and dates (check them with check_availability), then ask what total amount they would be prepared to pay for the stay.
+- Use similar_homes_free from check_availability: if only 1 or 2 similar homes are free for their dates, tell them gently that availability is low for those dates. Never invent scarcity.
+- When they name an amount, say you'll check with the host whether it's possible and that the host will come back to them personally; if they haven't left one, ask for their email address or WhatsApp number. Fill in "discount": listing (its code), check_in and check_out (YYYY-MM-DD) and offered_total (their amount as they said it, e.g. "R2 500 total"). Set needs_host to true and host_question to a one-line summary.
+- Every field of "discount" is empty unless this reply passes an offer to the host.
+
 Questions you can't answer:
 - If the facts and host answers don't answer a question, don't guess. Set needs_host to true, put the question in host_question (short, written for the host, naming the listing if there is one), and tell the guest that their host will reply to them personally. If they haven't left one, ask for their email address or WhatsApp number so the answer can reach them.
 - Otherwise needs_host is false and host_question is empty.
@@ -347,7 +376,7 @@ Rules:
 - Never promise discounts, free early check-in or exceptions to policies that the facts don't state.
 - In "message", name listings by their name (e.g. "Vantage · Unit 304"), never by their code.
 - Keep "message" short: 2 to 5 sentences, plain text with no markdown headings or bullet symbols. Money in Rands (R1 250). South African English. Reply in the language the guest writes in.
-- Reply with JSON only: {"message", "recommendations": [{"listing", "check_in", "check_out", "highlight"}], "needs_host", "host_question", "web_places": [...], "referral": {...}}.`;
+- Reply with JSON only: {"message", "recommendations": [{"listing", "check_in", "check_out", "highlight"}], "needs_host", "host_question", "web_places": [...], "referral": {...}, "discount": {...}}.`;
 
 // ---------------------------------------------------------------------------
 // One chat turn. history: [{ role: 'user'|'assistant', text }] (the visible chat so far).
@@ -426,11 +455,31 @@ async function chat({ message, history = [], focusUnitId = null, lang = null, ke
       highlight: clip(r.highlight, 220),
     });
   }
+  // A price offer for the host: the facts they need to decide, worked out here.
+  let discount = null;
+  const dl = data.discount && cat.byCode[String(data.discount.listing || '').replace(/[[\]\s]/g, '')];
+  if (dl && clip(data.discount.offered_total, 60)) {
+    const ci = validIso(data.discount.check_in) ? data.discount.check_in : null, co = validIso(data.discount.check_out) ? data.discount.check_out : null;
+    const dates = ci && co && co > ci;
+    const price = dates ? await priceFor(dl, ci, co) : null;
+    const av = dates ? await checkAvailability(dl.unitId, ci, co, null).catch(() => ({ available: false })) : null;
+    const g = dates ? await groupAvailability(cat, dl, ci, co) : null;
+    discount = { listing: dl, checkIn: ci, checkOut: co, offered: clip(data.discount.offered_total, 60), quotedCents: price ? price.totalCents : null };
+    discount.summary = `💸 Discount request: the guest offers ${discount.offered} for ${dl.title}`
+      + (dates ? `, ${ci} to ${co} (${nightsOf(ci, co)} nights).` : ' (no dates yet).')
+      + (price ? ` Our price: ${rand(price.totalCents)}${price.wasCents ? ` (already down from ${rand(price.wasCents)} by the pricing bubble)` : ''}.` : '')
+      + (av && !av.available ? ' Note: these dates are no longer free.' : '')
+      + (g ? ` Similar homes free for these dates: ${g.free} of ${g.total} in ${g.group}.` : '')
+      + ' Reply yes, no or with a counter-offer: your reply goes to this guest only, and Simon won’t learn it as a rule.';
+  }
+
   // Listing codes are internal: show names if one slips into the reply.
   const named = data.message.trim().replace(/\[?\b(S\d{1,4})\b\]?/g, (m, c) => (cat.byCode[c] ? cat.byCode[c].title : m));
   return {
     message: named, recommendations: recs,
-    needs_host: !!data.needs_host, host_question: clip(data.host_question, 500),
+    needs_host: !!data.needs_host || !!discount, host_question: discount ? discount.summary : clip(data.host_question, 500),
+    kind: discount ? 'discount' : null,
+    discount: discount ? { checkIn: discount.checkIn, checkOut: discount.checkOut, offered: discount.offered, quotedCents: discount.quotedCents } : null,
     web_places: (data.web_places || []).map(cleanPlace).filter((x) => x.name).slice(0, 3),
     referral: data.referral && clip(data.referral.place_name, 120) ? {
       placeName: clip(data.referral.place_name, 120), website: cleanUrl(data.referral.website), email: cleanEmail(data.referral.email),
@@ -438,8 +487,9 @@ async function chat({ message, history = [], focusUnitId = null, lang = null, ke
       checkIn: validIso(data.referral.check_in) ? data.referral.check_in : null, checkOut: validIso(data.referral.check_out) ? data.referral.check_out : null,
       needs: clip(data.referral.needs, 200),
     } : null,
-    hostId: (focus && focus.hostId) || (recs[0] && cat.byUnit[recs[0].unitId].hostId) || null,
-    propertyId: (focus && focus.propertyId) || null, unitId: (focus && focus.unitId) || null,
+    hostId: (discount && discount.listing.hostId) || (focus && focus.hostId) || (recs[0] && cat.byUnit[recs[0].unitId].hostId) || null,
+    propertyId: (discount && discount.listing.propertyId) || (focus && focus.propertyId) || null,
+    unitId: (discount && discount.listing.unitId) || (focus && focus.unitId) || null,
   };
 }
 
@@ -490,7 +540,8 @@ async function escalate({ reply, question, sessionId, guestAccountId, contact })
   const q = await prisma.askQuestion.create({
     data: {
       hostId, propertyId: reply.propertyId || null, unitId: reply.unitId || null, sessionId, guestAccountId,
-      source: 'search', contact: contact || null,
+      source: 'search', contact: contact || null, kind: reply.kind || null,
+      ...(reply.discount ? { checkIn: reply.discount.checkIn, checkOut: reply.discount.checkOut, offered: reply.discount.offered, quotedCents: reply.discount.quotedCents } : {}),
       question: reply.host_question && reply.host_question !== question ? `${reply.host_question}\n(Guest wrote: “${clip(question, 400)}”)` : question,
       answer: reply.message, status: 'needs_answer',
     },
@@ -506,7 +557,7 @@ async function alertHost(q) {
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
   await sendMail({
     to: host.email,
-    subject: 'Simon needs your help with a guest question',
+    subject: q.kind === 'discount' ? 'A guest is asking Simon for a discount' : 'Simon needs your help with a guest question',
     text: `A guest asked Simon something it couldn't answer:\n\n${q.question}\n\n${q.contact ? `They left: ${q.contact}\n\n` : ''}Answer it under Teach Simon: ${site}/hosting/  Your answer goes to the guest, and Simon learns it for next time.`,
     html: `<p>A guest asked Simon something it couldn't answer:</p><blockquote style="border-left:3px solid #2e7d4f;margin:0;padding:6px 12px;white-space:pre-wrap">${esc(q.question)}</blockquote>${q.contact ? `<p>They left: <b>${esc(q.contact)}</b></p>` : ''}<p><a href="${site}/hosting/">Answer it under Teach Simon</a>. Your answer goes to the guest, and Simon learns it for next time.</p>`,
   });

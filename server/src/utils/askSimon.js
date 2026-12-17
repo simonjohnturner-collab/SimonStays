@@ -223,7 +223,7 @@ async function retryWaiting(hostId, propertyId, { limit = 10 } = {}) {
   let resolved = 0;
   const factsCache = {};
   for (const q of waiting) {
-    if (!q.propertyId) continue; // front-page search questions: answered by the host only
+    if (!q.propertyId || q.kind === 'discount') continue; // front-page search questions and price offers: answered by the host only
     try {
       factsCache[q.propertyId] = factsCache[q.propertyId] || await factsFor(q.propertyId, null);
       const r = await callSimon(factsCache[q.propertyId].text, q.question);
@@ -241,6 +241,12 @@ async function retryWaiting(hostId, propertyId, { limit = 10 } = {}) {
 async function teach(hostId, questionId, { answer, question, scope = 'property' }) {
   const q = await prisma.askQuestion.findFirst({ where: { id: questionId, hostId } });
   if (!q) return null;
+  // A reply to a guest's price offer is for that guest only: never a rule for Simon.
+  if (q.kind === 'discount') {
+    const updated = await prisma.askQuestion.update({ where: { id: q.id }, data: { status: 'answered', hostAnswer: answer.trim(), answeredAt: new Date() } });
+    const delivered = await deliver(q, answer.trim());
+    return { question: updated, knowledge: null, delivered, retry: Promise.resolve({ resolved: 0 }) };
+  }
   const k = await prisma.knowledgeEntry.create({
     data: {
       hostId, propertyId: scope === 'all' ? null : q.propertyId,
@@ -256,4 +262,66 @@ async function teach(hostId, questionId, { answer, question, scope = 'property' 
   return { question: updated, knowledge: k, delivered, retry: retryWaiting(hostId, scope === 'all' ? null : q.propertyId) };
 }
 
-module.exports = { ask, teach, retryWaiting, factsFor, callSimon, enabled, setClient, HOLDING_REPLY, MODEL };
+// The host answers a discount request with their own price: an invoice (the
+// existing pay-by-link offer, /invoice/:token, card or EFT) for that stay at that
+// price, plus the refundable deposit. The guest gets an "Accept offer" button in
+// their Simon chat (and the link by email if they left one). Nothing is blocked
+// on the calendar until they pay; the link lasts offers.OFFER_HOURS.
+async function offerPrice(hostId, questionId, { totalCents, note }) {
+  const offers = require('./offers');
+  const crypto = require('crypto');
+  const q = await prisma.askQuestion.findFirst({ where: { id: questionId, hostId } });
+  if (!q) return { status: 404, error: 'not_found' };
+  if (q.kind !== 'discount' || !q.unitId || !offers.validDay(q.checkIn) || !offers.validDay(q.checkOut) || q.checkOut <= q.checkIn) {
+    return { status: 400, error: 'no_stay', message: 'This request has no listing and dates, so reply in words instead.' };
+  }
+  if (!Number.isInteger(totalCents) || totalCents <= 0 || totalCents > offers.MAX_LINE_CENTS) return { status: 400, error: 'bad_amount', message: 'Type the price for the stay in Rands.' };
+  const unit = await prisma.unit.findFirst({ where: { id: q.unitId, property: { hostId } }, include: { property: true, pricingGroup: true } });
+  if (!unit) return { status: 404, error: 'not_found' };
+  const stay = { unitId: unit.id, checkIn: q.checkIn, checkOut: q.checkOut };
+  if (await offers.firstClash([stay], null)) return { status: 409, error: 'dates_unavailable', message: 'Those dates have been booked since, so no offer was sent.' };
+
+  // The usual invoice lines, then one line taking the price (everything but the deposit) to the host's figure.
+  const shell = { unit, unitId: unit.id, checkIn: new Date(q.checkIn + 'T00:00:00Z'), checkOut: new Date(q.checkOut + 'T00:00:00Z') };
+  const std = await offers.standardQuote(shell);
+  const lines = offers.draftFor(null, std, shell);
+  if (!std) lines[0].nightlyCents = Math.round(totalCents / offers.nightsBetween(q.checkIn, q.checkOut));
+  const rent = lines.reduce((n, l) => n + (l.deposit ? 0 : (l.kind === 'stay' ? l.nightlyCents * offers.nightsBetween(l.checkIn, l.checkOut) : l.amountCents)), 0);
+  if (rent !== totalCents) lines.push({ kind: 'charge', description: totalCents < rent ? 'Special price agreed with your host' : 'Price agreed with your host', amountCents: totalCents - rent, deposit: false });
+  const clean = await offers.cleanLines(lines, hostId);
+  if (clean.error) return { status: 400, error: 'bad_lines', message: clean.error };
+
+  let guestName = 'Guest (via Ask Simon)', guestEmail = null, guestPhone = null;
+  if (q.guestAccountId) {
+    const g = await prisma.guestAccount.findUnique({ where: { id: q.guestAccountId }, select: { name: true, email: true } }).catch(() => null);
+    if (g) { guestName = g.name || guestName; guestEmail = g.email || null; }
+  }
+  if (q.contact && q.contact.includes('@')) guestEmail = guestEmail || q.contact; else if (q.contact) guestPhone = q.contact;
+  const money = (c) => 'R' + Math.round(c / 100).toLocaleString('en-ZA').replace(/[,\s\u00a0\u202f]/g, ' ');
+  const offer = await prisma.$transaction(async (tx) => {
+    const booking = await tx.booking.create({
+      data: {
+        unitId: unit.id, hostId, source: 'website', status: 'enquiry', guestName, guestEmail, guestPhone, guestAccountId: q.guestAccountId || null,
+        checkIn: shell.checkIn, checkOut: shell.checkOut,
+        totalCents: clean.totalCents, quotedCents: clean.totalCents, depositCents: clean.depositCents || null, paymentStatus: 'unpaid',
+        comments: `Ask Simon discount: the guest offered ${q.offered || '?'}${q.quotedCents ? ` (our price ${money(q.quotedCents)})` : ''}; you offered ${money(totalCents)}.${q.contact ? ' Contact: ' + q.contact : ''}`,
+      },
+    });
+    return tx.priceOffer.create({
+      data: {
+        bookingId: booking.id, token: crypto.randomBytes(24).toString('base64url'),
+        lines: clean.lines, totalCents: clean.totalCents, depositCents: clean.depositCents,
+        expiresAt: new Date(Date.now() + offers.OFFER_HOURS * 3600e3),
+      },
+    });
+  });
+  const place = `${unit.property.name} · Unit ${unit.name}`;
+  const words = String(note || '').trim().slice(0, 1500);
+  const text = `${words ? words + '\n\n' : ''}Your host's offer: ${money(totalCents)} for ${place}, ${offers.fmtDay(q.checkIn)} to ${offers.fmtDay(q.checkOut)}`
+    + `${clean.depositCents ? ` (plus a refundable ${money(clean.depositCents)} breakage deposit)` : ''}. The offer is open for ${offers.OFFER_HOURS} hours, and the dates are yours once it's paid. Accept and pay here: ${offers.offerLink(offer)}`;
+  const updated = await prisma.askQuestion.update({ where: { id: q.id }, data: { status: 'answered', hostAnswer: text, answeredAt: new Date(), offerToken: offer.token, offerCents: totalCents } });
+  const delivered = await deliver(q, text);
+  return { question: updated, offer, link: offers.offerLink(offer), delivered };
+}
+
+module.exports = { offerPrice, ask, teach, retryWaiting, factsFor, callSimon, enabled, setClient, HOLDING_REPLY, MODEL };

@@ -41,7 +41,8 @@ router.get('/questions', async (req, res, next) => {
       questions: qs.map((q) => ({
         id: q.id, question: q.question, answer: q.answer, hostAnswer: q.hostAnswer, status: q.status,
         propertyId: q.propertyId, propertyName: q.property ? q.property.name : (q.source === 'search' ? 'Front-page search' : null),
-        fromSearch: q.source === 'search', contact: q.contact || null,
+        fromSearch: q.source === 'search', contact: q.contact || null, discount: q.kind === 'discount',
+        unitId: q.unitId || null, checkIn: q.checkIn || null, checkOut: q.checkOut || null, offered: q.offered || null, quotedCents: q.quotedCents ?? null, offerCents: q.offerCents ?? null,
         guest: q.guestAccountId && byId[q.guestAccountId] ? (byId[q.guestAccountId].name || byId[q.guestAccountId].email) : null,
         hasBooking: !!q.bookingId, createdAt: q.createdAt, answeredAt: q.answeredAt,
       })),
@@ -60,6 +61,17 @@ router.post('/questions/:id/answer', async (req, res, next) => {
     // Re-asking the waiting questions runs in the background; the list refreshes later.
     r.retry.then((s) => { if (s.resolved) console.log('[ask-simon] cleared', s.resolved, 'waiting question(s) after teaching'); }).catch(() => {});
     res.json({ question: r.question, knowledge: r.knowledge, delivered: r.delivered });
+  } catch (e) { next(e); }
+});
+
+// POST /teach/questions/:id/offer { totalCents, note? } — answer a discount request
+// with the host's own price: the guest gets a link to accept and pay it.
+router.post('/questions/:id/offer', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const r = await askSimon.offerPrice(req.hostId, req.params.id, { totalCents: Math.round(Number(b.totalCents)), note: b.note ? String(b.note) : '' });
+    if (r.error) return res.status(r.status || 400).json({ error: r.error, message: r.message });
+    res.json({ question: r.question, link: r.link, delivered: r.delivered });
   } catch (e) { next(e); }
 });
 

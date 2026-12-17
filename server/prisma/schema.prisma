@@ -911,6 +911,13 @@ model AskQuestion {
   unitId         String?
   sessionId      String? // the shopfront visitor's chat session (localStorage)
   source         String? // 'search' = asked in the front-page Simon search chat
+  kind           String? // 'discount' = a guest's price offer: the host's reply goes to that guest only, never into Simon's knowledge
+  checkIn        String? // discount: the stay asked about (YYYY-MM-DD)
+  checkOut       String?
+  offered        String? // discount: what the guest said they'd pay, as they said it
+  quotedCents    Int? // discount: our price for the stay when they asked (rent, before the deposit)
+  offerToken     String? // discount: the host's counter-offer invoice (PriceOffer token) the guest can accept and pay
+  offerCents     Int? // discount: the host's price for the stay (before the refundable deposit)
   contact        String? // an email or WhatsApp number the visitor left so the host can reply
   guestAccountId String? // set when the guest was signed in
   bookingId      String? // their booking at this property, if any — the host's answer is messaged there

@@ -576,6 +576,7 @@
   .sm-hl{ font-size:13.5px; line-height:1.4; color:#245a37; }
   .sm-price{ font-size:13.5px; margin-top:auto; padding-top:4px; } .sm-price s{ color:var(--muted); margin-right:4px; } .sm-price b{ font-size:15px; }
   .sm-card button{ margin-top:6px; width:100%; padding:10px; border-radius:10px; font-weight:700; }
+  .sm-offer{ display:block; margin-top:10px; background:var(--green); color:#fff !important; text-align:center; padding:11px 14px; border-radius:12px; font-weight:800; text-decoration:none; white-space:normal; }
   .sm-web{ margin:8px 0 4px; display:grid; gap:8px; }
   .sm-web-k{ font-size:12.5px; color:var(--muted); font-weight:600; }
   .sm-wc{ border:1px dashed #b9cbbf; border-radius:12px; padding:10px 12px; background:#fbfdfc; font-size:14px; }
@@ -1191,7 +1192,9 @@
       var bubbles='<div class="sb si">'+esc(intro)+'</div>'+t.map(function(m,mi){
         if(m.role==='user') return '<div class="sb me">'+esc(m.text)+'</div>';
         var cls='sb si'+(m.host?' host':'');
-        return '<div class="'+cls+'">'+(m.host?'<b>💬 Your host replied:</b>\n':'')+esc(m.text)+(m.waiting?'\n<span class="note">⏳ Passed to your host. Their reply will appear here.</span>':'')+'</div>'+
+        var shown=m.offer?String(m.text).replace(m.offer.link,'').replace(/\s*accept and pay here:?\s*$/i,''):m.text;
+        return '<div class="'+cls+'">'+(m.host?'<b>💬 Your host replied:</b>\n':'')+esc(shown)+
+          (m.offer&&/^https?:\/\//.test(m.offer.link)?'<a class="sm-offer" href="'+esc(m.offer.link)+'">✅ Accept offer'+(m.offer.cents?' · '+simonMoney(m.offer.cents):'')+'</a>':'')+(m.waiting?'\n<span class="note">⏳ Passed to your host. Their reply will appear here.</span>':'')+'</div>'+
           ((m.recs&&m.recs.length)?'<div class="sm-cards" data-m="'+mi+'">'+m.recs.map(simonCard).join('')+'</div>':'')+
           ((m.web&&m.web.length)?'<div class="sm-web"><div class="sm-web-k">🌐 Found on the web · not SimonStays listings</div>'+m.web.map(simonWebCard).join('')+'</div>':'');
       }).join('')+(SIMON.busy?'<div class="sb si wait"><span class="dots"><span></span><span></span><span></span></span> Simon is checking the calendars…</div>':'');
@@ -1279,7 +1282,7 @@
         (d.answers||[]).forEach(function(a){
           if(a.waiting||!a.answer) return;
           var m=t.find(function(x){ return x.waiting===a.id; });
-          if(m){ m.waiting=null; t.push({ role:'assistant', text:a.answer, host:true }); changed=true; }
+          if(m){ m.waiting=null; t.push({ role:'assistant', text:a.answer, host:true, offer:a.offer||null }); changed=true; }
         });
         if(changed){ simonSave(t); simonRedrawAll(); }
       }catch(e){}

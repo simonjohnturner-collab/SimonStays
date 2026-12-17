@@ -58,7 +58,21 @@ function Questions({ status, onChanged }) {
     if (!(d.answer || '').trim()) return;
     try {
       const r = await api.teachAnswer(q.id, { answer: d.answer, scope: d.scope || 'property' });
-      setMsg(r.delivered ? 'Saved — Simon knows this now, and the guest has been messaged.' : 'Saved — Simon knows this now. The guest will see it next time they open Ask Simon.');
+      setMsg(q.discount
+        ? (r.delivered ? 'Sent to the guest. Simon hasn’t learnt it as a rule.' : 'Sent: the guest will see it in their Simon chat. Simon hasn’t learnt it as a rule.')
+        : r.delivered ? 'Saved — Simon knows this now, and the guest has been messaged.' : 'Saved — Simon knows this now. The guest will see it next time they open Ask Simon.');
+      setDrafts((x) => ({ ...x, [q.id]: undefined }));
+      await load(); onChanged();
+    } catch (e) { setMsg((e.data && e.data.message) || e.message); }
+  }
+  // A discount request answered with the host's own price: the guest gets a link to accept and pay.
+  async function sendOffer(q) {
+    const d = drafts[q.id] || {};
+    const cents = Math.round(Number(String(d.price || '').replace(/[^\d.]/g, '')) * 100);
+    if (!(cents > 0)) return setMsg('Type your price for the stay in Rands.');
+    try {
+      const r = await api.teachOffer(q.id, { totalCents: cents, note: d.answer || '' });
+      setMsg(r.delivered ? 'Offer sent: the guest can accept and pay it for the next 48 hours (also emailed to them).' : 'Offer sent: it shows in the guest’s Simon chat with an Accept button, for 48 hours.');
       setDrafts((x) => ({ ...x, [q.id]: undefined }));
       await load(); onChanged();
     } catch (e) { setMsg((e.data && e.data.message) || e.message); }
@@ -83,20 +97,35 @@ function Questions({ status, onChanged }) {
             {open ? (
               <>
                 <textarea className="msg-tpl-body" rows={3} autoFocus={!waiting}
-                  placeholder={waiting ? 'Your answer — Simon will use it for every guest from now on' : 'The correct answer'}
+                  placeholder={q.discount ? 'Your reply to this guest: yes, no, or a counter-offer' : waiting ? 'Your answer — Simon will use it for every guest from now on' : 'The correct answer'}
                   value={d.answer || ''} onChange={(e) => setDraft(q.id, { answer: e.target.value })} />
                 <div className="msg-send-row">
+                  {q.discount ? <span className="muted small">💸 Price offer</span> : (
                   <select value={d.scope || (q.propertyId ? 'property' : 'all')} onChange={(e) => setDraft(q.id, { scope: e.target.value })}>
                     {q.propertyId && <option value="property">Applies to {q.propertyName}</option>}
                     <option value="all">Applies to all my properties</option>
-                  </select>
+                  </select>)}
                   <span>
                     {waiting
                       ? <button className="secondary" onClick={() => dismiss(q)} title="Spam or not worth answering">Dismiss</button>
                       : <button className="secondary" onClick={() => setDraft(q.id, { open: false })}>Cancel</button>}{' '}
-                    <button disabled={!(d.answer || '').trim()} onClick={() => teach(q)}>🧠 Teach Simon</button>
+                    <button disabled={!(d.answer || '').trim()} onClick={() => teach(q)}>{q.discount ? '✉️ Reply to guest' : '🧠 Teach Simon'}</button>
                   </span>
                 </div>
+                {q.discount && <p className="muted small">A discount request. Your reply goes to this guest only; Simon won’t learn it or offer it to anyone else.</p>}
+                {q.discount && q.unitId && q.checkIn && q.checkOut && (
+                  <div className="msg-send-row" style={{ marginTop: 6 }}>
+                    <span className="small">
+                      {q.offered ? <>Guest offered <b>{q.offered}</b>. </> : null}
+                      {q.quotedCents != null ? <>Our price <b>R{Math.round(q.quotedCents / 100).toLocaleString('en-ZA')}</b>. </> : null}
+                      Offer them:{' '}
+                      <input type="text" inputMode="decimal" placeholder="R price for the stay" style={{ width: 150 }}
+                        value={d.price || ''} onChange={(e) => setDraft(q.id, { price: e.target.value })} />
+                    </span>
+                    <button disabled={!String(d.price || '').trim()} onClick={() => sendOffer(q)}>💸 Send offer</button>
+                  </div>
+                )}
+                {q.discount && q.unitId && q.checkIn && <p className="muted small">Your price is for the stay ({q.checkIn} to {q.checkOut}), before the refundable deposit. The guest gets an Accept button to pay it by card or EFT within 48 hours; your message above (optional) goes with it. Nothing is blocked until they pay.</p>}
                 {q.fromSearch && <p className="muted small">Asked in the front-page Simon search. Your answer shows in their chat{q.contact && q.contact.includes('@') ? ' and is emailed to them' : q.contact ? '; they left a number, so you can also WhatsApp them' : ''}.</p>}
                 {q.hasBooking && <p className="muted small">This guest has a booking — your answer is also sent to their messages.</p>}
               </>
