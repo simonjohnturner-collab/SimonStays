@@ -23,7 +23,10 @@ router.get('/day', async (req, res, next) => {
     const jobs = require('../utils/cleaningJobs');
     const q = String(req.query.date || '');
     const date = /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : jobs.todaySAST();
-    res.json({ date, today: jobs.todaySAST(), jobs: await jobs.jobsForDay(date, { hostId: req.hostId }) });
+    const list = await jobs.jobsForDay(date, { hostId: req.hostId });
+    // The host's "Try as cleaner": the same report, saving and sending nothing.
+    list.forEach((j) => { j.practiceLink = jobs.practiceLink(j.key); });
+    res.json({ date, today: jobs.todaySAST(), jobs: list });
   } catch (e) { next(e); }
 });
 

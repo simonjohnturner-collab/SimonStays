@@ -136,6 +136,12 @@ export default function CleanersDay({ onClose, onOpenUnit, onOpenJob, onOpenRepo
                   {sentNote[j.key] && <span className={`small ${sentNote[j.key].ok ? 'cd-wa ok' : 'cd-wa bad'}`}>{sentNote[j.key].text}</span>}
                 </div>
               )}
+              {j.practiceLink && (
+                <div className="cd-send">
+                  <a className="mini cd-try" href={j.practiceLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
+                    title="Open this clean's report exactly as the cleaner sees it. Nothing you do there is saved or sent.">👁 Try as cleaner</a>
+                </div>
+              )}
               </div>
             ))}
           </section>

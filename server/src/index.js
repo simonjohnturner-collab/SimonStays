@@ -78,7 +78,7 @@ app.get(['/team/clean', '/clean', '/report/clean'], (req, res) => {
 app.get('/team/job/:token', async (req, res) => {
   try {
     const jobs = require('./utils/cleaningJobs');
-    const key = jobs.keyFromJobToken(req.params.token);
+    const key = jobs.keyFromJobToken(req.params.token) || jobs.keyFromPracticeToken(req.params.token);
     const found = key && await jobs.jobByKey(key);
     if (!found) return res.redirect(302, '/team/clean');
     res.redirect(302, `/team/clean?host=${encodeURIComponent(found.job.hostId)}&job=${encodeURIComponent(req.params.token)}`);

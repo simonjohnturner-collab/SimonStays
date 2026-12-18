@@ -157,6 +157,8 @@
   .ask-box .ask-row button.go { background:#1a7a3a; color:#fff; border-color:#1a7a3a; }
   .nextclean { display:block; margin:14px auto 0; max-width:320px; padding:14px; font-size:17px; font-weight:800; color:#fff; background:#1a7a3a; border-radius:12px; text-decoration:none; text-align:center; }
 
+.practice-banner{position:sticky;top:0;z-index:50;background:#fff4d6;color:#6b4a00;border-bottom:1px solid #e6c67a;padding:10px 14px;font-size:14px;line-height:1.4}
+.practice-banner b{display:block}
 </style>
 </head>
 <body>
@@ -1035,7 +1037,17 @@
   if (JOB) {
     document.getElementById('form').classList.add('hidden');
     fetch('/public/cleaning/job/' + encodeURIComponent(JOB)).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message); return d; }); })
-      .then(function (d) { JOB_CTX = d; renderJobCard(); applyJob(); })
+      .then(function (d) {
+        JOB_CTX = d;
+        if (d.practice) {
+          // The host trying the report as the cleaner sees it: nothing is saved or sent.
+          window.PRACTICE = true;
+          var pb = document.createElement('div'); pb.className = 'practice-banner';
+          pb.innerHTML = '<b>👁 Practice mode</b> This is ' + esc(d.job.cleaner || 'the cleaner') + '’s report for ' + esc(d.job.place) + ', exactly as they see it. Nothing you do here is saved or sent: no arrival, no photos, no messages, no alerts.';
+          document.body.insertBefore(pb, document.body.firstChild);
+        }
+        renderJobCard(); applyJob();
+      })
       .catch(function (e) {
         var card = document.getElementById('jobcard'); card.classList.remove('hidden');
         card.textContent = (e && e.message) || 'This link isn’t valid any more.';
@@ -1125,6 +1137,12 @@
 
   // Create the submission (or PUT-merge into the saved one), upload photos, finalize.
   function proceed() {
+    if (window.PRACTICE) {
+      var pm = document.getElementById('msg'); pm.className = 'msg ok';
+      pm.textContent = '✅ Practice: this is where the report would go to Simon, with its photos. Nothing was saved or sent.';
+      try { pm.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+      return;
+    }
     var cleaner = currentCleaner();
     var unitId = document.getElementById('unit').value;
     var btn = document.getElementById('submit'); btn.disabled = true; btn.textContent = 'Sending…';

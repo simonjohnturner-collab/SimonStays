@@ -15,14 +15,29 @@ const view = (j) => ({
 
 async function jobOf(req) {
   const key = jobs.keyFromJobToken(req.params.token);
-  return key ? jobs.jobByKey(key) : null;
+  if (key) return jobs.jobByKey(key);
+  // A practice link (the host trying the report): the real clean, as if not started yet.
+  const pk = jobs.keyFromPracticeToken(req.params.token);
+  const found = pk ? await jobs.jobByKey(pk) : null;
+  if (!found) return null;
+  return { ...found, practice: true, job: { ...found.job, arrivedAt: null, reportDone: false } };
 }
+const PRACTICE_ID = () => 'practice-' + require('crypto').randomBytes(6).toString('hex');
 
 router.get('/job/:token', async (req, res, next) => {
   try {
     const found = await jobOf(req);
     if (!found) return invalid(res);
     const j = found.job;
+    if (found.practice) {
+      res.set('Cache-Control', 'no-store');
+      const day = await jobs.dayOf(found.job).catch(() => [j]);
+      return res.json({
+        practice: true, job: view(j), hostId: j.hostId, propertyId: j.propertyId, unitId: j.unitId,
+        day: day.map((d) => ({ ...view({ ...d, arrivedAt: null, reportDone: false }), link: jobs.practiceLink(d.key), current: d.key === j.key })),
+        lang: null, chat: [], arrival: { condition: null, guests: null }, followups: [], today: jobs.todaySAST(), dayLink: null,
+      });
+    }
     const row = await require('../lib/prisma').cleanArrival.findUnique({ where: { jobKey: j.key }, select: { lang: true, langName: true, chat: true, condition: true, guests: true, followups: true } });
     found.arrival = { condition: row ? row.condition : null, guests: row ? row.guests : null };
     found.followups = row && Array.isArray(row.followups) ? row.followups.map(forCleaner) : [];
@@ -50,8 +65,8 @@ router.post('/job/:token/diag', async (req, res) => {
     const found = await jobOf(req);
     const b = req.body || {};
     const entry = { at: new Date().toISOString(), stage: String(b.stage || '').slice(0, 40), detail: b.detail == null ? null : JSON.stringify(b.detail).slice(0, 800), ua: String(b.ua || req.get('user-agent') || '').slice(0, 300) };
-    console.log('[clean-diag]', found ? `${found.job.cleaner} ${found.job.place}` : 'unknown job', entry.stage, entry.detail || '');
-    if (found) {
+    console.log('[clean-diag]', found ? `${found.practice ? '(practice) ' : ''}${found.job.cleaner} ${found.job.place}` : 'unknown job', entry.stage, entry.detail || '');
+    if (found && !found.practice) {
       const prisma = require('../lib/prisma');
       const row = await prisma.cleanArrival.findUnique({ where: { jobKey: found.job.key }, select: { diag: true } });
       if (row) await prisma.cleanArrival.update({ where: { jobKey: found.job.key }, data: { diag: [...(Array.isArray(row.diag) ? row.diag : []), entry].slice(-300) } });
@@ -64,6 +79,7 @@ router.post('/job/:token/arrive', async (req, res, next) => {
   try {
     const found = await jobOf(req);
     if (!found) return invalid(res);
+    if (found.practice) return res.json({ arrivedAt: new Date(), practice: true });
     if (found.job.arrivedAt) return res.json({ arrivedAt: found.job.arrivedAt, already: true });
     res.json({ arrivedAt: await jobs.markArrived(found.job) });
   } catch (e) { next(e); }
@@ -90,6 +106,7 @@ router.post('/job/:token/language', async (req, res, next) => {
     if (!found) return invalid(res);
     const lang = require('../utils/translate').cleanLang(req.body || {});
     if (!lang) return res.status(400).json({ error: 'bad_lang' });
+    if (found.practice) return res.json({ ok: true, lang });
     const assistant = require('../utils/cleanerAssistant');
     await assistant.saveTurns(found.job, [], lang);
     await assistant.confirmLanguage(found.job, lang).catch(() => {});
@@ -103,7 +120,7 @@ router.post('/job/:token/chat', async (req, res, next) => {
     const found = await jobOf(req);
     if (!found) return invalid(res);
     const job = found.job;
-    if (!job.arrivedAt) return res.status(409).json({ error: 'not_arrived', message: "Tap \"I've arrived\" first." });
+    if (!job.arrivedAt && !found.practice) return res.status(409).json({ error: 'not_arrived', message: "Tap \"I've arrived\" first." });
     const b = req.body || {};
     const assistant = require('../utils/cleanerAssistant');
     const lang = require('../utils/translate').cleanLang(b.lang);
@@ -118,6 +135,7 @@ router.post('/job/:token/chat', async (req, res, next) => {
     const text = out.reply || (out.offline
       ? 'The helper is resting right now. Carry on with your report, and WhatsApp Simon if you need anything.'
       : 'Sorry, I didn’t catch that. Could you say it again?');
+    if (found.practice) return res.json({ reply: text, language: out.language || null, alerted: false, practice: true, wouldAlert: out.alert || null });
     const turns = start ? [{ role: 'helper', text }] : [{ role: 'cleaner', text: String(last.text).slice(0, 2000) }, { role: 'helper', text }];
     await assistant.saveTurns(job, turns, out.language || null, out.condition).catch(() => {});
     // The cleaner picked or switched language in the chat: remember it on the team page.
@@ -140,6 +158,7 @@ router.post('/job/:token/photo', async (req, res, next) => {
     const found = await jobOf(req);
     if (!found) return invalid(res);
     const job = found.job;
+    if (found.practice) return res.status(201).json({ id: PRACTICE_ID(), practice: true });
     if (!job.arrivedAt) return res.status(409).json({ error: 'not_arrived' });
     const prisma = require('../lib/prisma');
     const img = require('./public').decodeFormPhoto(req.body || {});
@@ -179,6 +198,7 @@ router.delete('/job/:token/photo/:id', async (req, res, next) => {
   try {
     const found = await jobOf(req);
     if (!found) return invalid(res);
+    if (found.practice) return res.json({ ok: true });
     await require('../lib/prisma').photo.deleteMany({ where: { id: req.params.id, cleanJobKey: found.job.key, formSubmissionId: null } });
     res.json({ ok: true });
   } catch (e) { next(e); }
@@ -191,6 +211,7 @@ router.post('/job/:token/arrival', async (req, res, next) => {
     const found = await jobOf(req);
     if (!found) return invalid(res);
     const job = found.job;
+    if (found.practice) return res.json({ ok: true, practice: true });
     const b = req.body || {};
     const prisma = require('../lib/prisma');
     const row = await prisma.cleanArrival.findUnique({ where: { jobKey: job.key } });
@@ -222,6 +243,7 @@ router.post('/job/:token/draft', async (req, res, next) => {
     const found = await jobOf(req);
     if (!found) return invalid(res);
     const job = found.job;
+    if (found.practice) return res.json({ ok: true, followups: [], practice: true });
     const b = req.body || {};
     const prisma = require('../lib/prisma');
     const clip = (a, n) => (Array.isArray(a) ? a.slice(0, n) : []);
@@ -339,6 +361,7 @@ router.post('/job/:token/followup', async (req, res, next) => {
     const b = req.body || {};
     const answer = String(b.answer || '').trim().slice(0, 1500);
     if (!answer) return res.status(400).json({ error: 'empty' });
+    if (found.practice) return res.json({ ok: true });
     const prisma = require('../lib/prisma');
     const row = await prisma.cleanArrival.findUnique({ where: { jobKey: job.key } });
     const followups = Array.isArray(row && row.followups) ? row.followups : [];
@@ -374,6 +397,7 @@ router.post('/job/:token/ask', async (req, res, next) => {
     const day = await jobs.dayOf(job).catch(() => [job]);
     const out = await assistant.answerQuestion({ job, day, unitFacts, lang, question });
     const text = out.reply || 'Sorry, I can’t answer that right now. Please WhatsApp Simon.';
+    if (found.practice) return res.json({ reply: text, practice: true });
     await assistant.saveTurns(job, [{ role: 'cleaner', text: question.slice(0, 2000) }, { role: 'helper', text }], null).catch(() => {});
     if (out.alert) await require('../utils/payments').alertHost({ hostId: job.hostId }, `🚨 ${job.cleaner || 'Your cleaner'} at ${job.place}\n${out.alert}\nShe asked: "${question.slice(0, 300)}"`).catch(() => {});
     res.json({ reply: text });

@@ -15,6 +15,16 @@ const SITE = () => (process.env.SHOPFRONT_URL || 'https://simonstays.co.za').tri
 const mac = (s, purpose) => crypto.createHmac('sha256', `${purpose}:${process.env.JWT_SECRET || 'dev-secret'}`).update(s).digest('base64url').slice(0, 22);
 const jobToken = (key) => `${key}.${mac(key, 'cleaner-job')}`;
 const jobLink = (key) => `${SITE()}/team/job/${jobToken(key)}`;
+// A practice copy of a clean's link, for the host to try the report as the cleaner
+// sees it: signed differently, and nothing done through it is saved or sent.
+const practiceToken = (key) => `${key}.${mac(key, 'cleaner-practice')}`;
+const practiceLink = (key) => `${SITE()}/team/job/${practiceToken(key)}`;
+function keyFromPracticeToken(token) {
+  const t = String(token || ''), i = t.lastIndexOf('.');
+  if (i < 1) return null;
+  const key = t.slice(0, i), given = t.slice(i + 1), want = mac(key, 'cleaner-practice');
+  return given.length === want.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(want)) ? key : null;
+}
 function keyFromJobToken(token) {
   const t = String(token || '');
   const i = t.lastIndexOf('.');
@@ -325,4 +335,4 @@ async function checkoutJobOf(bookingId) {
   return { iso, job: checkoutJob(b, new Set(arriving.map((a) => a.unitId))) };
 }
 
-module.exports = { jobsForDay, dayOf, checkoutJobOf, jobByKey, markArrived, jobLink, jobToken, keyFromJobToken, dayLink, dayToken, fromDayToken, timeInNotes, todaySAST, addDays, DEFAULT_TIME, LATE_TIME };
+module.exports = { practiceLink, practiceToken, keyFromPracticeToken, jobsForDay, dayOf, checkoutJobOf, jobByKey, markArrived, jobLink, jobToken, keyFromJobToken, dayLink, dayToken, fromDayToken, timeInNotes, todaySAST, addDays, DEFAULT_TIME, LATE_TIME };
