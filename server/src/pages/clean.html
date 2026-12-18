@@ -159,6 +159,28 @@
 
 .practice-banner{position:sticky;top:0;z-index:50;background:#fff4d6;color:#6b4a00;border-bottom:1px solid #e6c67a;padding:10px 14px;font-size:14px;line-height:1.4}
 .practice-banner b{display:block}
+.vw-start{display:flex;align-items:center;gap:8px;width:100%;justify-content:center;margin:2px 0 12px;padding:11px 14px;border-radius:12px;border:0;background:linear-gradient(135deg,#1e7d43,#138a7e);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+.vw-start span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.22);font-size:12px}
+.vw{position:fixed;left:0;right:0;bottom:0;z-index:60;background:#0f2e1c;color:#eafaf0;border-radius:18px 18px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(0,0,0,.3);max-width:640px;margin:0 auto}
+.vw.hidden{display:none}
+body.vw-on{padding-bottom:300px}
+.vw-top{display:flex;align-items:center;gap:10px;font-size:13px;opacity:.85}
+.vw-sec{font-weight:700;flex:1}
+.vw-x{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer}
+.vw-q{font-size:20px;font-weight:700;line-height:1.3;margin:10px 0 2px}
+.vw-en{font-size:13.5px;opacity:.75;min-height:1em}
+.vw-heard{margin:10px 0;min-height:22px;font-size:15px;color:#bfe8cf}
+.vw-heard.ok{color:#8ff0b4;font-weight:700}
+.vw-heard.warn{color:#ffd58a}
+.vw-btns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.vw-btns button{flex:1;min-width:120px;padding:13px;border-radius:12px;border:0;font-weight:700;font-size:16px;cursor:pointer;background:#2fbf6a;color:#06210f}
+.vw-btns button.secondary,.vw-btns .vw-no{background:rgba(255,255,255,.14);color:#fff}
+.vw-ctl{display:flex;gap:8px}
+.vw-ctl button{flex:1;padding:10px 6px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:transparent;color:#eafaf0;font-size:14px;cursor:pointer}
+.vw-ctl .vw-mic.on{background:#c0392b;border-color:#c0392b;animation:vwPulse 1.2s infinite}
+@keyframes vwPulse{0%{box-shadow:0 0 0 0 rgba(192,57,43,.6)}70%{box-shadow:0 0 0 12px rgba(192,57,43,0)}100%{box-shadow:0 0 0 0 rgba(192,57,43,0)}}
+.q.vw-now{outline:3px solid #2fbf6a;outline-offset:4px;border-radius:10px}
+.q.vw-done{background:#e9f8ef;transition:background .3s}
 </style>
 </head>
 <body>
@@ -251,7 +273,7 @@
     }
     box.innerHTML = '';
     var t = document.createElement('div');
-    t.innerHTML = '<b>📷 Photos not opening?</b><br>' + (why === 'stuck'
+    t.innerHTML = why === 'voice' ? '<b>🎤 Talking needs Chrome</b><br>WhatsApp’s browser can’t use the microphone. Open this page in Chrome to talk through your report — everything you’ve filled in is saved.' : '<b>📷 Photos not opening?</b><br>' + (why === 'stuck'
       ? 'Your phone didn’t open the photos. WhatsApp’s browser is blocking it. Open this page in Chrome — everything you’ve filled in is saved.'
       : 'If “Add photo” does nothing, open this page in Chrome — everything you’ve filled in is saved.');
     box.appendChild(t);
@@ -1445,6 +1467,221 @@
     }
     if (box.getAttribute('data-arrived')) clearInterval(wait);
   }, 600);
+})();
+</script>
+<div id="vw" class="vw hidden" role="dialog" aria-live="polite">
+  <div class="vw-top"><span class="vw-sec"></span><span class="vw-prog"></span><button type="button" class="vw-x" aria-label="Stop">✕</button></div>
+  <div class="vw-q"></div>
+  <div class="vw-en"></div>
+  <div class="vw-heard"></div>
+  <div class="vw-btns"></div>
+  <div class="vw-ctl">
+    <button type="button" class="vw-rep">🔁 Repeat</button>
+    <button type="button" class="vw-mic">🎤 Answer</button>
+    <button type="button" class="vw-skip">Skip ⏭</button>
+  </div>
+</div>
+<script>
+// ---- Voice walk-through: "▶ Talk me through this section". The phone reads each
+// question aloud in English and shows it in her language; she answers out loud
+// (in her language or English); the answer is worked out (yes/no and plain numbers
+// here, anything else by the server) and filled into the form as if she'd tapped it.
+// Photo questions ask her to tap the camera. Only on her job link (and practice links).
+(function () {
+  if (!JOB) return;
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var TAGS = { en: 'en-ZA', zu: 'zu-ZA', xh: 'xh-ZA', st: 'st-ZA', tn: 'tn-ZA', nso: 'nso-ZA', af: 'af-ZA', sn: 'sn-ZW', ny: 'ny-MW', ts: 'ts-ZA', ve: 've-ZA', ss: 'ss-ZA', nr: 'nr-ZA', pt: 'pt-PT', fr: 'fr-FR' };
+  var noTag = {}; // recognition languages this phone refused
+  var box = document.getElementById('vw');
+  var $ = function (s) { return box.querySelector(s); };
+  var S = null; // { sec, fields, i, tries, rec, gen }
+  var YES = ['yes', 'yeah', 'yep', 'yup', 'ja', 'yebo', 'ewe', 'ee', 'eh', 'ok', 'okay', 'done', 'sure', 'correct', 'e', 'yes it is', 'yes i did', 'it is done', 'ya', 'yah'];
+  var NO = ['no', 'nope', 'nee', 'cha', 'hayi', 'aowa', 'hai', 'not yet', 'no it is not', 'nah', 'ayi', 'kahle'];
+
+  function lang() { return window.HELPER_LANG || { code: 'en', name: 'English' }; }
+  function recTag() { var t = TAGS[lang().code] || 'en-ZA'; return noTag[t] ? 'en-ZA' : t; }
+
+  // -- speaking --
+  var voice = null;
+  function pickVoice() {
+    if (!window.speechSynthesis) return;
+    var vs = speechSynthesis.getVoices() || [];
+    voice = vs.find(function (v) { return /en[-_]ZA/i.test(v.lang); }) || vs.find(function (v) { return /en[-_]GB/i.test(v.lang); }) || vs.find(function (v) { return /^en/i.test(v.lang); }) || null;
+  }
+  if (window.speechSynthesis) { pickVoice(); try { speechSynthesis.onvoiceschanged = pickVoice; } catch (e) {} }
+  function speak(text, then) {
+    var gen = S && S.gen, done = false;
+    function fin() { if (done) return; done = true; if (then && S && S.gen === gen) then(); }
+    if (!window.speechSynthesis || !text) { setTimeout(fin, 50); return; }
+    try {
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = (voice && voice.lang) || 'en-ZA'; if (voice) u.voice = voice; u.rate = 0.95;
+      u.onend = fin; u.onerror = fin;
+      speechSynthesis.speak(u);
+      setTimeout(fin, Math.max(2500, text.length * 95)); // some phones never fire onend
+    } catch (e) { setTimeout(fin, 50); }
+  }
+
+  // -- the panel --
+  function fieldOf(id) { for (var i = 0; i < rendered.length; i++) if (rendered[i].id === id) return rendered[i]; return null; }
+  function nodeOf(id) { return document.querySelector('[data-fid="' + id + '"]'); }
+  function shownLabel(f) { var n = nodeOf(f.id), l = n && n.querySelector('.field-label'); return (l && l.textContent.trim()) || f.label; }
+  function setButtons(html) { $('.vw-btns').innerHTML = html || ''; }
+  function heard(t, cls) { var h = $('.vw-heard'); h.textContent = t || ''; h.className = 'vw-heard' + (cls ? ' ' + cls : ''); }
+
+  function start(sec) {
+    if (!SR && IN_APP) { showChromeHelp('voice'); return; }
+    if (!SR) { alert('Talking isn’t supported in this browser. Please open this link in Chrome.'); return; }
+    var fields = sec.fieldIds.map(fieldOf).filter(function (f) { return f && isEmpty(f); });
+    stopAll();
+    S = { sec: sec, fields: fields, i: 0, tries: 0, rec: null, gen: Date.now() };
+    box.classList.remove('hidden'); document.body.classList.add('vw-on');
+    $('.vw-sec').textContent = sec.name;
+    if (window.speechSynthesis) { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch (e) {} } // unlock speech on this tap
+    if (!fields.length) { $('.vw-q').textContent = '✅'; $('.vw-en').textContent = 'This section is already complete.'; speak('This section is already complete.', function () { finish(); }); return; }
+    if (window.ssDiag) ssDiag('voice_start', { sec: sec.name, n: fields.length });
+    speak('Let us do ' + sec.name + '.', function () { ask(); });
+  }
+
+  function ask() {
+    if (!S) return;
+    if (S.i >= S.fields.length) return sectionDone();
+    var f = S.fields[S.i]; S.tries = 0;
+    $('.vw-prog').textContent = (S.i + 1) + ' of ' + S.fields.length;
+    var shown = shownLabel(f);
+    $('.vw-q').textContent = shown;
+    $('.vw-en').textContent = lang().code !== 'en' && shown !== f.label ? f.label : '';
+    heard('');
+    var n = nodeOf(f.id); if (n) { try { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} n.classList.add('vw-now'); }
+    if (f.type === 'photos') {
+      setButtons('<button type="button" class="vw-cam">📷 Take photo</button><button type="button" class="vw-next secondary">Next ▶</button>');
+      $('.vw-mic').style.display = 'none';
+      var before = (photoFiles[f.id] || []).length;
+      $('.vw-cam').onclick = function () { var inp = n && n.querySelector('input[type=file]'); if (inp) inp.click(); };
+      $('.vw-next').onclick = function () { next(); };
+      speak('Photo. ' + f.label + '. Tap take photo.');
+      var gen = S.gen, idx = S.i;
+      var w = setInterval(function () {
+        if (!S || S.gen !== gen || S.i !== idx) return clearInterval(w);
+        if ((photoFiles[f.id] || []).length > before) { clearInterval(w); heard('✅ Photo added', 'ok'); speak('Thank you. Add another, or tap next.'); }
+      }, 600);
+      return;
+    }
+    $('.vw-mic').style.display = '';
+    if (f.type === 'checkbox') {
+      setButtons('<button type="button" class="vw-yes">Yes</button><button type="button" class="vw-no">No</button>');
+      $('.vw-yes').onclick = function () { setAnswer(f, 'yes'); };
+      $('.vw-no').onclick = function () { setAnswer(f, 'no'); };
+    } else setButtons('<button type="button" class="vw-type secondary">⌨️ Type it instead</button>');
+    if ($('.vw-type')) $('.vw-type').onclick = function () { var nn = nodeOf(f.id); stopAll(true); var inp = nn && nn.querySelector('input,textarea,select'); if (inp) inp.focus(); };
+    speak(f.label + (f.type === 'checkbox' && !/\?\s*$/.test(f.label) ? '?' : ''), function () { listen(f); });
+  }
+
+  function listen(f) {
+    if (!S) return;
+    try { if (S.rec) S.rec.abort(); } catch (e) {}
+    var r = new SR(), got = '', gen = S.gen, idx = S.i;
+    r.lang = recTag(); r.continuous = false; r.interimResults = true; r.maxAlternatives = 1;
+    r.onresult = function (e) { var t = ''; for (var k = 0; k < e.results.length; k++) t += e.results[k][0].transcript; got = t; heard('“' + t + '”'); };
+    r.onerror = function (e) {
+      if (e.error === 'language-not-supported') { noTag[r.lang] = true; heard('This phone can’t listen in ' + lang().name + ' yet, so answer in English.', 'warn'); }
+      else if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { heard('Please allow the microphone, then tap 🎤 Answer.', 'warn'); S && (S.blocked = true); }
+    };
+    r.onend = function () {
+      $('.vw-mic').classList.remove('on');
+      if (!S || S.gen !== gen || S.i !== idx) return;
+      if (S.blocked) { S.blocked = false; return; }
+      if (got.trim()) return understand(f, got.trim());
+      S.tries++;
+      if (S.tries < 2) speak('Sorry, I did not hear you. Please say it again.', function () { listen(f); });
+      else heard('Tap 🎤 Answer and speak, or tap your answer.', 'warn');
+    };
+    try { r.start(); S.rec = r; $('.vw-mic').classList.add('on'); heard('🎤 Listening…'); } catch (e) { heard('Tap 🎤 Answer to speak.', 'warn'); }
+  }
+
+  function quick(f, t) {
+    var s = t.toLowerCase().replace(/[.,!?]/g, '').trim();
+    if (f.type === 'checkbox') {
+      var w = s.split(/\s+/);
+      if (YES.indexOf(s) >= 0 || (w.length <= 2 && YES.indexOf(w[0]) >= 0 && w[0] !== 'e')) return 'yes';
+      if (NO.indexOf(s) >= 0 || (w.length <= 2 && NO.indexOf(w[0]) >= 0)) return 'no';
+    }
+    if (f.type === 'number' || f.type === 'money' || f.type === 'rating') {
+      var m = t.replace(/(\d)[\s,](?=\d{3}\b)/g, '$1').match(/-?\d+(?:[.,]\d+)?/g);
+      if (m && m.length === 1) { var v = m[0].replace(',', '.'); if (f.type !== 'rating' || (+v >= 1 && +v <= 5)) return v; }
+    }
+    return null;
+  }
+
+  function understand(f, t) {
+    var q = quick(f, t);
+    if (q != null) return setAnswer(f, q);
+    heard('“' + t + '” …');
+    var gen = S.gen, idx = S.i;
+    fetch('/public/cleaning/job/' + encodeURIComponent(JOB) + '/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ field: { label: f.label, type: f.type, options: f.options || [] }, heard: t, lang: lang() }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!S || S.gen !== gen || S.i !== idx) return;
+        if (d && d.understood) return setAnswer(f, d.value, d.say);
+        S.tries++;
+        speak((d && d.say) || 'Sorry, please say that again.', function () { if (S.tries < 3) listen(f); else heard('Tap your answer, or tap 🎤 Answer.', 'warn'); });
+      })
+      .catch(function () { heard('No connection. Tap your answer, or try again.', 'warn'); });
+  }
+
+  function setAnswer(f, v, say) {
+    if (!S) return;
+    try { if (S.rec) S.rec.abort(); } catch (e) {}
+    if (f.type === 'checkbox') SETTERS[f.id](v === 'yes' || v === true);
+    else if (SETTERS[f.id]) SETTERS[f.id](v);
+    afterChange();
+    var n = nodeOf(f.id); if (n) { n.classList.add('vw-done'); setTimeout(function () { n.classList.remove('vw-done'); }, 1500); }
+    heard('✅ ' + (f.type === 'checkbox' ? (v === 'yes' ? 'Yes' : 'No') : v), 'ok');
+    speak(say || (f.type === 'checkbox' ? (v === 'yes' ? 'Yes.' : 'No.') : 'Got it.'), function () { next(); });
+  }
+
+  function next() {
+    if (!S) return;
+    var n = nodeOf((S.fields[S.i] || {}).id); if (n) n.classList.remove('vw-now');
+    S.i++; ask();
+  }
+  function sectionDone() {
+    var nxt = null, at = SECTIONS.indexOf(S.sec);
+    for (var k = at + 1; k < SECTIONS.length; k++) { var st = sectionState(SECTIONS[k]); if (SECTIONS[k].mode !== 'ondemand' && (st === 'todo' || st === 'part' || st === 'opt')) { nxt = SECTIONS[k]; break; } }
+    $('.vw-prog').textContent = ''; $('.vw-q').textContent = '✅ ' + S.sec.name + ' done'; $('.vw-en').textContent = ''; heard('');
+    $('.vw-mic').style.display = 'none';
+    setButtons((nxt ? '<button type="button" class="vw-go">▶ Next: ' + esc(nxt.name) + '</button>' : '') + '<button type="button" class="vw-close secondary">Close</button>');
+    if (nxt) $('.vw-go').onclick = function () { start(nxt); };
+    $('.vw-close').onclick = function () { stopAll(true); };
+    speak('That is ' + S.sec.name + ' done.' + (nxt ? ' Tap next when you are ready.' : ''));
+  }
+  function finish() { setTimeout(function () { stopAll(true); }, 600); }
+  function stopAll(close) {
+    if (S) { try { if (S.rec) S.rec.abort(); } catch (e) {} var n = nodeOf((S.fields[S.i] || {}).id); if (n) n.classList.remove('vw-now'); }
+    try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+    S = null; $('.vw-mic').classList.remove('on');
+    if (close) { box.classList.add('hidden'); document.body.classList.remove('vw-on'); }
+  }
+
+  $('.vw-x').onclick = function () { stopAll(true); };
+  $('.vw-rep').onclick = function () { if (!S || S.i >= S.fields.length) return; try { if (S.rec) S.rec.abort(); } catch (e) {} var i = S.i; S.gen = Date.now(); S.i = i; ask(); };
+  $('.vw-skip').onclick = function () { if (!S) return; try { if (S.rec) S.rec.abort(); } catch (e) {} S.gen = Date.now(); next(); };
+  $('.vw-mic').onclick = function () { if (!S || S.i >= S.fields.length) return; var f = S.fields[S.i]; if (f.type === 'photos') return; try { speechSynthesis.cancel(); } catch (e) {} S.tries = 0; S.gen = Date.now(); listen(f); };
+
+  // A "▶ Talk me through this section" button on every section (sections are rebuilt with the form).
+  setInterval(function () {
+    if (typeof SECTIONS === 'undefined' || !SECTIONS) return;
+    SECTIONS.forEach(function (sec) {
+      if (sec._vw || sec.mode === 'ondemand' || !sec.body) return;
+      sec._vw = true;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'vw-start';
+      b.innerHTML = '<span>▶</span> Talk me through this section';
+      b.onclick = function () { start(sec); };
+      sec.body.insertBefore(b, sec.body.firstChild);
+    });
+  }, 700);
 })();
 </script>
 </body>

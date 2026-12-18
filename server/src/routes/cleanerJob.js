@@ -380,6 +380,26 @@ router.post('/job/:token/followup', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// POST /job/:token/voice { field: { label, type, options }, heard, lang } — the voice
+// walk-through: what the phone heard, turned into the answer for one question.
+// Saves nothing (the page fills in the form and saves it as usual), so practice links use it too.
+const voiceHits = new Map();
+router.post('/job/:token/voice', async (req, res, next) => {
+  try {
+    const found = await jobOf(req);
+    if (!found) return invalid(res);
+    const b = req.body || {};
+    const now = Date.now(), list = (voiceHits.get(found.job.key) || []).filter((t) => t > now - 6 * 3600e3);
+    if (list.length >= 400) return res.status(429).json({ error: 'rate_limited', understood: false, value: '', say: 'Please tap your answers for now.' });
+    list.push(now); voiceHits.set(found.job.key, list);
+    const f = b.field || {};
+    const heard = String(b.heard || '').trim();
+    if (!heard) return res.json({ understood: false, value: '', say: 'I didn’t hear anything. Please say it again.' });
+    const lang = require('../utils/translate').cleanLang(b.lang) || null;
+    res.json(await require('../utils/voiceAnswer').interpret({ field: { label: String(f.label || ''), type: String(f.type || 'text'), options: Array.isArray(f.options) ? f.options : [] }, heard, lang }));
+  } catch (e) { next(e); }
+});
+
 // POST /job/:token/ask { question } — the ❓ Ask button: a short answer.
 router.post('/job/:token/ask', async (req, res, next) => {
   try {
