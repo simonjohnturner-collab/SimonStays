@@ -958,7 +958,11 @@ router.post('/forms/:id/finalize', async (req, res, next) => {
     (tpl && Array.isArray(tpl.fields) ? tpl.fields : []).forEach((f) => {
       if (!f) return;
       if (f.type === 'section') { inOnDemand = f.repeat === 'ondemand'; return; }
-      if (f.type === 'photos' && f.required && !inOnDemand) reqPhotoFields.push(f);
+      if (f.type === 'photos' && f.required && !inOnDemand) {
+        // Shown only after a Yes (e.g. "Has the guest left any luggage?"): needed only then.
+        if (Array.isArray(f.showIf) && f.showIf.length && !f.showIf.some((id) => (sub.answers || {})[id] === true)) return;
+        reqPhotoFields.push(f);
+      }
     });
     const have = sub.photos.map((p) => p.fieldId || '');
     const hasFor = (baseId) => have.some((fid) => fid === baseId || fid.startsWith(baseId + '__'));

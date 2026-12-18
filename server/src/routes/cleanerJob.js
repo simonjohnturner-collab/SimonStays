@@ -36,6 +36,7 @@ router.get('/job/:token', async (req, res, next) => {
         practice: true, job: view(j), hostId: j.hostId, propertyId: j.propertyId, unitId: j.unitId,
         day: day.map((d) => ({ ...view({ ...d, arrivedAt: null, reportDone: false }), link: jobs.practiceLink(d.key), current: d.key === j.key })),
         lang: null, chat: [], arrival: { condition: null, guests: null }, followups: [], today: jobs.todaySAST(), dayLink: null,
+        neuralVoice: require('../utils/tts').enabled(),
       });
     }
     const row = await require('../lib/prisma').cleanArrival.findUnique({ where: { jobKey: j.key }, select: { lang: true, langName: true, chat: true, condition: true, guests: true, followups: true } });
@@ -53,6 +54,7 @@ router.get('/job/:token', async (req, res, next) => {
       day: day.map((d) => ({ ...view(d), link: d.link, current: d.key === j.key })),
       lang: found.lang || null, chat: found.chat, arrival: found.arrival, followups: found.followups,
       today: jobs.todaySAST(), dayLink: j.cleaner ? jobs.dayLink(j.hostId, j.cleaner, j.date) : null,
+      neuralVoice: require('../utils/tts').enabled(),
     });
   } catch (e) { next(e); }
 });
@@ -397,6 +399,27 @@ router.post('/job/:token/voice', async (req, res, next) => {
     if (!heard) return res.json({ understood: false, value: '', say: 'I didn’t hear anything. Please say it again.' });
     const lang = require('../utils/translate').cleanLang(b.lang) || null;
     res.json(await require('../utils/voiceAnswer').interpret({ field: { label: String(f.label || ''), type: String(f.type || 'text'), options: Array.isArray(f.options) ? f.options : [] }, heard, lang }));
+  } catch (e) { next(e); }
+});
+
+// POST /job/:token/say { text } — the walk-through's spoken line as an mp3, in a
+// natural (neural) voice when one is set up. 404 means: use the phone's own voice.
+const sayHits = new Map();
+router.post('/job/:token/say', async (req, res, next) => {
+  try {
+    const tts = require('../utils/tts');
+    if (!tts.enabled()) return res.status(404).json({ error: 'tts_off' });
+    const found = await jobOf(req);
+    if (!found) return invalid(res);
+    const now = Date.now(), list = (sayHits.get(found.job.key) || []).filter((t) => t > now - 6 * 3600e3);
+    if (list.length >= 800) return res.status(429).json({ error: 'rate_limited' });
+    list.push(now); sayHits.set(found.job.key, list);
+    const text = String((req.body || {}).text || '').trim();
+    if (!text) return res.status(400).json({ error: 'empty' });
+    const mp3 = await tts.speak(text).catch((e) => { console.error('[tts]', e.message); return null; });
+    if (!mp3) return res.status(502).json({ error: 'tts_failed' });
+    res.set('Content-Type', 'audio/mpeg'); res.set('Cache-Control', 'no-store');
+    res.send(mp3);
   } catch (e) { next(e); }
 });
 

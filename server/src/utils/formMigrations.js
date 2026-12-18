@@ -9,7 +9,32 @@ const KITCHEN_RE = /kitchen/i;
 const KITCHEN_PHOTO_LABEL = 'Please upload photos of the kitchen — include the fridge, microwave and oven, and the cupboards showing the plates, glasses and mugs.';
 const GUEST_RE = /guest/i;
 const GUEST_PHOTO_ID = 'guest_left_photos';
+// Asked only when the cleaner says Yes to luggage or own items left (showIf), and
+// required then: a photo of each item, and what it is + where it's been put.
+const GUEST_LEFT_TRIGGERS = ['g_luggage', 'g_items'];
+const GUEST_PHOTO_LABEL = 'Take a photo of each item the guest left behind (luggage included)';
+const GUEST_DESC_ID = 'guest_left_desc';
+// Plain and optional when first added; guestLeftFields() ties it to the Yes/No questions where they exist.
 const guestPhotoField = () => ({ id: GUEST_PHOTO_ID, label: 'Photos of anything the guest left behind', type: 'photos', required: false });
+const guestDescField = () => ({ id: GUEST_DESC_ID, label: 'What did the guest leave, and where have you put it?', type: 'textarea', required: true, showIf: GUEST_LEFT_TRIGGERS });
+// Bring the left-behind questions up to date: photo shown after a Yes and required
+// then, followed by the description. Only where the Yes/No triggers exist.
+function guestLeftFields(fields) {
+  const ids = new Set(fields.map((f) => f && f.id));
+  if (!GUEST_LEFT_TRIGGERS.some((id) => ids.has(id))) return fields;
+  const trig = GUEST_LEFT_TRIGGERS.filter((id) => ids.has(id));
+  const out = [];
+  for (const f of fields) {
+    if (f && f.id === GUEST_DESC_ID) continue; // re-added right after the photo
+    if (f && f.id === GUEST_PHOTO_ID) {
+      out.push({ ...f, label: GUEST_PHOTO_LABEL, required: true, showIf: trig });
+      out.push({ ...guestDescField(), ...(fields.find((x) => x && x.id === GUEST_DESC_ID) || {}), showIf: trig, required: true });
+      continue;
+    }
+    out.push(f);
+  }
+  return out;
+}
 
 // The glassware/crockery question: its count must be 2 x bedrooms (a 2-bed -> 4
 // of each), not the sleeps capacity. We retoken {sleeps} -> {crockery} in that
@@ -131,7 +156,7 @@ async function normaliseCleanForms() {
         out.push(f);
         continue;
       }
-      if (f && f.type === 'photos') {
+      if (f && f.type === 'photos' && !Array.isArray(f.showIf)) {
         const wantLabel = inKitchen ? KITCHEN_PHOTO_LABEL : f.label;
         if (!!f.required !== inRoom || f.label !== wantLabel) { out.push({ ...f, required: inRoom, label: wantLabel }); dirty = true; continue; }
       }
@@ -149,7 +174,7 @@ async function normaliseCleanForms() {
 
     // Rebuild the Purchases + Damaged-items sections (idempotent: only writes when
     // the resulting fields differ from what's stored).
-    const finalFields = addPoolCheck(reshapePurchasesAndDamage(out));
+    const finalFields = guestLeftFields(addPoolCheck(reshapePurchasesAndDamage(out)));
     if (dirty || JSON.stringify(finalFields) !== JSON.stringify(fields)) {
       await prisma.formTemplate.update({ where: { id: t.id }, data: { fields: finalFields } });
       changed++;

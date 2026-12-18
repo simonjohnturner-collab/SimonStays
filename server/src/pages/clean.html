@@ -810,8 +810,12 @@ body.vw-on{padding-bottom:300px}
   // of the template (used for each added damaged item — a photo + description).
   function addField(sec, container, f, suffix, forceReq) {
     var field = { id: f.id + suffix, label: subst(f.label), type: f.type, required: forceReq || f.required, options: f.options };
+    // showIf: only shown (and only required) once one of these Yes/No questions is answered Yes.
+    if (Array.isArray(f.showIf) && f.showIf.length) field.showIf = f.showIf.map(function (id) { return id + suffix; });
     rendered.push(field); sec.fieldIds.push(field.id);
     var node = renderField(field); node.setAttribute('data-fid', field.id); container.appendChild(node);
+    field.node = node;
+    if (field.showIf) { node.classList.add('q-follow'); field.hidden = true; node.style.display = 'none'; }
     return field;
   }
 
@@ -899,7 +903,7 @@ body.vw-on{padding-bottom:300px}
     });
     sec.fieldIds.forEach(function (id) {
       if (skip[id]) return;
-      var f = fieldById(id); if (!f) return;
+      var f = fieldById(id); if (!f || f.hidden) return;
       var empty = isEmpty(f);
       if (f.required) { reqTotal++; if (empty) reqMissing++; }
       if (!empty) answered++;
@@ -908,7 +912,15 @@ body.vw-on{padding-bottom:300px}
     if (reqTotal === 0) return answered ? 'done' : 'opt';
     return reqMissing === 0 ? 'done' : (answered ? 'part' : 'todo');
   }
+  function applyShowIf() {
+    rendered.forEach(function (f) {
+      if (!f.showIf) return;
+      var vis = f.showIf.some(function (id) { return answers[id] === true; });
+      f.hidden = !vis; if (f.node) f.node.style.display = vis ? '' : 'none';
+    });
+  }
   function refreshPills() {
+    applyShowIf();
     SECTIONS.forEach(function (sec) {
       var st = sectionState(sec);
       sec.pill.className = 'pill ' + (st === 'opt' ? 'opt' : st);
@@ -1061,6 +1073,7 @@ body.vw-on{padding-bottom:300px}
     fetch('/public/cleaning/job/' + encodeURIComponent(JOB)).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message); return d; }); })
       .then(function (d) {
         JOB_CTX = d;
+        window.NEURAL_TTS = !!d.neuralVoice;
         if (d.practice) {
           // The host trying the report as the cleaner sees it: nothing is saved or sent.
           window.PRACTICE = true;
@@ -1503,20 +1516,65 @@ body.vw-on{padding-bottom:300px}
 
   // -- speaking --
   var voice = null;
+  // The phone's own voice (when no natural cloud voice is set up): pick the most
+  // human-sounding English one. "Natural"/"Neural"/"Online" (Edge, Windows),
+  // "Enhanced"/"Premium"/Siri (iPhone) and Google voices (Chrome) sound far less
+  // robotic than the basic offline ones; South African English first.
+  function voiceScore(v) {
+    var n = (v.name || '') + ' ' + (v.voiceURI || ''), l = v.lang || '', sc = 0;
+    if (!/^en/i.test(l)) return -1;
+    if (/natural|neural|online|premium|enhanced|siri/i.test(n)) sc += 50;
+    if (/google/i.test(n)) sc += 30;
+    if (v.localService === false) sc += 10;
+    if (/en[-_]ZA/i.test(l)) sc += 20; else if (/en[-_]GB/i.test(l)) sc += 12; else if (/en[-_](US|AU|IE|NZ)/i.test(l)) sc += 8;
+    if (/espeak|desktop|compact|zira|david|fred|albert|bad news|bells|boing|bubbles|cellos|jester|organ|trinoids|whisper|zarvox|superstar|wobble/i.test(n)) sc -= 40;
+    return sc;
+  }
   function pickVoice() {
     if (!window.speechSynthesis) return;
-    var vs = speechSynthesis.getVoices() || [];
-    voice = vs.find(function (v) { return /en[-_]ZA/i.test(v.lang); }) || vs.find(function (v) { return /en[-_]GB/i.test(v.lang); }) || vs.find(function (v) { return /^en/i.test(v.lang); }) || null;
+    var vs = (speechSynthesis.getVoices() || []).filter(function (v) { return voiceScore(v) >= 0; });
+    vs.sort(function (a, b) { return voiceScore(b) - voiceScore(a); });
+    voice = vs[0] || null;
+  }
+  // Natural cloud voice (server /say, when set up): played through Web Audio, which
+  // the tap that starts the walk-through unlocks (phones block sound without a tap).
+  var actx = null, playing = null, neuralOff = false;
+  function unlockAudio() {
+    try { if (!actx) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); } if (actx && actx.state === 'suspended') actx.resume(); } catch (e) {}
+  }
+  function stopTalk() {
+    try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+    if (playing) { try { playing.onended = null; playing.stop(); } catch (e) {} playing = null; }
+  }
+  function speakNeural(text, ok, fail) {
+    if (!window.NEURAL_TTS || neuralOff || !actx || !JOB) return fail();
+    var gen = S && S.gen;
+    fetch('/public/cleaning/job/' + encodeURIComponent(JOB) + '/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }) })
+      .then(function (r) { if (r.status === 404) neuralOff = true; if (!r.ok) throw new Error('say ' + r.status); return r.arrayBuffer(); })
+      .then(function (buf) { return new Promise(function (res, rej) { var p = actx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); }); })
+      .then(function (audio) {
+        if (!S || S.gen !== gen) return; // moved on while it loaded
+        stopTalk();
+        var src = actx.createBufferSource(); src.buffer = audio; src.connect(actx.destination);
+        var done = false; function end() { if (done) return; done = true; if (playing === src) playing = null; ok(); }
+        src.onended = end; playing = src; src.start(0);
+        setTimeout(end, audio.duration * 1000 + 1500);
+      })
+      .catch(function () { fail(); });
   }
   if (window.speechSynthesis) { pickVoice(); try { speechSynthesis.onvoiceschanged = pickVoice; } catch (e) {} }
   function speak(text, then) {
     var gen = S && S.gen, done = false;
     function fin() { if (done) return; done = true; if (then && S && S.gen === gen) then(); }
-    if (!window.speechSynthesis || !text) { setTimeout(fin, 50); return; }
+    if (!text) { setTimeout(fin, 50); return; }
+    speakNeural(text, fin, function () { speakPhone(text, fin); });
+  }
+  function speakPhone(text, fin) {
+    if (!window.speechSynthesis) { setTimeout(fin, 50); return; }
     try {
       speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
-      u.lang = (voice && voice.lang) || 'en-ZA'; if (voice) u.voice = voice; u.rate = 0.95;
+      u.lang = (voice && voice.lang) || 'en-ZA'; if (voice) u.voice = voice; u.rate = 1; u.pitch = 1;
       u.onend = fin; u.onerror = fin;
       speechSynthesis.speak(u);
       setTimeout(fin, Math.max(2500, text.length * 95)); // some phones never fire onend
@@ -1539,6 +1597,7 @@ body.vw-on{padding-bottom:300px}
     box.classList.remove('hidden'); document.body.classList.add('vw-on');
     $('.vw-sec').textContent = sec.name;
     if (window.speechSynthesis) { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch (e) {} } // unlock speech on this tap
+    unlockAudio();
     if (!fields.length) { $('.vw-q').textContent = '✅'; $('.vw-en').textContent = 'This section is already complete.'; speak('This section is already complete.', function () { finish(); }); return; }
     if (window.ssDiag) ssDiag('voice_start', { sec: sec.name, n: fields.length });
     speak('Let us do ' + sec.name + '.', function () { ask(); });
@@ -1546,6 +1605,7 @@ body.vw-on{padding-bottom:300px}
 
   function ask() {
     if (!S) return;
+    while (S.i < S.fields.length && (S.fields[S.i].hidden || !isEmpty(S.fields[S.i]))) S.i++; // e.g. luggage photo only after a Yes
     if (S.i >= S.fields.length) return sectionDone();
     var f = S.fields[S.i]; S.tries = 0;
     $('.vw-prog').textContent = (S.i + 1) + ' of ' + S.fields.length;
@@ -1660,7 +1720,7 @@ body.vw-on{padding-bottom:300px}
   function finish() { setTimeout(function () { stopAll(true); }, 600); }
   function stopAll(close) {
     if (S) { try { if (S.rec) S.rec.abort(); } catch (e) {} var n = nodeOf((S.fields[S.i] || {}).id); if (n) n.classList.remove('vw-now'); }
-    try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+    stopTalk();
     S = null; $('.vw-mic').classList.remove('on');
     if (close) { box.classList.add('hidden'); document.body.classList.remove('vw-on'); }
   }
@@ -1668,7 +1728,7 @@ body.vw-on{padding-bottom:300px}
   $('.vw-x').onclick = function () { stopAll(true); };
   $('.vw-rep').onclick = function () { if (!S || S.i >= S.fields.length) return; try { if (S.rec) S.rec.abort(); } catch (e) {} var i = S.i; S.gen = Date.now(); S.i = i; ask(); };
   $('.vw-skip').onclick = function () { if (!S) return; try { if (S.rec) S.rec.abort(); } catch (e) {} S.gen = Date.now(); next(); };
-  $('.vw-mic').onclick = function () { if (!S || S.i >= S.fields.length) return; var f = S.fields[S.i]; if (f.type === 'photos') return; try { speechSynthesis.cancel(); } catch (e) {} S.tries = 0; S.gen = Date.now(); listen(f); };
+  $('.vw-mic').onclick = function () { if (!S || S.i >= S.fields.length) return; var f = S.fields[S.i]; if (f.type === 'photos') return; stopTalk(); S.tries = 0; S.gen = Date.now(); listen(f); };
 
   // A "▶ Talk me through this section" button on every section (sections are rebuilt with the form).
   setInterval(function () {
