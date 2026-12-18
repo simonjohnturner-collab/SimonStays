@@ -17,6 +17,7 @@ const clip = (s, n) => { const t = String(s == null ? '' : s).replace(/\s+/g, ' 
 async function tripFor(guestId, bookingId) {
   const acct = await prisma.guestAccount.findUnique({ where: { id: guestId } });
   if (!acct) return null;
+  if (/^demo-/.test(String(bookingId || ''))) return demoTripFor(acct, String(bookingId).slice(5));
   const b = await prisma.booking.findFirst({
     where: { id: String(bookingId || ''), status: 'confirmed', ...require('./guestAccess').onTrip(acct) },
     include: { unit: { include: { property: true } } },
@@ -26,6 +27,26 @@ async function tripFor(guestId, bookingId) {
   const from = isoOf(new Date(b.checkIn).getTime() - 864e5);
   if (today < from || today > isoOf(b.checkOut)) return null;
   return b;
+}
+
+// A host's test trip: when the guest account's (confirmed) email is a host's, My
+// trips shows a 🧪 test trip at one of their own units, today for three nights,
+// so they can try the concierge. No booking exists: nothing is blocked or sent.
+async function demoTripFor(acct, unitId = null) {
+  if (!acct || !acct.emailVerifiedAt) return null;
+  const host = await prisma.host.findFirst({ where: { email: { equals: acct.email, mode: 'insensitive' } }, select: { id: true } }).catch(() => null);
+  if (!host) return null;
+  const unit = await prisma.unit.findFirst({
+    where: { ...(unitId ? { id: unitId } : {}), property: { hostId: host.id, kind: 'stay' } },
+    orderBy: [{ property: { sortOrder: 'asc' } }, { createdAt: 'asc' }],
+    include: { property: true, photos: { orderBy: { sort: 'asc' }, take: 1, select: { id: true } } },
+  }).catch(() => null);
+  if (!unit) return null;
+  const today = todaySAST();
+  return {
+    id: 'demo-' + unit.id, demo: true, unitId: unit.id, status: 'confirmed', guestName: acct.name || null,
+    checkIn: new Date(today + 'T00:00:00Z'), checkOut: new Date(Date.parse(today + 'T00:00:00Z') + 3 * 864e5), unit,
+  };
 }
 
 const WEB_SYSTEM = `You find places near a guest's short-stay apartment in South Africa: restaurants, cafés, bars, shops, pharmacies, doctors, activities, attractions, gyms, car hire and other services. Find up to 4 real places that fit the request, as close to the stay as you can.
@@ -152,8 +173,8 @@ It is now ${now.toISOString().slice(0, 10)} ${now.toISOString().slice(11, 16)}, 
 async function escalate({ trip, reply, question, guestId }) {
   const q = await prisma.askQuestion.create({
     data: {
-      hostId: trip.unit.property.hostId, propertyId: trip.unit.propertyId, unitId: trip.unitId, guestAccountId: guestId, bookingId: trip.id,
-      source: 'concierge', question: reply.host_question && reply.host_question !== question ? `${reply.host_question}\n(Guest wrote: “${clip(question, 400)}”)` : question,
+      hostId: trip.unit.property.hostId, propertyId: trip.unit.propertyId, unitId: trip.unitId, guestAccountId: guestId, bookingId: trip.demo ? null : trip.id,
+      source: 'concierge', question: (trip.demo ? '🧪 Test trip: ' : '') + (reply.host_question && reply.host_question !== question ? `${reply.host_question}\n(Guest wrote: “${clip(question, 400)}”)` : question),
       answer: reply.message, status: 'needs_answer',
     },
   });
@@ -161,4 +182,4 @@ async function escalate({ trip, reply, question, guestId }) {
   return q;
 }
 
-module.exports = { chat, escalate, tripFor };
+module.exports = { chat, escalate, tripFor, demoTripFor };

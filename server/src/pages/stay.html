@@ -2517,6 +2517,14 @@
   }
 
   function tripCard(t){
+    if(t.demo){
+      var dcov=t.coverPhotoId?('background-image:url('+API+'/photos/'+t.coverPhotoId+'?w=640)'):'';
+      return '<div class="trip"><div class="trip-thumb" style="'+dcov+'"></div><div class="trip-body">'+
+        '<div class="trip-nm">'+esc(t.propertyName||'Stay')+(t.unitName?(' · Unit '+esc(t.unitName)):'')+' <span class="badge pending">🧪 test trip</span></div>'+
+        '<div class="trip-row"><span>📅 '+esc(t.checkIn)+' → '+esc(t.checkOut)+'</span><span>3 nights</span></div>'+
+        '<div class="trip-info" style="background:#fff7e6;border-color:#f0d9a8;color:#8a5a00">Only you can see this, because you’re a host. There’s no booking behind it: nothing is blocked, charged or sent. Use the concierge above to see how it works for a guest on a stay.</div>'+
+        '</div></div>';
+    }
     var cover=t.coverPhotoId?('background-image:url('+API+'/photos/'+t.coverPhotoId+'?w=640)'):'';
     var money=[];
     if(t.totalCents!=null) money.push('<div class="trip-row"><span>Total</span><span><b>'+rand(t.totalCents)+'</b></span></div>');

@@ -349,6 +349,17 @@ router.get('/trips', authGuest, async (req, res, next) => {
     }
     // Upcoming: soonest first. Previous already newest-first from the query.
     upcoming.sort((a, b) => (a.checkIn < b.checkIn ? -1 : 1));
+    // A host signed in as a guest sees a 🧪 test trip to try the concierge (no booking behind it).
+    const demo = await require('../utils/concierge').demoTripFor(acct).catch(() => null);
+    if (demo) {
+      const u = demo.unit, p = u.property;
+      upcoming.unshift({
+        id: demo.id, demo: true, status: 'confirmed', propertyName: p.name, unitName: u.name, address: p.address || null,
+        checkIn: iso(demo.checkIn), checkOut: iso(demo.checkOut), nights: 3,
+        checkInTime: u.checkInTime || p.checkInTime || '15:00', checkOutTime: u.checkOutTime || p.checkOutTime || '10:00',
+        coverPhotoId: (u.photos && u.photos[0] && u.photos[0].id) || null,
+      });
+    }
     res.json({ upcoming, previous });
   } catch (e) { next(e); }
 });
