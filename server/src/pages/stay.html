@@ -607,6 +607,23 @@
     .sm-card{ flex-direction:row; } .sm-ph{ width:112px; height:auto; min-height:120px; flex-shrink:0; }
     .simon-go{ padding:0; }
   }
+  /* The three main tabs, and Trips / Messages as pages (not pop-ups) */
+  .main-tabs{ display:flex; gap:6px; margin:4px 0 14px; padding:5px; background:#eef3ef; border-radius:16px; }
+  .main-tabs button{ flex:1; position:relative; background:transparent; color:var(--ink); border:0; border-radius:12px; padding:11px 8px; font-weight:700; font-size:15px; box-shadow:none; }
+  .main-tabs button.on{ background:#fff; color:var(--green); box-shadow:0 1px 4px rgba(0,0,0,.1); }
+  .main-tabs .dot{ display:inline-block; margin-left:6px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#d93025; color:#fff; font-size:11px; line-height:18px; vertical-align:middle; }
+  body.tab-on .wrap > :not(#mainTabs):not(#tabPage){ display:none !important; }
+  .tab-page .sheet{ max-width:820px; margin:0 auto; box-shadow:none; border:1px solid var(--line); border-radius:18px; max-height:none; overflow:visible; animation:none; }
+  .tab-page .sheet-head .x{ display:none; }
+  .tab-page .sheet-body{ max-height:none; overflow:visible; }
+  .conc-box{ margin:4px 0 16px; }
+  .conc-box .simon{ margin:0; }
+  @media (max-width:760px){
+    .main-tabs{ margin:2px -4px 12px; }
+    .main-tabs button{ font-size:13.5px; padding:10px 4px; }
+    .tab-page .sheet{ border-radius:14px; }
+  }
+
 </style>
 </head>
 <body>
@@ -621,6 +638,12 @@
 </header>
 
 <div class="wrap">
+  <nav class="main-tabs" id="mainTabs" aria-label="SimonStays">
+    <button type="button" data-tab="stay" class="on">🏡 New stay</button>
+    <button type="button" data-tab="trips">🧳 My trips</button>
+    <button type="button" data-tab="messages">💬 Messages<span class="dot" id="msgDot" hidden></span></button>
+  </nav>
+  <section id="tabPage" hidden></section>
   <nav class="sect-switch" aria-label="Choose a section">
     <a href="/" id="sectStays" class="on">SimonStays</a>
     <a href="/township" id="sectTownship">Township Stays</a>
@@ -1151,8 +1174,8 @@
   // stay's "Ask Simon" box. Guests can type, or tap 🎤 and talk (the browser's own
   // speech recognition), then press Go.
   var SIMON={ on:false, key:'ss_simon_thread', busy:false, poll:null, views:[] };
-  function simonLoad(){ try{ return JSON.parse(sessionStorage.getItem(SIMON.key)||'[]')||[]; }catch(e){ return []; } }
-  function simonSave(t){ try{ sessionStorage.setItem(SIMON.key, JSON.stringify(t.slice(-40))); }catch(e){} }
+  function simonLoad(k){ try{ return JSON.parse(sessionStorage.getItem(k||SIMON.key)||'[]')||[]; }catch(e){ return []; } }
+  function simonSave(t,k){ try{ sessionStorage.setItem(k||SIMON.key, JSON.stringify(t.slice(-40))); }catch(e){} }
   function simonRedrawAll(){ SIMON.views=SIMON.views.filter(function(v){ return v.root.isConnected; }); SIMON.views.forEach(function(v){ v.draw(); }); }
   var MIC_SVG='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>';
   var STOP_SVG='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>';
@@ -1181,13 +1204,14 @@
   // Mount the chat in root. opts.focus = { unitId, name } when opened from a stay.
   function simonChat(root, opts){
     opts=opts||{};
-    var CHIPS=opts.focus?['Is there backup power?','Is it safe at night?','What’s nearby?','Is there parking?']
+    var K=opts.key||SIMON.key, C=opts.concierge||null;
+    var CHIPS=C?['Where can we eat tonight?','What is there to do nearby?','How far is the nearest pharmacy?','I need a ride']:opts.focus?['Is there backup power?','Is it safe at night?','What’s nearby?','Is there parking?']
       :['I’m looking for a 2-bedroom in Rosebank with backup water and power and secure parking, from 10 to 14 January'];
     var rec=null, listening=false, base='';
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     function draw(){
-      var t=simonLoad();
-      var intro=opts.focus?('Hi! I’m Simon. Ask me anything about '+opts.focus.name+', or what else is free for your dates.')
+      var t=simonLoad(K);
+      var intro=C?('Hi'+(C.guest?' '+C.guest:'')+'! I’m Simon, your concierge for '+C.name+'. Ask me about the apartment, places to eat, things to do, or anything you need, and I’ll pass anything I can’t sort out to your host.'):opts.focus?('Hi! I’m Simon. Ask me anything about '+opts.focus.name+', or what else is free for your dates.')
         :'Hi, I’m Simon 👋 Tell me what you’re after: dates, how many people, bedrooms, budget and must-haves like backup power or a ground floor. Type it, or tap the microphone and just say it.';
       var bubbles='<div class="sb si">'+esc(intro)+'</div>'+t.map(function(m,mi){
         if(m.role==='user') return '<div class="sb me">'+esc(m.text)+'</div>';
@@ -1196,10 +1220,10 @@
         return '<div class="'+cls+'">'+(m.host?'<b>💬 Your host replied:</b>\n':'')+esc(shown)+
           (m.offer&&/^https?:\/\//.test(m.offer.link)?'<a class="sm-offer" href="'+esc(m.offer.link)+'">✅ Accept offer'+(m.offer.cents?' · '+simonMoney(m.offer.cents):'')+'</a>':'')+(m.waiting?'\n<span class="note">⏳ Passed to your host. Their reply will appear here.</span>':'')+'</div>'+
           ((m.recs&&m.recs.length)?'<div class="sm-cards" data-m="'+mi+'">'+m.recs.map(simonCard).join('')+'</div>':'')+
-          ((m.web&&m.web.length)?'<div class="sm-web"><div class="sm-web-k">🌐 Found on the web · not SimonStays listings</div>'+m.web.map(simonWebCard).join('')+'</div>':'');
-      }).join('')+(SIMON.busy?'<div class="sb si wait"><span class="dots"><span></span><span></span><span></span></span> Simon is checking the calendars…</div>':'');
+          ((m.web&&m.web.length)?'<div class="sm-web"><div class="sm-web-k">'+(C?'📍 Suggestions nearby':'🌐 Found on the web · not SimonStays listings')+'</div>'+m.web.map(simonWebCard).join('')+'</div>':'');
+      }).join('')+(SIMON.busy?'<div class="sb si wait"><span class="dots"><span></span><span></span><span></span></span> '+(C?'Simon is on it…':'Simon is checking the calendars…')+'</div>':'');
       var keep=root.querySelector('#'+root.id+'Txt'), typed=keep?keep.value:'';
-      root.innerHTML=(opts.focus?'':'<div class="simon-head"><span class="simon-av">✨</span><div><b>Ask Simon</b><span>Your SimonStays concierge. Simon checks live availability and prices.</span></div>'+(t.length?'<button type="button" class="simon-reset">Start over</button>':'')+'</div>')+
+      root.innerHTML=(opts.focus?'':'<div class="simon-head"><span class="simon-av">✨</span><div><b>'+(C?'Your concierge':'Ask Simon')+'</b><span>'+(C?esc(C.name)+' · restaurants, activities, rides and help with your stay.':'Your SimonStays concierge. Simon checks live availability and prices.')+'</span></div>'+(t.length?'<button type="button" class="simon-reset">Start over</button>':'')+'</div>')+
         '<div class="simon-thread">'+bubbles+'</div>'+
         (t.length?'':'<div class="simon-chips">'+CHIPS.map(function(c){ return '<button type="button" data-q="'+esc(c)+'">'+esc(c)+'</button>'; }).join('')+'</div>')+
         '<div class="simon-input"><textarea id="'+root.id+'Txt" rows="1" maxlength="1500" placeholder="'+(opts.focus?'Ask about this stay…':'Tell Simon what you need…')+'"></textarea>'+
@@ -1213,7 +1237,7 @@
       var th=root.querySelector('.simon-thread'); th.scrollTop=th.scrollHeight;
       root.querySelector('.simon-go').onclick=function(){ if(listening&&rec) rec.stop(); send(ta.value); };
       root.querySelector('.simon-mic').onclick=mic;
-      var rs=root.querySelector('.simon-reset'); if(rs) rs.onclick=function(){ simonSave([]); simonRedrawAll(); };
+      var rs=root.querySelector('.simon-reset'); if(rs) rs.onclick=function(){ simonSave([],K); simonRedrawAll(); };
       root.querySelectorAll('.simon-chips button').forEach(function(b){ b.onclick=function(){ send(b.getAttribute('data-q')); }; });
       root.querySelectorAll('.sm-cards').forEach(function(box){
         var m=t[+box.getAttribute('data-m')];
@@ -1242,24 +1266,24 @@
     }
     async function send(text){
       text=String(text||'').trim(); if(!text||SIMON.busy) return;
-      var t=simonLoad();
+      var t=simonLoad(K);
       var history=t.map(function(m){ return { role:m.role, text:m.text+((m.recs&&m.recs.length)?('\n(Recommended: '+m.recs.map(function(r){ return r.title+(r.checkIn?(' '+r.checkIn+' to '+r.checkOut):''); }).join('; ')+')'):'')
         +((m.web&&m.web.length)?('\n(Found on the web: '+m.web.map(function(w,i){ return (i+1)+'. '+[w.name,w.area,w.website,w.email&&('email '+w.email),w.phone&&('phone '+w.phone),w.price].filter(Boolean).join(' | '); }).join('; ')+')'):'') }; });
-      t.push({ role:'user', text:text }); simonSave(t);
+      t.push({ role:'user', text:text }); simonSave(t,K);
       var x=root.querySelector('textarea'); if(x) x.value='';
       SIMON.busy=true; simonRedrawAll();
       if(window.ssTrack) ssTrack('simon_ask',{label:text.slice(0,120)});
       var reply=null, err=null;
       try{
-        var r=await fetch(API+'/public/ask/simon',{ method:'POST', headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
-          body:JSON.stringify({ message:text, history:history, sessionId:askSession(), focusUnitId:opts.focus?opts.focus.unitId:null, lang:(window.SS_LANG&&window.SS_LANG())||null }) });
+        var r=await fetch(API+(C?'/public/ask/concierge':'/public/ask/simon'),{ method:'POST', headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
+          body:JSON.stringify({ bookingId:C?C.bookingId:undefined, message:text, history:history, sessionId:askSession(), focusUnitId:opts.focus?opts.focus.unitId:null, lang:(window.SS_LANG&&window.SS_LANG())||null }) });
         var d=await r.json().catch(function(){ return {}; });
         if(r.ok) reply=d; else err=d.message||'Simon couldn’t answer just now. Please try again.';
       }catch(e){ err='Simon couldn’t answer just now. Check your connection and try again.'; }
       SIMON.busy=false;
-      t=simonLoad();
-      if(reply){ t.push({ role:'assistant', text:reply.message, recs:reply.recommendations||[], web:reply.webPlaces||[], waiting:reply.waiting||null }); simonSave(t); }
-      else { t.pop(); simonSave(t); }
+      t=simonLoad(K);
+      if(reply){ t.push({ role:'assistant', text:reply.message, recs:reply.recommendations||[], web:reply.webPlaces||[], waiting:reply.waiting||null }); simonSave(t,K); }
+      else { t.pop(); simonSave(t,K); }
       simonRedrawAll();
       if(err){ var y=root.querySelector('textarea'); if(y) y.value=text; note(err,true); }
       if(reply&&reply.waiting) simonPoll();
@@ -1931,16 +1955,38 @@
     var box=$('#acctBox'); if(!box) return;
     if(GUEST){
       var ini=esc(String(GUEST.name||GUEST.email||'?').split(/[\s@.]+/).filter(Boolean).slice(0,2).map(function(w){ return w[0].toUpperCase(); }).join(''));
-      box.innerHTML='<span class="acct-ini" title="Signed in as '+esc(GUEST.email||GUEST.name||'')+'">'+ini+'</span> <button class="acct-btn" id="tripsBtn">Trips</button> <button class="acct-btn" id="inboxBtn">Messages'+(UNREAD?'<span class="dot">'+UNREAD+'</span>':'')+'</button> <button class="acct-btn" id="signoutBtn" title="Sign out of SimonStays (travelling and hosting)">Sign out</button>';
-      $('#tripsBtn').onclick=openTrips;
-      $('#inboxBtn').onclick=function(){ openInbox(); };
+      box.innerHTML='<span class="acct-ini" title="Signed in as '+esc(GUEST.email||GUEST.name||'')+'">'+ini+'</span> <button class="acct-btn" id="signoutBtn" title="Sign out of SimonStays (travelling and hosting)">Sign out</button>';
       $('#signoutBtn').onclick=function(){ clearSession(); };
     } else {
       box.innerHTML='<button class="acct-btn" id="signinBtn">Sign in</button>';
       $('#signinBtn').onclick=function(){ openAuth('login'); };
     }
     var sw=$('#toHosting'); if(sw) sw.href=hasHosting()?'/hosting/':'/hosting/?signup';
+    var dot=$('#msgDot'); if(dot){ dot.hidden=!(GUEST&&UNREAD); dot.textContent=UNREAD||''; }
   }
+
+  // ---- The three main tabs: New stay (search, Simon) · My trips · Messages.
+  // Trips and Messages are pages in #tabPage, not pop-ups.
+  function markTab(name){ document.querySelectorAll('#mainTabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tab')===name); }); }
+  function tabPage(name, html){
+    $('#detail').innerHTML='';
+    document.body.classList.add('tab-on'); markTab(name);
+    var page=$('#tabPage'); page.hidden=false; page.className='tab-page tab-'+name; page.innerHTML=html;
+    var x=page.querySelector('.sheet-head .x'); if(x) x.onclick=function(){ goTab('stay'); };
+    try{ window.scrollTo(0,0); }catch(e){}
+    return page;
+  }
+  function leaveTabPage(){
+    clearInterval(INBOX_POLL);
+    document.body.classList.remove('tab-on'); markTab('stay');
+    var page=$('#tabPage'); if(page){ page.hidden=true; page.innerHTML=''; }
+  }
+  function goTab(name){
+    if(name==='trips') return openTrips();
+    if(name==='messages') return openInbox();
+    leaveTabPage(); setPath(document.body.classList.contains('ts-mode')?'/township':'/');
+  }
+  document.querySelectorAll('#mainTabs button').forEach(function(b){ b.onclick=function(){ goTab(b.getAttribute('data-tab')); }; });
 
   // Re-check a stored token on load; drop it silently if it's expired/invalid.
   async function refreshAccount(){
@@ -2145,11 +2191,7 @@
     if(!GTOKEN){ AFTER_AUTH=openTrips; openAuth('login'); return; }
     setPath('/trips');
     var host=$('#detail');
-    var overlay=el('div','overlay');
-    overlay.onclick=function(e){ if(e.target===overlay) host.innerHTML=''; };
-    overlay.innerHTML='<div class="sheet"><div class="sheet-head"><h2>My trips</h2><button class="x">&times;</button></div><div class="sheet-body"><p class="note">Loading your trips…</p></div><div class="auth-toggle" style="padding:0 16px 14px"><a id="chgPwd">Change password</a></div></div>';
-    host.innerHTML=''; host.appendChild(overlay);
-    overlay.querySelector('.x').onclick=function(){ host.innerHTML=''; };
+    var overlay=tabPage('trips','<div class="sheet"><div class="sheet-head"><h2>My trips</h2><button class="x">&times;</button></div><div class="sheet-body"><p class="note">Loading your trips…</p></div><div class="auth-toggle" style="padding:0 16px 14px"><a id="chgPwd">Change password</a></div></div>');
     overlay.querySelector('#chgPwd').onclick=openChangePassword;
     var data;
     try{
@@ -2165,7 +2207,12 @@
       var list=tab==='upcoming'?up:prev;
       var cards=list.length?list.map(function(t){ return tripCard(t); }).join(''):
         ('<div class="empty">'+(tab==='upcoming'?'No upcoming trips yet. When you book a stay it’ll appear here.':'No previous trips yet.')+'</div>');
-      body.innerHTML='<div class="tabs"><button class="'+(tab==='upcoming'?'on':'')+'" data-t="upcoming">Upcoming ('+up.length+')</button><button class="'+(tab==='previous'?'on':'')+'" data-t="previous">Previous ('+prev.length+')</button></div>'+cards;
+      // On a stay now (or arriving tomorrow): the concierge, above the trips.
+      var tmr=new Date(Date.now()+864e5+2*3600e3).toISOString().slice(0,10);
+      var cur=tab==='upcoming'?up.filter(function(t){ return t.status==='confirmed'&&!t.dayUse&&t.checkIn<=tmr&&t.checkOut>=todayISO; })[0]:null;
+      var conc=cur&&SIMON.on?'<div class="conc-box"><div class="simon" id="concChat"></div></div>':'';
+      body.innerHTML='<div class="tabs"><button class="'+(tab==='upcoming'?'on':'')+'" data-t="upcoming">Upcoming ('+up.length+')</button><button class="'+(tab==='previous'?'on':'')+'" data-t="previous">Previous ('+prev.length+')</button></div>'+conc+cards;
+      if(conc) simonChat(body.querySelector('#concChat'), { key:'ss_conc_'+cur.id, concierge:{ bookingId:cur.id, name:(cur.propertyName||'your stay')+(cur.unitName?' · Unit '+cur.unitName:''), guest:GUEST&&GUEST.name?String(GUEST.name).split(' ')[0]:'' } });
       body.querySelectorAll('.tabs button').forEach(function(b){ b.onclick=function(){ tab=b.getAttribute('data-t'); draw(); }; });
       body.querySelectorAll('.trip-msg').forEach(function(b){ b.onclick=function(){ openInbox(b.getAttribute('data-id')); }; });
       body.querySelectorAll('.trip-pay').forEach(function(b){ b.onclick=function(){ startCheckout(b.getAttribute('data-id'),'balance',b); }; });
@@ -2292,11 +2339,7 @@
     if(!GTOKEN){ AFTER_AUTH=function(){ openInbox(focusId); }; openAuth('login', null, MSG_AUTH_NOTE); return; }
     setPath('/messages');
     var host=$('#detail');
-    var overlay=el('div','overlay');
-    overlay.onclick=function(e){ if(e.target===overlay) host.innerHTML=''; };
-    overlay.innerHTML='<div class="sheet" style="max-width:640px"><div class="sheet-head"><h2>Messages</h2><button class="x">&times;</button></div><div class="sheet-body"><p class="note">Loading…</p></div></div>';
-    host.innerHTML=''; host.appendChild(overlay);
-    overlay.querySelector('.x').onclick=function(){ host.innerHTML=''; };
+    var overlay=tabPage('messages','<div class="sheet"><div class="sheet-head"><h2>Messages</h2><button class="x">&times;</button></div><div class="sheet-body"><p class="note">Loading…</p></div></div>');
     var body=overlay.querySelector('.sheet-body');
     var threads=[], emailVerified;
     async function load(){
@@ -2910,10 +2953,11 @@
   // ---- Every screen has an address: / · /stays/:property/:unit · /trips · /messages ----
   function setPath(p){ if(location.pathname!==p){ try{ history.pushState({ss:1},'',p); }catch(e){} if(window.ssTrack) ssTrack('pageview'); } }
   // Closing any screen (it empties #detail) puts the address back to the search page.
-  new MutationObserver(function(){ var home=document.body.classList.contains('ts-mode')?'/township':'/'; if(!$('#detail').children.length && location.pathname!==home && !/^\/(stay|book)$/.test(location.pathname)){ try{ history.pushState({ss:1},'',home); }catch(e){} } })
+  new MutationObserver(function(){ var home=document.body.classList.contains('ts-mode')?'/township':'/'; if(!$('#detail').children.length && !document.body.classList.contains('tab-on') && location.pathname!==home && !/^\/(stay|book)$/.test(location.pathname)){ try{ history.pushState({ss:1},'',home); }catch(e){} } })
     .observe($('#detail'),{childList:true});
   function routeFromPath(){
     var path=location.pathname, m;
+    if(!(path==='/trips'||/^\/trips\//.test(path)||path==='/messages')) leaveTabPage();
     setSection(/^\/township(\/|$)/.test(path)?'township':'stays');
     if((m=/^\/township\/([^/]+)$/.exec(path))) openTownship(decodeURIComponent(m[1]));
     else if((m=/^\/stays\/([^/]+)(?:\/([^/]+))?$/.exec(path))) openUnit({ propertyId:decodeURIComponent(m[1]), unitId:m[2]?decodeURIComponent(m[2]):null });

@@ -698,4 +698,4 @@ function contactIn(text) {
   return ph ? ph[1].replace(/[\s-]/g, '') : null;
 }
 
-module.exports = { chat, escalate, createReferral, referralEmail, toolSearchWeb, contactIn, catalogue, forget, describeSomePhotos, enabled: claude.enabled, toolCheckAvailability, toolFindOpenDates, toolMeasureDistance };
+module.exports = { alertHost, chat, escalate, createReferral, referralEmail, toolSearchWeb, contactIn, catalogue, forget, describeSomePhotos, enabled: claude.enabled, toolCheckAvailability, toolFindOpenDates, toolMeasureDistance };

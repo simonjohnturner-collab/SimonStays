@@ -115,6 +115,29 @@ router.post('/simon', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// POST /public/ask/concierge { bookingId, message, history } — the trip concierge for a
+// signed-in guest during their stay (utils/concierge.js).
+router.post('/concierge', async (req, res, next) => {
+  try {
+    if (!req.guestId) return res.status(401).json({ error: 'sign_in', message: 'Please sign in to use the concierge.' });
+    const b = req.body || {};
+    const message = String(b.message || '').trim();
+    if (!message) return res.status(400).json({ error: 'empty', message: 'Tell Simon what you need first.' });
+    if (message.length > 1500) return res.status(400).json({ error: 'too_long', message: 'Please keep it under 1 500 characters.' });
+    if (overLimit('cg:' + req.guestId, 60)) return res.status(429).json({ error: 'rate_limited', message: 'That’s a lot of messages. Please try again a bit later, or message your host.' });
+    const concierge = require('../utils/concierge');
+    const trip = await concierge.tripFor(req.guestId, b.bookingId);
+    if (!trip) return res.status(404).json({ error: 'not_on_trip', message: 'The concierge is there for you from the day before your stay until check-out.' });
+    let reply;
+    try { reply = await concierge.chat({ trip, message, history: Array.isArray(b.history) ? b.history : [] }); } catch (e) {
+      console.error('[concierge] chat failed:', e.status || '', e.message);
+      return res.status(502).json({ error: 'failed', message: 'Simon couldn’t answer just now. Please try again, or message your host.' });
+    }
+    if (reply.needs_host) await concierge.escalate({ trip, reply, question: message, guestId: req.guestId }).catch((e) => console.error('[concierge] escalate failed', e.message));
+    res.json({ message: reply.message, recommendations: [], webPlaces: reply.places, waiting: null, passedToHost: !!reply.needs_host });
+  } catch (e) { next(e); }
+});
+
 // GET /public/ask/simon/answers?sessionId= — the host's replies to this visitor's
 // search questions, for the chat to show.
 router.get('/simon/answers', async (req, res, next) => {
