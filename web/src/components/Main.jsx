@@ -1,3 +1,4 @@
+import HostAgent from './HostAgent';
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth.jsx';
 import { api, IS_LIVE } from '../api.js';
@@ -458,6 +459,7 @@ export default function Main() {
         onOpenMessage={openMessage}
       />
       <div className="host-screen">{screen}</div>
+      <HostAgent onBookingsChanged={() => loadBookings(properties)} />
 
       {bookingCtx && (
         <BookingModal

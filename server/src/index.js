@@ -276,6 +276,7 @@ app.use('/messages', require('./routes/messages'));
 app.use('/ratings', require('./routes/ratings'));
 app.use('/documents', require('./routes/documents').hostRouter);
 app.use('/teach', require('./routes/teach'));
+app.use('/host-agent', require('./routes/hostAgent'));
 app.use('/smartlocks', require('./routes/smartlocks'));
 app.use('/groups', require('./routes/groups'));
 app.use('/bubbles', require('./routes/bubbles')); // pricing bubbles (host)
