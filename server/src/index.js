@@ -318,10 +318,13 @@ if (require.main === module) {
       try {
         const results = await syncAll();
         console.log(`[sync] ${results.length} unit(s) synced`);
+        await require('./utils/floatingAllocate').run(); // a floating booking down to its pool's last unit
       } catch (e) { console.error('[sync] failed', e.message); }
     });
     console.log(`Channel sync scheduled: ${expr}`);
   }
+  // Floating bookings whose pool is down to one free unit (also after each sync above).
+  cron.schedule('7,22,37,52 * * * *', () => require('./utils/floatingAllocate').run());
 
   // Guest-name mail polling. Auto-enabled on Render (which sets RENDER=true) so
   // names fill in hands-free; also honours an explicit ENABLE_MAIL_CRON=true. It

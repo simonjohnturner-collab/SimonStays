@@ -10,6 +10,8 @@ const { confirmByHost } = require('../utils/payments');
 const messaging = require('../utils/messaging');
 
 const LIVE_STATUSES = ['confirmed', 'pending'];
+// A booking added or changed may leave a floating booking's pool with one unit: allocate it (utils/floatingAllocate).
+const floatCheck = () => setImmediate(() => require('../utils/floatingAllocate').run());
 const CANCELLED_TEXT = 'Your booking at [Property] has been cancelled. If you have any questions, please message us on SimonStays or email support@simonstays.co.za.';
 const logTellFailure = (id) => (e) => console.error('[bookings] guest notice failed', id, e.message);
 
@@ -54,6 +56,7 @@ router.post('/units/:unitId/bookings', requireOwnedUnit, async (req, res) => {
   });
   onBookingConfirmed(booking.id);
   res.status(201).json({ booking });
+  floatCheck();
 });
 
 // POST /bookings/floating — a booking not tied to a unit (shows yellow; blocks nothing).
@@ -77,6 +80,7 @@ router.post('/bookings/floating', async (req, res) => {
     include: { cleans: true },
   });
   res.status(201).json({ booking });
+  floatCheck();
 });
 
 // Guest email/phone typed on a manual booking. The email links the booking to
@@ -253,6 +257,7 @@ router.patch('/bookings/:id', async (req, res) => {
     }
   }
   res.json({ booking: updated });
+  floatCheck();
 });
 
 // POST /bookings/:id/confirm — the host has received an EFT for a pending booking.

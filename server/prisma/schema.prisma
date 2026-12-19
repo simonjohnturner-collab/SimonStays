@@ -725,6 +725,8 @@ model Booking {
   // in that group, WITHOUT blocking the channel (stays floating).
   pricingGroupId       String?
   pricingGroup         PricingGroup?     @relation(fields: [pricingGroupId], references: [id], onDelete: SetNull)
+  // Last host alert about this floating booking's pool (utils/floatingAllocate), so it's sent once.
+  floatAlert           String?
   // First time this booking became confirmed (stamped by utils/bookingConfirmed).
   // Guards the host's WhatsApp alert against double-sends and anchors the
   // "when a booking is confirmed" scheduled messages. Null on pre-existing rows.
