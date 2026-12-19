@@ -94,9 +94,50 @@ model ServiceProvider {
   languageName        String? // e.g. 'isiZulu'
   languageConfirmedAt DateTime?
   unitIds             Json      @default("[]") // (dormant) previously per-unit allocation
+  goTo                Boolean   @default(false) // the host's go-to person for this trade (picked first for repairs)
   createdAt           DateTime  @default(now())
 
   @@index([hostId])
+}
+
+// A repair Simon spotted in a report (a cleaner's damages/issues, a guest's damage
+// report, an issue logged through the cleaning helper). Simon works out the trade,
+// suggests the host's go-to person, and waits for the host's Yes before the
+// contractor is WhatsApped a link to schedule the work and send their repair
+// report (photos, invoice). utils/repairs.js, routes/fix.js.
+model RepairJob {
+  id                 String    @id @default(uuid())
+  hostId             String
+  propertyId         String?
+  unitId             String?
+  submissionId       String? // the report it was found in
+  source             String // clean | damage
+  issue              String // short, e.g. "Kitchen cupboard door broken"
+  detail             String?
+  trade              String // Plumber | Electrician | Handyman | Cleaner | …
+  why                String? // why Simon thinks it's that trade
+  urgent             Boolean   @default(false)
+  photoFields        Json      @default("[]") // the report's photo fieldIds showing it ([] = all)
+  providerId         String?
+  providerName       String?
+  providerPhone      String?
+  webOptions         Json? // contractors found on the web: [{name, phone, website, area, why}]
+  // suggested (waiting for the host) | needs_contact (no one for this trade) | sent |
+  // scheduled | done | declined
+  status             String    @default("suggested")
+  hostToken          String    @unique // the host's review link
+  workToken          String    @unique // the contractor's link
+  sendStatus         String? // what happened to the contractor's WhatsApp
+  scheduledFor       DateTime?
+  scheduleNote       String?
+  repairSubmissionId String?
+  createdAt          DateTime  @default(now())
+  decidedAt          DateTime?
+  sentAt             DateTime?
+  doneAt             DateTime?
+
+  @@index([hostId, status])
+  @@index([submissionId])
 }
 
 // A guest contact-book entry — built up from bookings, invoices and direct

@@ -4,7 +4,7 @@ import { api } from '../api.js';
 // Directory of service providers: cleaners, electricians, plumbers, handymen…
 // Cleaners here feed the checkout-cleaner dropdowns. Units are the properties'
 // units this provider works in.
-const ROLES = ['Cleaner', 'Electrician', 'Plumber', 'Handyman', 'Gardener', 'Pool service', 'Security', 'Other'];
+const ROLES = ['Cleaner', 'Electrician', 'Plumber', 'Handyman', 'Appliance repair', 'Locksmith', 'Pest control', 'Gardener', 'Pool service', 'Security', 'Other'];
 
 export default function ServiceProvidersView({ onClose, properties = [], onChanged }) {
   const [rows, setRows] = useState(null);
@@ -49,6 +49,8 @@ export default function ServiceProvidersView({ onClose, properties = [], onChang
       <div className="sp-wrap">
         <p className="muted small">Your cleaners, electricians, plumbers, handymen and other providers. <b>Cleaner</b> names appear in the checkout-cleaner dropdowns.</p>
 
+        <RepairJobs />
+
         <CleanRatesPanel properties={properties} onChanged={onChanged} />
 
         <div className="sp-add">
@@ -68,6 +70,8 @@ export default function ServiceProvidersView({ onClose, properties = [], onChang
                 {ROLES.map((x) => <option key={x}>{x}</option>)}
               </select>
               <input className="sp-phone" placeholder="Contact number" value={r.phone || ''} onChange={(e) => editLocal(r.id, { phone: e.target.value })} onBlur={() => saveRow(r)} />
+              <button type="button" className={`sp-goto${r.goTo ? ' on' : ''}`} title={r.goTo ? `Your go-to ${r.role.toLowerCase()}: Simon suggests them first for repairs` : `Make them your go-to ${r.role.toLowerCase()}`}
+                onClick={() => api.toggleGoTo(r.id).then(load).catch((e) => setMsg(e.message))}>{r.goTo ? '⭐ Go-to' : '☆ Go-to'}</button>
               <button className="del" title="Remove" onClick={() => removeRow(r)}>🗑</button>
             </div>
             <input className="sp-notes" placeholder="Notes (rates, availability, speciality…)" value={r.notes || ''} onChange={(e) => editLocal(r.id, { notes: e.target.value })} onBlur={() => saveRow(r)} />
@@ -90,6 +94,33 @@ export default function ServiceProvidersView({ onClose, properties = [], onChang
         ))}
       </div>
     </div>
+  );
+}
+
+// Repairs Simon found in reports: who it suggested, and where each one is at.
+// "Review" opens the job's page (the same link as in the email and WhatsApp).
+const STATUS = { suggested: ['Waiting for you', 'wait'], needs_contact: ['Needs a contact', 'wait'], sent: ['Sent', 'sent'], scheduled: ['Booked', 'sent'], done: ['Done', 'done'], declined: ['Not sending', 'off'] };
+function RepairJobs() {
+  const [jobs, setJobs] = useState(null);
+  useEffect(() => { api.listRepairJobs().then((r) => setJobs(r.jobs || [])).catch(() => setJobs([])); }, []);
+  if (!jobs || !jobs.length) return null;
+  const day = (d) => new Date(d).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
+  return (
+    <section className="sp-repairs">
+      <h3>🛠️ Repairs Simon found</h3>
+      {jobs.map((j) => {
+        const [label, cls] = STATUS[j.status] || [j.status, 'off'];
+        return (
+          <a key={j.id} className="sp-repair" href={j.link} target="_blank" rel="noopener noreferrer">
+            <span className="sp-repair-main">
+              <b>{j.urgent ? '⚠️ ' : ''}{j.issue}</b>
+              <span className="muted small">{j.where}{j.where ? ' · ' : ''}{j.trade}{j.providerName ? ` · ${j.providerName}` : ''}{j.status === 'scheduled' && j.scheduledFor ? ` · ${day(j.scheduledFor)}` : ''} · found {day(j.createdAt)}</span>
+            </span>
+            <span className={`sp-repair-st ${cls}`}>{label}</span>
+          </a>
+        );
+      })}
+    </section>
   );
 }
 

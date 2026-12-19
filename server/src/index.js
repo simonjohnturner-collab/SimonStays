@@ -50,6 +50,7 @@ app.use('/public/guestbook', require('./routes/guestbook'));
 // Ask Simon (AI guest Q&A on the shopfront) — public, rate-limited.
 app.use('/public/ask', require('./routes/ask'));
 app.use('/referral', require('./routes/referral'));
+app.use(require('./routes/fix')); // repair jobs: /fix/:token (host) and /team/fix/:token (contractor)
 // Township Stays: listings, contact clicks, host payments' Paygate return.
 app.use('/public/township', require('./routes/township').pub);
 // Public shopfront API (no auth) — mount before the auth'd catch-all routers.

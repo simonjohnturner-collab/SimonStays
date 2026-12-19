@@ -228,9 +228,21 @@
   document.getElementById('addUnit').onclick = function () { units.push({ unitId: '', desc: '', files: [], resolveId: '', issues: null }); renderUnits(); };
   renderUnits();
 
+  // Opened from a repair job's link (/team/fix/…): the unit, the issue it fixes and
+  // the contractor's name come filled in, and sending it marks that job done.
+  var QS = new URLSearchParams(location.search), FIX = QS.get('fix') || '';
+  if (QS.get('name')) document.getElementById('name').value = QS.get('name');
   fetch('/public/forms/repair').then(function (r) { return r.json(); }).then(function (d) {
     PROPS = d.properties || [];
-    renderUnits(); // the form always opens blank — just fill the unit dropdowns
+    var u = QS.get('unit');
+    if (u && unitLabel(u)) {
+      units[0].unitId = u;
+      var want = QS.get('resolve');
+      fetch('/public/forms/open-issues?unitId=' + encodeURIComponent(u)).then(function (r) { return r.json(); })
+        .then(function (x) { units[0].issues = (x && x.issues) || []; if (want && units[0].issues.some(function (i) { return i.id === want; })) units[0].resolveId = want; renderUnits(); })
+        .catch(function () { renderUnits(); });
+    }
+    renderUnits(); // otherwise the form opens blank — just fill the unit dropdowns
   }).catch(function () {});
 
   var dateEl = document.getElementById('date');
@@ -395,7 +407,7 @@
     if (method === 'ewallet') ans.rp_pay_phone = phone; else ans.rp_bank = bank;
     var payload = {
       type: 'repair', unitId: valid[0].unitId, submitterName: name,
-      resolvesSubmissionId: resolveIds[0] || null, resolveIds: resolveIds, answers: ans
+      resolvesSubmissionId: resolveIds[0] || null, resolveIds: resolveIds, answers: ans, fixToken: FIX || null
     };
 
     fetch('/public/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })

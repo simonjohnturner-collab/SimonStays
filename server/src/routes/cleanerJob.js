@@ -342,7 +342,10 @@ async function issueStep({ job, issue, lang, followups }) {
       await prisma.photo.create({ data: { formSubmissionId: sub.id, fieldId: 'issue-0', data: full.data, contentType: full.contentType, contentHash: full.contentHash, filename: full.filename } });
     }
   } catch (e) { console.error('[followup] issue not logged as a damage report', e.message); }
-  await require('../utils/payments').alertHost({ hostId: job.hostId },
+  // Simon works out who should fix it and asks the host (utils/repairs); the plain
+  // alert is the fallback when it can't (no AI, or nothing found).
+  const found = reportId ? await require('../utils/repairs').detect(reportId).catch((e) => { console.error('[repairs] detect failed', e.message); return 0; }) : 0;
+  if (!found) await require('../utils/payments').alertHost({ hostId: job.hostId },
     `🛠️ Repair needed at ${job.place}\n${issue.summary}\nLogged by ${job.cleaner || 'your cleaner'} via the cleaning helper. See Reports.`).catch(() => {});
   const first = String(job.cleaner || '').trim().split(/\s+/)[0];
   const textEn = `Thank you${first ? ', ' + first : ''}. I've logged this for Simon, and he'll arrange a repair. Please carry on with your clean.`;

@@ -226,6 +226,8 @@ export const api = {
   createProvider: (data) => req('POST', '/providers', data),
   updateProvider: (id, data) => req('PUT', `/providers/${id}`, data),
   deleteProvider: (id) => req('DELETE', `/providers/${id}`),
+  toggleGoTo: (id) => req('POST', `/providers/${id}/goto`),
+  listRepairJobs: () => req('GET', '/providers/repairs'),
 
   // guest contact book
   onboarding: () => req('GET', '/onboarding'),

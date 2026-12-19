@@ -930,6 +930,10 @@ router.post('/forms', async (req, res, next) => {
     // A guest's damage report: find the booking it's about (reference, else unit + date,
     // else the guest's name), so Simon sees it with that stay's clean.
     if (b.type === 'damage') await require('../utils/guestReports').linkDamageReport(submission);
+    // A damage report: Simon works out who should fix it and asks the host (utils/repairs).
+    if (b.type === 'damage') setImmediate(() => require('../utils/repairs').detect(submission.id).catch((e) => console.error('[repairs] detect failed', e.message)));
+    // A repair report sent from a repair job's link: that job is done.
+    if (b.type === 'repair' && b.fixToken) await require('../utils/repairs').completed(b.fixToken, submission.id).catch((e) => console.error('[repairs] completion not recorded', e.message));
     // Linking a repair to damage report(s) marks them resolved.
     if (resolveIds.length) {
       await prisma.formSubmission.updateMany({ where: { id: { in: resolveIds }, hostId }, data: { status: 'resolved' } }).catch(() => {});
@@ -1009,6 +1013,10 @@ router.post('/forms/:id/finalize', async (req, res, next) => {
       } catch (e) { console.error('[clean] arrival details not attached', sub.id, e.message); }
     }
     res.json({ ok: true });
+
+    // Damages, issues or a dirty unit in the report: Simon works out who should fix
+    // each and asks the host (utils/repairs). After responding.
+    require('../utils/repairs').detect(sub.id).catch((e) => console.error('[repairs] detect failed', sub.id, e.message));
 
     // Filled in another language: what the cleaner typed is turned into English
     // for the host (originals kept), after responding.
