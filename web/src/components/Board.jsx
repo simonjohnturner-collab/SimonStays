@@ -217,7 +217,8 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
       const cleaner = b.cleaner || u?.defaultCleaner || null;
       return (
         <div key={b.id} className={cls.join(' ')} style={{ left, width: Math.max(8, right - left), paddingRight: capW }}
-          onClick={(e) => { e.stopPropagation(); onEditBooking(b, floating ? null : u); }}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); setSel(new Map()); onEditBooking(b, floating ? null : u); }}
           title={b.closed ? CLOSED_TITLE : cellTitle(c) + (floating ? ' · FLOATING (does not block)' : '')}>
           <SourceTag b={b} />
           <span className={`stay-name ${c.red ? 'red' : ''}`}>
@@ -257,7 +258,7 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
           onMouseDown={!hasGuest && u ? (e) => pressNight(e, u, key, cov) : undefined}
           onMouseEnter={!hasGuest && u ? () => dragOver(u, key, cov) : undefined}
           onClick={(e) => {
-            if (hasGuest) { onEditBooking(c.booking, c.floating ? null : u); return; }
+            if (hasGuest) { setSel(new Map()); onEditBooking(c.booking, c.floating ? null : u); return; }
             if (mouseDone.current) { mouseDone.current = false; return; }
             if (u) pickNight(u, key, e.shiftKey, cov);
           }}
@@ -389,6 +390,8 @@ export default function Board({ properties, bookingsByUnit, floatingBookings = [
       </div>
       {sel.size > 0 && (
         <SelectionPanel sel={sel} rows={rows} rates={rates} onSetPrices={onSetPrices} onBooked={onBooked}
+          bookingsOf={(id) => [...(bookingsByUnit[id] || []), ...(placedByUnit[id] || [])]}
+          onEditBooking={(b, u) => { setSel(new Map()); onEditBooking(b, b.status === 'floating' ? null : u); }}
           onClear={() => setSel(new Map())}
           onNewBooking={(u, dates) => { setSel(new Map()); onNewBooking(u, dates); }} />
       )}
@@ -422,12 +425,14 @@ function priceTitle(n) {
   return `SimonStays price: ${moneyR(n.cents)} = ${parts.join(', ')}`;
 }
 
-// The selected nights in one panel with two tabs:
+// The selected nights in one panel (the board's only pop-up for a cell), with tabs:
 //   Price: what each night costs on SimonStays and why; set a price, or go back to the rate card.
-//   Book:  a quick booking for exactly those nights (one unit, back to back).
+//   New booking: a quick booking for exactly those nights (one unit, back to back).
+//   Edit booking: only when a booking on that unit checks in or out on those nights;
+//     opens it (in place of this panel).
 // Nothing is booked unless "Create booking" is pressed. The last tab used is remembered.
 const TAB_KEY = 'ss_nights_tab';
-function SelectionPanel({ sel, rows, rates, onSetPrices, onClear, onNewBooking, onBooked }) {
+function SelectionPanel({ sel, rows, rates, onSetPrices, onClear, onNewBooking, onBooked, bookingsOf, onEditBooking }) {
   const [tab, setTabRaw] = useState(() => { try { return localStorage.getItem(TAB_KEY) === 'book' ? 'book' : 'price'; } catch { return 'price'; } });
   const setTab = (t) => { setTabRaw(t); try { localStorage.setItem(TAB_KEY, t); } catch { /* ignore */ } };
   const [price, setPrice] = useState('');
@@ -456,6 +461,13 @@ function SelectionPanel({ sel, rows, rates, onSetPrices, onClear, onNewBooking, 
   const weekly = Math.max(0, ...unitIds.map((id) => rates[id]?.weekly || 0));
   const monthly = Math.max(0, ...unitIds.map((id) => rates[id]?.monthly || 0));
   const stayKey = stay ? `${stay.unit?.id}|${stay.checkIn}|${stay.checkOut}` : '';
+  // Bookings in play: on the one selected unit, checking in or out on (or around) those nights.
+  const inPlay = unitIds.length === 1 && bookingsOf ? (() => {
+    const ds = groups[0].dates, lo = ds[0], hi = ds[ds.length - 1];
+    return bookingsOf(unitIds[0]).filter((b) => b.status !== 'cancelled' && String(b.checkIn).slice(0, 10) <= nextDay(hi) && String(b.checkOut).slice(0, 10) >= lo)
+      .sort((a, b) => (a.checkIn < b.checkIn ? -1 : 1));
+  })() : [];
+  const tabNow = tab === 'edit' && !inPlay.length ? 'price' : tab;
 
   // The rate-card quote for the stay (as the full booking form shows it).
   useEffect(() => {
@@ -521,11 +533,30 @@ function SelectionPanel({ sel, rows, rates, onSetPrices, onClear, onNewBooking, 
         <button type="button" className="pp-x" onClick={onClear} aria-label="Clear selection" title="Clear selection (Esc)">×</button>
       </div>
       <div className="pp-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'price'} className={tab === 'price' ? 'on' : ''} onClick={() => { setTab('price'); setMsg(null); }}>💰 Price</button>
-        <button type="button" role="tab" aria-selected={tab === 'book'} className={tab === 'book' ? 'on' : ''} onClick={() => { setTab('book'); setMsg(null); }}>📅 Book</button>
+        <button type="button" role="tab" aria-selected={tabNow === 'price'} className={tabNow === 'price' ? 'on' : ''} onClick={() => { setTab('price'); setMsg(null); }}>💰 Price</button>
+        <button type="button" role="tab" aria-selected={tabNow === 'book'} className={tabNow === 'book' ? 'on' : ''} onClick={() => { setTab('book'); setMsg(null); }}>📅 New booking</button>
+        {inPlay.length > 0 && (
+          <button type="button" role="tab" aria-selected={tabNow === 'edit'} className={tabNow === 'edit' ? 'on' : ''} onClick={() => { setTabRaw('edit'); setMsg(null); }}>✏️ Edit booking{inPlay.length > 1 ? ` (${inPlay.length})` : ''}</button>
+        )}
       </div>
 
-      {tab === 'price' ? (
+      {tabNow === 'edit' ? (
+        <div className="pp-edit">
+          {inPlay.map((b) => {
+            const ci = String(b.checkIn).slice(0, 10), co = String(b.checkOut).slice(0, 10);
+            const src = (SOURCE_TAG[b.source] || [null, b.source])[1];
+            return (
+              <button type="button" key={b.id} className="pp-edit-row" onClick={() => onEditBooking(b, unitOf.get(unitIds[0]))}>
+                <span className="pp-edit-main">
+                  <b>{b.closed ? 'Closed' : b.guestName || (b.source === 'manual' ? '(guest)' : 'Booked')}</b>
+                  <span className="muted small">{day(ci)} → {day(co)}{src ? ` · ${src}` : ''}{b.status === 'floating' ? ' · floating' : ''}{b.paid ? ' · paid' : ''}</span>
+                </span>
+                <span className="pp-edit-go">Open ›</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : tabNow === 'price' ? (
         <>
           <div className="pp-scroll">
             <table className="pp-table">
