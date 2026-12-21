@@ -2004,3 +2004,29 @@ td.cell.psel { background: #e3f3e8; box-shadow: inset 0 0 0 2px var(--green); }
 .sp-repair-st.sent { background: #e8f1fb; color: #1f5fa8; }
 .sp-repair-st.done { background: #eaf6ee; color: #1e7d43; }
 .sp-repair-st.off { background: #f1f3f2; color: #66736b; }
+
+/* Admin: the AI team organogram */
+.ai-org { display: flex; flex-direction: column; align-items: center; padding: 8px 0 30px; }
+.ai-line { width: 2px; height: 26px; background: #b9c4bd; }
+.ai-teams { display: grid; grid-template-columns: 2fr 3fr; gap: 16px; width: 100%; padding-top: 16px; border-top: 2px solid #b9c4bd; }
+.ai-team { border-radius: 16px; padding: 14px; min-width: 0; }
+.ai-team.guest { background: #fdf3e8; } .ai-team.host { background: #eaf4f1; }
+.ai-team h2 { margin: 0 0 12px; font-size: 17px; text-align: center; }
+.ai-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px; }
+.ai-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; min-width: 0; }
+.ai-card.wide { width: 100%; max-width: 480px; }
+.ai-card p { margin: 12px 0 0; font-size: 14px; line-height: 1.5; }
+.ai-top { display: flex; align-items: center; gap: 14px; }
+.ai-face { width: 88px; height: 88px; flex: none; }
+.ai-card h3 { margin: 0; font-size: 20px; }
+.ai-title { font-size: 13px; color: #5d6675; line-height: 1.35; }
+.ai-status { display: inline-block; margin-top: 6px; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 700; }
+.ai-status.part { background: #fff1d6; color: #7d5200; } .ai-status.soon { background: #eceff3; color: #4d5665; }
+.ai-card p.ai-quote { font-style: italic; color: #5d6675; }
+.ai-list h4 { margin: 14px 0 4px; font-size: 13px; }
+.ai-list ul { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.45; }
+.ai-list li { position: relative; padding: 2px 0 2px 19px; }
+.ai-list li::before { position: absolute; left: 0; content: '✓'; color: var(--green); font-weight: 700; }
+.ai-list.next li { color: #5d6675; } .ai-list.next li::before { content: '○'; color: #8a93a1; }
+.ai-hand { margin-top: auto; padding-top: 14px; font-size: 13px; font-weight: 700; color: var(--green-d); }
+@media (max-width: 1100px) { .ai-teams { grid-template-columns: 1fr; } }

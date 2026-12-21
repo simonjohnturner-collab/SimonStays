@@ -3,6 +3,7 @@ import TrafficView from './TrafficView.jsx';
 import AdminBubbles from './AdminBubbles.jsx';
 import AdminReferrals from './AdminReferrals.jsx';
 import AdminTownship from './AdminTownship.jsx';
+import AdminTeam from './AdminTeam.jsx';
 import { EvidencePicker, RefundEvidence } from './RefundEvidence.jsx';
 import { api, guestDocumentFile } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -40,13 +41,14 @@ export default function AdminView({ onClose }) {
       </header>
 
       <div className="msg-tabs">
-        {[['overview', '📊 Overview'], ['hosts', '👥 Hosts'], ['guests', '🧳 Guests'], ['properties', '🏠 Properties'], ['transactions', '💳 Transactions'], ['refunds', '↩️ Refunds'], ['messages', '💬 Messages'], ['traffic', '📈 Traffic'], ['bubbles', '🫧 Bubbles'], ['referrals', '🤝 Referrals'], ['township', '🏘️ Township']].map(([k, label]) => (
+        {[['overview', '📊 Overview'], ['team', '🤖 AI team'], ['hosts', '👥 Hosts'], ['guests', '🧳 Guests'], ['properties', '🏠 Properties'], ['transactions', '💳 Transactions'], ['refunds', '↩️ Refunds'], ['messages', '💬 Messages'], ['traffic', '📈 Traffic'], ['bubbles', '🫧 Bubbles'], ['referrals', '🤝 Referrals'], ['township', '🏘️ Township']].map(([k, label]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
 
       <div className="admin-wrap">
         {tab === 'overview' && <Overview hosts={hosts} onGo={setTab} />}
+        {tab === 'team' && <AdminTeam />}
         {tab === 'hosts' && <Hosts hosts={hosts} onShow={showHost} />}
         {tab === 'guests' && <Guests hostFilter={hostFilter} HostPicker={HostPicker} />}
         {tab === 'properties' && <Properties hostFilter={hostFilter} HostPicker={HostPicker} />}
