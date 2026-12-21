@@ -98,6 +98,16 @@ ${c.phone ? `<form method="post"><input type="hidden" name="action" value="pick"
   } else if (job.status === 'sent' || job.status === 'scheduled') {
     const wa = repairs.waLink(job);
     const sent = job.sendStatus === 'whatsapp_sent';
+    if (job.status === 'sent' && job.sendStatus === 'manual') {
+      // Sent from the host's own WhatsApp (for now): one tap, the message is ready.
+      body = `<h2>Last step: send it from your WhatsApp</h2>
+<p>Tap below and WhatsApp opens a chat with <b>${esc(job.providerName)}</b>${job.providerPhone ? ` (${esc(job.providerPhone)})` : ''} with the message ready. Just press send. It has the unit, the issue and their link to book a time.</p>
+${wa ? `<a class="btn wa" style="width:100%;box-sizing:border-box;font-size:17px;padding:15px" href="${esc(wa)}" target="_blank" rel="noopener">💬 Open WhatsApp and send to ${esc(job.providerName.split(' ')[0])}</a>` : '<p class="err">There’s no valid WhatsApp number for them. Fix it under Service Providers.</p>'}
+<details><summary>The message</summary><div class="facts" style="white-space:pre-wrap">${esc(repairs.contractorText(job))}</div></details>
+<p class="muted">You’ll hear from us when they choose a time.</p>
+<details><summary>Send someone else instead</summary>${chooser}</details>`;
+      return page(job.issue, `${msg}${head(job)}${picsHtml(pics)}${body}`);
+    }
     body = `<h2>${job.status === 'scheduled' ? '📅 Booked' : '📤 Sent'}</h2>
 ${job.status === 'scheduled' ? `<p><b>${esc(job.providerName)}</b> will come on <b>${esc(when(job.scheduledFor))}</b>.${job.scheduleNote ? ` They said: “${esc(job.scheduleNote)}”` : ''}</p>`
     : `<p>Sent to <b>${esc(job.providerName)}</b> ${job.sentAt ? esc(when(job.sentAt)) : ''}. ${sent ? 'The WhatsApp went out.' : 'The WhatsApp couldn’t be sent automatically.'} You’ll hear from us when they choose a time.</p>`}
@@ -125,6 +135,7 @@ async function sendWith(job, p) {
   if (!p.phone) return { err: true, text: `${p.name} has no WhatsApp number. Add one under Service Providers, or choose someone else.` };
   await prisma.repairJob.update({ where: { id: job.id }, data: { providerId: p.id, providerName: p.name, providerPhone: p.phone, decidedAt: new Date() } });
   const r = await repairs.sendToContractor(job.id);
+  if (r.manual) return null; // the page's "Send from my WhatsApp" button is the next step
   return r.ok ? { text: `✓ Sent to ${p.name} on WhatsApp.` } : { err: true, text: `Saved, but the WhatsApp to ${p.name} couldn’t be sent automatically. Use “Send from my WhatsApp” below.` };
 }
 

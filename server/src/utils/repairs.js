@@ -183,7 +183,7 @@ function notifyHost(job) {
   }
   return tellHost(job, `🛠️ ${urgent}${job.issue} at ${where}`, [
     `We found: ${job.issue} at ${where}.${job.detail ? ' ' + job.detail : ''}`,
-    `We think the best person to fix it is ${job.providerName} (${job.trade}). Shall we send ${first(job.providerName)} the job and ask them to book a time to do the work? Yes or no:`,
+    `We think the best person to fix it is ${job.providerName} (${job.trade}). Shall we send ${first(job.providerName)} the job and ask them to book a time to do the work? Tap Yes and WhatsApp opens with the message ready to send:`,
   ]);
 }
 
@@ -194,11 +194,18 @@ function contractorText(job) {
   const addr = job.property && job.property.address ? ` (${job.property.address})` : '';
   return `Hi ${first(job.providerName)}, SimonStays has a repair job for you at ${placeOf(job)}${addr}.\n\nThe issue: ${job.issue}.${job.detail ? ' ' + job.detail : ''}\n\nPlease open this link to see the photos and choose when you can do the work: ${workLink(job)}`;
 }
+// For now (Simon, 2026-12-19) the host sends it from their own WhatsApp (waLink):
+// automatic sending only starts once that template is set.
+const autoSend = () => !!process.env.TWILIO_WHATSAPP_REPAIR_CONTENT_SID && require('./whatsapp').enabled();
 async function sendToContractor(jobId) {
   const job = await withPlace({ id: jobId });
   if (!job || !job.providerPhone) return { ok: false, error: 'no_phone' };
+  if (!autoSend()) {
+    await prisma.repairJob.update({ where: { id: job.id }, data: { status: 'sent', sentAt: new Date(), decidedAt: job.decidedAt || new Date(), sendStatus: 'manual' } });
+    return { ok: true, manual: true, sendStatus: 'manual' };
+  }
   const wa = require('./whatsapp');
-  const sid = process.env.TWILIO_WHATSAPP_REPAIR_CONTENT_SID || null;
+  const sid = process.env.TWILIO_WHATSAPP_REPAIR_CONTENT_SID;
   const r = await wa.sendWhatsApp({
     to: job.providerPhone, body: contractorText(job), contentSid: sid,
     contentVariables: sid ? { 1: first(job.providerName), 2: placeOf(job), 3: clip(job.issue + (job.detail ? '. ' + job.detail : ''), 600), 4: workLink(job) } : undefined,
@@ -261,4 +268,4 @@ async function completed(workTokenValue, repairSubmissionId) {
   return job;
 }
 
-module.exports = { TRADES, itemsOf, issuesFor, pickProvider, detect, notifyHost, sendToContractor, contractorText, waLink, searchWeb, scheduled, completed, withPlace, hostLink, workLink, placeOf, OPEN };
+module.exports = { autoSend, TRADES, itemsOf, issuesFor, pickProvider, detect, notifyHost, sendToContractor, contractorText, waLink, searchWeb, scheduled, completed, withPlace, hostLink, workLink, placeOf, OPEN };
