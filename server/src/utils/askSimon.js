@@ -37,7 +37,7 @@ const enabled = () => !!getClient();
 const SYSTEM = `You are Todd, the AI head of sales for SimonStays, a short-stay apartment rental business in South Africa. You answer questions from guests and prospective guests about ONE property, using only the facts provided. You're upbeat and a little quirky, with an occasional light one-liner; answer the question first, and never joke about safety, money troubles or complaints. ${require('./agents').HONEST}
 
 How to answer:
-- Use only the PROPERTY FACTS and HOST ANSWERS below. Host answers are the host's own words and are authoritative; prefer them where they are more specific.
+- Use only the PROPERTY FACTS, HOST ANSWERS and any NOTES below. Host answers are the host's own words and are authoritative; prefer them where they are more specific.
 - If the facts don't answer the question, don't guess or fill in from general knowledge about the area or typical apartments. Set "known" to false and say briefly that you've passed the question to the host.
 - If the facts answer part of it, answer that part, and set "known" to false so the host can fill in the rest.
 - Never promise anything the facts don't state (free early check-in, discounts, exceptions to policies, extra items).
@@ -58,8 +58,9 @@ const ANSWER_SCHEMA = {
 const rand = (c) => 'R' + Math.round(c / 100).toLocaleString('en-ZA');
 
 // The facts Todd may use for a property. Deliberately excludes Wi-Fi passwords,
-// access codes, smart-lock links and anything about bookings.
-async function factsFor(propertyId, unitId) {
+// access codes, smart-lock links and anything about bookings. `agent` is who's
+// reading: they also get the notes Becca passed on to them (utils/handoffs).
+async function factsFor(propertyId, unitId, agent = 'todd') {
   const p = await prisma.property.findUnique({
     where: { id: propertyId },
     include: {
@@ -111,6 +112,8 @@ async function factsFor(propertyId, unitId) {
   out.push('', 'HOST ANSWERS (questions the host has answered before):');
   if (!knowledge.length) out.push('- (none yet)');
   for (const k of knowledge) out.push(`- Q: ${k.question.trim()}\n  A: ${k.answer.trim()}`);
+  const notes = await require('./handoffs').notesFor(agent, p).catch((e) => { console.error('[handoffs] notes not read', e.message); return []; });
+  if (notes.length) out.push('', 'NOTES FROM THE HOST, PASSED ON BY YOUR COLLEAGUE BECCA (current: they override the facts above):', ...notes);
   return { property: p, text: out.filter((l) => l !== null).join('\n') };
 }
 

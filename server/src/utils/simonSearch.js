@@ -49,6 +49,8 @@ async function catalogue() {
   const reviews = {};
   for (const id of propIds) reviews[id] = await ratings.propertyReviews(id, 4).catch(() => []);
   const knowledge = await prisma.knowledgeEntry.findMany({ orderBy: { createdAt: 'asc' } });
+  const handoffs = require('./handoffs'); // notes Becca passed on to Todd
+  const notes = await handoffs.activeNotes({ toAgent: 'todd' }).catch(() => []);
   const members = await Promise.resolve().then(() => prisma.bubbleMember.findMany({ select: { unitId: true, bubbleId: true, bubble: { select: { name: true } } } })).catch(() => []);
   const bubbleOf = Object.fromEntries(members.map((m) => [m.unitId, { id: m.bubbleId, name: m.bubble ? m.bubble.name : 'similar homes' }]));
 
@@ -87,6 +89,7 @@ async function catalogue() {
         ...(reviews[p.id] || []).map((r) => `  Review (${r.name}, ${Math.round(r.average)}★${r.source === 'airbnb' ? ', Airbnb' : ''}): “${clip(r.comment, 240)}”`),
         p.houseRules && `  House rules: ${clip(p.houseRules, 200)}`,
         ...knowledge.filter((k) => k.propertyId === p.id).slice(-8).map((k) => `  Host answer: Q: ${clip(k.question, 140)} A: ${clip(k.answer, 260)}`),
+        ...notes.filter((h) => h.hostId === p.hostId && (!handoffs.noteUnits(h).length || handoffs.noteUnits(h).includes(u.id))).slice(-6).map((h) => `  Note from the host (current): ${clip(handoffs.noteLine(h), 300)}`),
       ].filter(Boolean).join('\n'),
     });
   }

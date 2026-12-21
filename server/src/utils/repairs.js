@@ -260,7 +260,7 @@ async function scheduled(job) {
 // The contractor sent their repair report through the job's link.
 async function completed(workTokenValue, repairSubmissionId) {
   const job = await withPlace({ workToken: String(workTokenValue || '') });
-  if (!job || job.status === 'done') return null;
+  if (!job || (job.status === 'done' && job.repairSubmissionId)) return null; // one the host closed can still get its report
   await prisma.repairJob.update({ where: { id: job.id }, data: { status: 'done', doneAt: new Date(), repairSubmissionId } });
   await tellHost(job, `✅ Repair done: ${job.issue}`, [
     `${job.providerName || 'The contractor'} has sent their repair report for ${job.issue} at ${placeOf(job)}, with photos and their invoice. Check it under Reports.`,

@@ -322,6 +322,8 @@ export const api = {
     req('GET', `/units/${unitId}/availability?checkIn=${checkIn}&checkOut=${checkOut}`),
   hostAgentStatus: () => req('GET', '/host-agent/status'),
   hostAgent: (payload) => req('POST', '/host-agent', payload),
+  approveHandoff: (id) => req('POST', `/host-agent/handoffs/${id}/approve`, {}),
+  declineHandoff: (id) => req('POST', `/host-agent/handoffs/${id}/decline`, {}),
   createBooking: (unitId, payload) => req('POST', `/units/${unitId}/bookings`, payload),
   createFloating: (payload) => req('POST', '/bookings/floating', payload),
   listFloating: (from, to) => req('GET', `/bookings/floating?from=${from}&to=${to}`),

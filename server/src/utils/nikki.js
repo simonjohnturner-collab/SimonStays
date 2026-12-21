@@ -123,6 +123,15 @@ async function gather(now = new Date()) {
     f.agents.push({ name: 'Clement', role: 'Cleaning and repairs', lines });
   });
 
+  await part('work passed between the agents', async () => {
+    const { NAMES } = require('./handoffs');
+    const hs = await prisma.agentHandoff.findMany({ where: { approvedAt: moments(yest) }, orderBy: { approvedAt: 'asc' } });
+    const done = hs.filter((h) => h.status === 'done'), not = hs.filter((h) => h.status !== 'done');
+    const line = (h) => `Becca to ${NAMES[h.toAgent] || h.toAgent}: ${h.title.toLowerCase()}${Array.isArray(h.lines) && h.lines[0] ? `, ${clip(h.lines[0], 90)}` : ''}`;
+    if (done.length) f.agents.push({ name: 'Between the agents', role: `${done.length} passed on and done`, lines: [...done.slice(0, 5).map(line), ...(done.length > 5 ? [`and ${done.length - 5} more`] : [])] });
+    if (not.length) f.stuck.push(`${n(not.length, 'request')} between the agents didn’t go through: ${not.slice(0, 3).map(line).join('; ')}`);
+  });
+
   await part('calendar syncing and reminders', async () => {
     if (!claude.enabled()) f.stuck.push('The AI is switched off (no Anthropic key), so none of the agents can answer.');
     const live = (await prisma.channelConnection.findMany({ where: { importUrl: { not: null } }, include: UNIT })).filter((c) => String(c.importUrl).trim());

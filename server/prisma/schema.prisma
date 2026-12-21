@@ -47,6 +47,7 @@ model Host {
   messages            Message[]
   knowledge           KnowledgeEntry[]
   askQuestions        AskQuestion[]
+  agentHandoffs       AgentHandoff[]
   // ---- Township Stays billing (see utils/township.js) ----
   tsPlan              String? // monthly (a fee per listing per month) | click (prepaid credit, each contact click costs)
   tsCreditCents       Int               @default(0) // prepaid credit for the click plan
@@ -138,6 +139,32 @@ model RepairJob {
 
   @@index([hostId, status])
   @@index([submissionId])
+}
+
+// Work one agent passes to another once the host says yes (utils/handoffs.js), and
+// what they did about it.
+model AgentHandoff {
+  id         String    @id @default(uuid())
+  hostId     String
+  host       Host      @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  fromAgent  String    @default("becca")
+  toAgent    String // clement | todd | jeeves
+  kind       String // damage_resolved | damage_reopened | damage_new | answer_question | note | note_end
+  title      String
+  lines      Json      @default("[]") // what the host saw before saying yes
+  place      String? // the units it's about, as shown
+  note       String? // the words passed on
+  until      String? // a note's last day (YYYY-MM-DD)
+  detail     Json      @default("{}") // record ids, and what the repair jobs were before
+  status     String    @default("proposed") // proposed | working | done | failed | declined
+  result     String? // the agent's answer
+  createdAt  DateTime  @default(now())
+  approvedAt DateTime?
+  doneAt     DateTime?
+  endedAt    DateTime? // a note that no longer applies
+
+  @@index([hostId, kind, status])
+  @@index([hostId, createdAt])
 }
 
 // A guest contact-book entry — built up from bookings, invoices and direct

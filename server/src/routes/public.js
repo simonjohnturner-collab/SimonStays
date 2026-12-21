@@ -801,7 +801,7 @@ router.get('/forms/open-issues', async (req, res, next) => {
     });
     const issues = subs.map((s) => {
       const list = s.answers && Array.isArray(s.answers.issues) ? s.answers.issues : [];
-      const desc = list.map((i) => (i && i.description ? String(i.description) : '')).filter(Boolean).join('; ');
+      const desc = list.filter((i) => !(i && i.resolvedAt)).map((i) => (i && i.description ? String(i.description) : '')).filter(Boolean).join('; ');
       return {
         id: s.id, date: s.createdAt,
         where: `${s.property ? s.property.name : ''}${s.unit ? ' · ' + s.unit.name : ''}`.trim(),

@@ -417,7 +417,8 @@ function Submissions({ properties, labelById, forms, initialSubmissionId, onBack
                     <div className="sub-issues">
                       {issues.map((iss, i) => (
                         <div key={i} className="issue-block">
-                          <div className="ans-label">Issue {i + 1}</div>
+                          <div className="ans-label">Issue {i + 1}{iss.resolvedAt && <span className="fstatus resolved" style={{ marginLeft: 8 }}>resolved {fmtDate(iss.resolvedAt)}</span>}</div>
+                          {iss.resolvedNote && <div className="muted small">{iss.resolvedNote}</div>}
                           <div className="ans-val">{iss.description || ''}</div>
                           {byField[`issue-${i}`] && <Gallery photos={byField[`issue-${i}`]} />}
                         </div>

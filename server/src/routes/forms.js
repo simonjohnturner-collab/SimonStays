@@ -279,7 +279,7 @@ function fmtSub(s) {
     // Issue descriptions (damage reports only) so the summary view can list
     // what needs fixing without loading each submission's full detail.
     issues: s.type === 'damage' && s.answers && Array.isArray(s.answers.issues)
-      ? s.answers.issues.map((i) => (i && i.description ? String(i.description) : '')).filter(Boolean)
+      ? s.answers.issues.filter((i) => s.status === 'resolved' || !(i && i.resolvedAt)).map((i) => (i && i.description ? String(i.description) : '')).filter(Boolean)
       : null,
     createdAt: s.createdAt,
   };

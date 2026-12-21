@@ -165,7 +165,7 @@ async function chat({ trip, message, history = [] }) {
   if (!claude.enabled()) return { message: 'Jeeves isn’t available right now. Please message your host.', places: [], needs_host: false, host_question: '' };
   const p = trip.unit.property, u = trip.unit;
   let facts = '';
-  try { facts = (await require('./askSimon').factsFor(p.id, u.id)).text; } catch (e) { facts = `${p.name}, unit ${u.name}. ${p.address || ''}`; }
+  try { facts = (await require('./askSimon').factsFor(p.id, u.id, 'jeeves')).text; } catch (e) { facts = `${p.name}, unit ${u.name}. ${p.address || ''}`; }
   const turns = [];
   for (const h of (history || []).slice(-12)) {
     const role = h && h.role === 'assistant' ? 'assistant' : 'user';

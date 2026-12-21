@@ -115,7 +115,8 @@ ${wa ? `<p class="muted">${sent ? 'If they haven’t seen it, send' : 'Send'} th
 <p class="muted">Their link: ${esc(repairs.workLink(job))}</p>
 <details><summary>Send someone else instead</summary>${chooser}</details>`;
   } else if (job.status === 'done') {
-    body = `<h2>✅ Done</h2><p>${esc(job.providerName || 'The contractor')} sent their repair report ${job.doneAt ? esc(when(job.doneAt)) : ''}. You’ll find it with its photos and invoice under Reports in the hosting app.</p>`;
+    body = !job.repairSubmissionId ? `<h2>✅ Fixed</h2><p>You said this is fixed, so Clement closed the job${job.doneAt ? ` ${esc(when(job.doneAt))}` : ''}. If it isn’t, tell Becca in the hosting app and it goes back on the list.</p>`
+      : `<h2>✅ Done</h2><p>${esc(job.providerName || 'The contractor')} sent their repair report ${job.doneAt ? esc(when(job.doneAt)) : ''}. You’ll find it with its photos and invoice under Reports in the hosting app.</p>`;
   } else {
     body = `<h2>Not sending anyone</h2><p>You chose not to send anyone for this.</p><form method="post"><input type="hidden" name="action" value="reopen"><button class="alt">Undo</button></form>`;
   }
@@ -209,7 +210,8 @@ async function renderWork(job, note) {
   const curDate = cur ? cur.slice(0, 10) : '', curTime = cur ? cur.slice(11, 16) : '09:00';
   let body;
   if (job.status === 'done') {
-    body = '<h2>✅ Thank you</h2><p>Your repair report has been sent to the host.</p>';
+    body = job.repairSubmissionId ? '<h2>✅ Thank you</h2><p>Your repair report has been sent to the host.</p>'
+      : `<h2>This job is closed</h2><p>The host has marked it as fixed, so there’s no need to come. If you did the work, please still send your repair report, with your invoice.</p><a class="btn go" href="${esc(reportLink(job))}">📋 Send my repair report</a>`;
   } else {
     body = `${job.status === 'scheduled' ? `<p class="ok">📅 You’re booked for <b>${esc(when(job.scheduledFor))}</b>. You can change it below.</p>` : ''}
 <h2>1. When can you do it?</h2>

@@ -131,7 +131,7 @@ router.post('/job/:token/chat', async (req, res, next) => {
     const start = !!b.start && !messages.length;
     if (!start && (!last || last.role !== 'cleaner' || !String(last.text || '').trim())) return res.status(400).json({ error: 'no_message' });
     let unitFacts = '';
-    try { unitFacts = job.propertyId ? (await require('../utils/askSimon').factsFor(job.propertyId, job.unitId)).text : ''; } catch (e) { /* facts optional */ }
+    try { unitFacts = job.propertyId ? (await require('../utils/askSimon').factsFor(job.propertyId, job.unitId, 'clement')).text : ''; } catch (e) { /* facts optional */ }
     const day = await jobs.dayOf(job).catch(() => [job]);
     const out = await assistant.reply({ job, day, unitFacts, lang, progress: b.progress, messages, start });
     const text = out.reply || (out.offline
@@ -439,7 +439,7 @@ router.post('/job/:token/ask', async (req, res, next) => {
     const row = await prisma.cleanArrival.findUnique({ where: { jobKey: job.key }, select: { lang: true, langName: true } });
     const lang = row && row.lang ? { code: row.lang, name: row.langName || row.lang } : null;
     let unitFacts = '';
-    try { unitFacts = job.propertyId ? (await require('../utils/askSimon').factsFor(job.propertyId, job.unitId)).text : ''; } catch (e) { /* optional */ }
+    try { unitFacts = job.propertyId ? (await require('../utils/askSimon').factsFor(job.propertyId, job.unitId, 'clement')).text : ''; } catch (e) { /* optional */ }
     const day = await jobs.dayOf(job).catch(() => [job]);
     const out = await assistant.answerQuestion({ job, day, unitFacts, lang, question });
     const text = out.reply || 'Sorry, I can’t answer that right now. Please WhatsApp Simon.';

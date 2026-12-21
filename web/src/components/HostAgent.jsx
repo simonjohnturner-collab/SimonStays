@@ -5,6 +5,8 @@ import Face from './AgentFace.jsx';
 // Becca, host support: a floating chat (type or dictate) that prepares booking
 // changes for the host to check and Save, and reports on today's cleans.
 // The server never saves a change itself: Save calls the normal booking API.
+// Work for another agent (Clement, Todd, Jeeves) comes as a handoff card: once the
+// host approves it, that agent does it and answers in the chat.
 const KEY = 'ss_host_agent_v1';
 const load = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch { return []; } };
 const save = (t) => { try { sessionStorage.setItem(KEY, JSON.stringify(t.slice(-40))); } catch { /* full */ } };
@@ -25,8 +27,13 @@ const LINES = [
 ];
 const line = LINES[Math.floor(Math.random() * LINES.length)];
 
+// What Becca is told about her earlier handoffs, so "go ahead" can approve one.
+const HAND = { done: 'approved and done', failed: 'did not go through', declined: 'the host said no', working: 'being done' };
+const handText = (h) => `\n(Handoff for ${h.toName}, id ${h.id}: ${h.title}: ${h.lines.join('; ')} [${HAND[h.status] || 'waiting for the host’s yes'}])`;
+
 const EXAMPLES = [
   'Have all the cleaners arrived today? Any issues?',
+  'What’s still broken, and what’s on the team’s desks?',
   'Floating booking for Thandi, 10 to 14 January, early check-in, extra mattress, in-stay clean on the 12th',
 ];
 
@@ -52,16 +59,29 @@ export default function HostAgent({ onBookingsChanged }) {
     const msg = String(raw ?? text).trim();
     if (!msg || busy) return;
     if (listening && rec.current) { try { rec.current.stop(); } catch { /* */ } }
-    const history = thread.map((m) => ({ role: m.role, text: m.text + (m.proposal ? `\n(Prepared: ${m.proposal.title}: ${m.proposal.lines.join('; ')}${m.done ? ` [${m.done}]` : ' [not saved yet]'})` : '') }));
+    const history = thread.map((m) => ({ role: m.role, text: (m.from ? `${m.fromName} answered: ` : '') + m.text + (m.handoffs || []).map(handText).join('') + (m.proposal ? `\n(Prepared: ${m.proposal.title}: ${m.proposal.lines.join('; ')}${m.done ? ` [${m.done}]` : ' [not saved yet]'})` : '') }));
     setThread((t) => [...t, { role: 'user', text: msg }]);
     setText(''); setNote(''); setBusy(true);
     try {
       const r = await api.hostAgent({ message: msg, history });
-      setThread((t) => [...t, { role: 'assistant', text: r.message, proposal: r.proposal || null }]);
+      setThread((t) => answered([...t, { role: 'assistant', text: r.message, proposal: r.proposal || null, handoffs: r.handoffs || [] }], r.approved || []));
     } catch (e) {
       setThread((t) => t.slice(0, -1)); setText(msg);
       setNote((e.data && e.data.message) || 'Becca couldn’t answer just now. Please try again.');
     } finally { setBusy(false); }
+  }
+
+  // Another agent has dealt with a handoff: update its card, and add their answer to the chat.
+  const setHand = (t, id, patch) => t.map((m) => (m.handoffs ? { ...m, handoffs: m.handoffs.map((x) => (x.id === id ? { ...x, busy: false, error: null, ...patch } : x)) } : m));
+  function answered(t, list) {
+    return list.reduce((acc, h) => [...setHand(acc, h.id, h), ...(h.result ? [{ role: 'assistant', from: h.to, fromName: h.toName, text: h.result }] : [])], t);
+  }
+  async function decide(h, yes) {
+    setThread((t) => setHand(t, h.id, { busy: true }));
+    try {
+      if (yes) { const r = await api.approveHandoff(h.id); setThread((t) => answered(t, [r.handoff])); }
+      else { await api.declineHandoff(h.id); setThread((t) => setHand(t, h.id, { status: 'declined' })); }
+    } catch (e) { setThread((t) => setHand(t, h.id, { error: (e.data && e.data.message) || 'That didn’t go through. Please try again.' })); }
   }
 
   async function apply(i) {
@@ -108,20 +128,40 @@ export default function HostAgent({ onBookingsChanged }) {
         <div className="ha-panel" role="dialog" aria-label="Becca">
           <div className="ha-head">
             <span className="ha-av"><Face id="becca" name="Becca" /></span>
-            <div><b>Becca</b><span>AI host support · bookings and cleaners</span></div>
+            <div><b>Becca</b><span>AI host support · bookings, cleaners and the team</span></div>
             {thread.length > 0 && <button className="ha-x secondary" onClick={() => setThread([])} title="Start over">Clear</button>}
             <button className="ha-x secondary" onClick={() => setOpen(false)} aria-label="Close">✕</button>
           </div>
           <div className="ha-thread">
             {thread.length === 0 && (
               <>
-                <div className="ha-b si">Hi, I’m Becca, your AI host support. {line}{'\n\n'}Tell me a booking to add or change (dates, unit or floating, early check-in, late checkout, mattress, in-stay cleans…), or ask how today’s cleans are going: Clement tells me everything.</div>
+                <div className="ha-b si">Hi, I’m Becca, your AI host support. {line}{'\n\n'}Tell me a booking to add or change (dates, unit or floating, early check-in, late checkout, mattress, in-stay cleans…), or ask how today’s cleans are going.{'\n\n'}Something been fixed, or a guest waiting for an answer? Tell me, and once you say yes I’ll pass it to Clement, Todd or Jeeves.</div>
                 <div className="ha-chips">{EXAMPLES.map((x) => <button key={x} className="secondary" onClick={() => send(x)}>{x}</button>)}</div>
               </>
             )}
             {thread.map((m, i) => (
               <div key={i}>
-                <div className={`ha-b ${m.role === 'user' ? 'me' : 'si'}`}>{m.text}</div>
+                {m.from ? (
+                  <div className="ha-from"><span className="ha-face"><Face id={m.from} name={m.fromName} /></span><div className="ha-b si"><b>{m.fromName}</b>{'\n'}{m.text}</div></div>
+                ) : <div className={`ha-b ${m.role === 'user' ? 'me' : 'si'}`}>{m.text}</div>}
+                {(m.handoffs || []).map((h) => (
+                  <div key={h.id} className={`ha-card${h.status === 'declined' ? ' discarded' : ''}`}>
+                    <div className="ha-to"><span className="ha-face"><Face id={h.to} name={h.toName} /></span><b>For {h.toName}: {h.title.toLowerCase()}</b></div>
+                    <ul>{h.lines.map((l, k) => <li key={k}>{l}</li>)}</ul>
+                    {h.warning && h.status === 'proposed' && <p className="ha-warn">⚠️ {h.warning}</p>}
+                    {h.error && <p className="ha-warn">⚠️ {h.error}</p>}
+                    {h.status === 'done' ? <p className="ha-ok">✅ {h.toName} has answered</p>
+                      : h.status === 'failed' ? <p className="ha-warn">⚠️ Not done</p>
+                        : h.status === 'declined' ? <p className="muted small">Not passed on</p>
+                          : h.status === 'working' ? <p className="muted small">{h.toName} is on it</p>
+                            : (
+                              <div className="ha-actions">
+                                <button className="secondary" disabled={h.busy} onClick={() => decide(h, false)}>No</button>
+                                <button disabled={h.busy} onClick={() => decide(h, true)}>{h.busy ? 'One moment…' : h.button || 'Yes, go ahead'}</button>
+                              </div>
+                            )}
+                  </div>
+                ))}
                 {m.proposal && (
                   <div className={`ha-card${m.proposal.danger ? ' danger' : ''}${m.done ? ' ' + m.done : ''}`}>
                     <b>{m.proposal.title}</b>

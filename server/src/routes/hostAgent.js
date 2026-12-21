@@ -4,6 +4,7 @@ const express = require('express');
 const { authHost } = require('../middleware/auth');
 const agent = require('../utils/hostAgent');
 const claude = require('../utils/claude');
+const handoffs = require('../utils/handoffs');
 
 const router = express.Router();
 router.use(authHost);
@@ -31,6 +32,18 @@ router.post('/', async (req, res, next) => {
       res.status(502).json({ error: 'failed', message: 'Becca couldn\'t answer just now. Please try again.' });
     }
   } catch (e) { next(e); }
+});
+
+// The host's answer to a handoff card: that agent does it now, or it's dropped (utils/handoffs).
+router.post('/handoffs/:id/approve', async (req, res, next) => {
+  try {
+    const h = await handoffs.approve(req.hostId, req.params.id);
+    if (!h) return res.status(404).json({ error: 'not_found', message: 'That request isn\'t there any more. Please ask Becca again.' });
+    res.json({ handoff: h });
+  } catch (e) { next(e); }
+});
+router.post('/handoffs/:id/decline', async (req, res, next) => {
+  try { res.json({ ok: await handoffs.decline(req.hostId, req.params.id) }); } catch (e) { next(e); }
 });
 
 module.exports = router;
