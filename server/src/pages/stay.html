@@ -1279,7 +1279,7 @@
     opts=opts||{};
     var K=opts.key||SIMON.key, C=opts.concierge||null, WHO=C?'jeeves':'todd', NAME=AGENTS[WHO].name;
     var CHIPS=C?['Where can we eat tonight?','What is there to do nearby?','How far is the nearest pharmacy?','I need a ride']:opts.focus?['Is there backup power?','Is it safe at night?','What’s nearby?','Is there parking?']
-      :['I’m looking for a 2-bedroom in Rosebank with backup water and power and secure parking, from 10 to 14 January'];
+      :[];
     var rec=null, listening=false, base='';
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     function draw(){
@@ -1299,7 +1299,7 @@
       var keep=root.querySelector('#'+root.id+'Txt'), typed=keep?keep.value:'';
       root.innerHTML=(opts.focus?'':'<div class="simon-head"><span class="simon-av">'+FACE+'</span><div><b>'+NAME+'</b><span>'+(C?'Your AI concierge &amp; butler · '+esc(C.name):'AI head of sales · checks live availability and prices')+'</span></div>'+(t.length?'<button type="button" class="simon-reset">Start over</button>':'')+'</div>')+
         '<div class="simon-thread">'+bubbles+'</div>'+
-        (t.length?'':'<div class="simon-chips">'+CHIPS.map(function(c){ return '<button type="button" data-q="'+esc(c)+'">'+esc(c)+'</button>'; }).join('')+'</div>')+
+        (t.length||!CHIPS.length?'':'<div class="simon-chips">'+CHIPS.map(function(c){ return '<button type="button" data-q="'+esc(c)+'">'+esc(c)+'</button>'; }).join('')+'</div>')+
         '<div class="simon-input"><textarea id="'+root.id+'Txt" rows="1" maxlength="1500" placeholder="'+(opts.focus?'Ask about this stay…':(C?'Ask Jeeves for anything…':'Tell Todd what you need…'))+'"></textarea>'+
         '<button type="button" class="simon-mic'+(listening?' on':'')+'" aria-label="Talk instead of typing" title="Talk instead of typing">'+(listening?STOP_SVG:MIC_SVG)+'</button>'+
         '<button type="button" class="simon-go"'+(SIMON.busy?' disabled':'')+' aria-label="Go" title="Go"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor"/></svg></button></div>'+
