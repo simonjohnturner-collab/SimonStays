@@ -8,6 +8,8 @@
 // Render redeploys this service on changes to server/ or web/ (render.yaml
 // buildFilter). A web-only change used to update the old static host site but
 // not /hosting. If the dashboard's Build Filters don't include web/**, add it.
+// (2026-12-21: a web-only push still didn't redeploy; until the filter is fixed,
+// include a change under server/ with it.)
 const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
