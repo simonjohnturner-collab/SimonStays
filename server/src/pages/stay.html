@@ -1346,7 +1346,7 @@
       t.push({ role:'user', text:text }); simonSave(t,K);
       var x=root.querySelector('textarea'); if(x) x.value='';
       SIMON.busy=true; simonRedrawAll();
-      if(window.ssTrack) ssTrack('simon_ask',{label:text.slice(0,120)});
+      if(window.ssTrack) ssTrack('agent_chat',{label:NAME}); // who they talked to, never what they said
       var reply=null, err=null;
       try{
         var r=await fetch(API+(C?'/public/ask/concierge':'/public/ask/simon'),{ method:'POST', headers:Object.assign({'Content-Type':'application/json'},authHeaders()),

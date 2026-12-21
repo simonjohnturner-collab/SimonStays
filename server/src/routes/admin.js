@@ -14,6 +14,15 @@ const { noticeable } = require('../utils/messaging');
 const router = express.Router();
 router.use(authHost, requireAdmin);
 
+// POST /admin/briefing — Nikki's briefing now, to the admin's own address (utils/nikki.js).
+router.post('/briefing', async (req, res, next) => {
+  try {
+    const r = await require('../utils/nikki').send();
+    if (!r.ok) return res.status(502).json({ error: 'not_sent', message: 'The email couldn’t be sent. Check the [mailer] lines in Render’s logs.' });
+    res.json(r);
+  } catch (e) { next(e); }
+});
+
 // GET /admin/hosts — every host with a few headline counts.
 router.get('/hosts', async (req, res) => {
   const hosts = await prisma.host.findMany({

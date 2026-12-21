@@ -1,6 +1,8 @@
 // The AI team organogram (admin portal): who each agent is, what they look after,
 // and what already works today versus what's still to be built. Static on purpose:
 // move an item from `next` to `now` when it goes live.
+import { useState } from 'react';
+import { api } from '../api';
 import Face from './AgentFace.jsx';
 
 const PART = ['part', 'In training'];
@@ -10,11 +12,11 @@ const SIMON = {
   id: 'simon', name: 'Simon', title: 'Founder · the human', does: 'Sets the direction, approves the big calls, and answers whatever the team can’t.',
 };
 const NIKKI = {
-  id: 'nikki', name: 'Nikki', title: 'CIO', status: SOON,
+  id: 'nikki', name: 'Nikki', title: 'CIO', status: PART,
   does: 'Oversees all the agents and works directly with Simon to keep the business running smoothly.',
   quote: 'I read everyone’s reports so you don’t have to. You’re welcome.',
-  now: [],
-  next: ['One daily briefing from the whole team', 'A direct line to Simon for decisions and approvals', 'Spotting when an agent is stuck or something is slipping'],
+  now: ['Emails Simon one briefing from the whole team at 07:00 every day', 'Lists what needs a decision, with links', 'Flags calendars, repairs and reminders that look stuck'],
+  next: ['A direct line to Simon for decisions and approvals', 'Following up on what she flagged the day before'],
 };
 const TEAMS = [
   {
@@ -69,7 +71,16 @@ function List({ title, items, cls }) {
   return <div className={`ai-list ${cls}`}><h4>{title}</h4><ul>{items.map((t) => <li key={t}>{t}</li>)}</ul></div>;
 }
 
-function Person({ p, wide }) {
+function Briefing() {
+  const [state, setState] = useState('');
+  const go = async () => {
+    setState('busy');
+    try { await api.adminBriefing(); setState('Sent. Check your inbox.'); } catch (e) { setState((e.data && e.data.message) || 'It didn’t send. Please try again.'); }
+  };
+  return <p><button className="secondary" style={{ width: 'auto' }} disabled={state === 'busy'} onClick={go}>{state === 'busy' ? 'Nikki is writing…' : 'Email me a briefing now'}</button>{state && state !== 'busy' && <span className="small" style={{ marginLeft: 8 }}>{state}</span>}</p>;
+}
+
+function Person({ p, wide, children }) {
   return (
     <article className={`ai-card${wide ? ' wide' : ''}`}>
       <div className="ai-top">
@@ -84,6 +95,7 @@ function Person({ p, wide }) {
       {p.quote && <p className="ai-quote">“{p.quote}”</p>}
       <List title="Does today" items={p.now} cls="now" />
       <List title="Still to come" items={p.next} cls="next" />
+      {children}
       {p.hand && <div className="ai-hand">{p.hand} →</div>}
     </article>
   );
@@ -94,7 +106,7 @@ export default function AdminTeam() {
     <div className="ai-org">
       <Person p={SIMON} wide />
       <div className="ai-line" />
-      <Person p={NIKKI} wide />
+      <Person p={NIKKI} wide><Briefing /></Person>
       <div className="ai-line" />
       <div className="ai-teams">
         {TEAMS.map((t) => (

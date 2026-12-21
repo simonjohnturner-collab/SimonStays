@@ -106,6 +106,7 @@ export const api = {
   adminEmailDetails: (bookingId) => req('POST', `/admin/transactions/${bookingId}/email-details`),
   adminGuests: (hostId) => req('GET', `/admin/guests${hostId ? `?hostId=${encodeURIComponent(hostId)}` : ''}`),
   adminTransactions: (f = {}) => req('GET', `/admin/transactions?${new URLSearchParams(Object.entries(f).filter(([, v]) => v))}`),
+  adminBriefing: () => req('POST', '/admin/briefing'),
   adminRefunds: (hostId) => req('GET', `/admin/refunds${hostId ? `?hostId=${encodeURIComponent(hostId)}` : ''}`),
   adminStartRefund: (bookingId, amountCents, note, evidence = {}) => req('POST', `/admin/refunds/booking/${bookingId}/start`, { amountCents, note, ...evidence }),
   adminRefundEvidence: (bookingId) => req('GET', `/admin/refunds/booking/${bookingId}/evidence`),

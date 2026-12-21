@@ -69,6 +69,7 @@ const EVENT_TEXT = {
   start_checkout: (e) => `Started checkout${e.place ? ` for ${e.place}` : ''}`,
   booking_placed: (e) => `Placed a booking${e.place ? ` for ${e.place}` : ''}`,
   booked: () => 'Paid: booking confirmed 🎉',
+  agent_chat: (e) => `Chatted to ${e.label || 'an agent'}`,
   request_sent: (e) => `Sent a booking request${e.place ? ` for ${e.place}` : ''}`,
   enquiry_sent: (e) => `Asked the host a question${e.place ? ` about ${e.place}` : ''}`,
   signup: () => 'Created an account', signin: () => 'Signed in',

@@ -395,6 +395,13 @@ if (require.main === module) {
     catch (e) { console.error('[township] daily failed', e.message); }
   }, { timezone: 'Africa/Johannesburg' });
 
+  // Nikki's daily briefing to the founder, by email at 07:00 SAST. Every 10 minutes
+  // until noon, so a restart or a failed send only delays it; sent once a day.
+  cron.schedule('*/10 7-11 * * *', async () => {
+    try { const r = await require('./utils/nikki').runDaily(); if (!r.skipped) console.log('[nikki]', JSON.stringify(r)); }
+    catch (e) { console.error('[nikki] briefing failed', e.message); }
+  }, { timezone: 'Africa/Johannesburg' });
+
   // Scheduled guest messages ("2 days before check-in at 10:00", …). Checks every
   // 5 minutes; each schedule sends once per booking. Override with MESSAGE_CRON.
   const messaging = require('./utils/messaging');
