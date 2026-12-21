@@ -20,6 +20,13 @@ app.use(express.json({ limit: '12mb' })); // room for base64 photo uploads
 
 app.get('/health', (req, res) => res.json({ ok: true, service: 'staysync', time: new Date().toISOString() }));
 
+// Search engines: what they may list, and the addresses of every public page.
+const seo = require('./utils/seo');
+app.use(seo.noindex);
+app.get('/robots.txt', (req, res) => res.type('text/plain').send(seo.robots()));
+app.get('/sitemap.xml', async (req, res, next) => { try { res.type('application/xml').send(await seo.sitemap()); } catch (e) { next(e); } });
+app.get(['/favicon.svg', '/favicon.ico'], (req, res) => { res.set('Cache-Control', 'public, max-age=86400'); res.sendFile(path.join(__dirname, '../public/favicon.svg')); });
+
 // Public feed FIRST — it must not pass through the auth'd catch-all routers below.
 app.use('/feed', require('./routes/feed'));
 // Photos: GET /photos/:id is public (image bytes); mount before the auth'd
@@ -235,31 +242,20 @@ app.get(['/privacy', '/privacy.html', '/privacy-policy'], (req, res) => {
 app.get(['/', '/stay', '/book', '/guestbook', '/jeeves', '/township', '/township/:listingId', '/stays/:propertyId', '/stays/:propertyId/:unitId', '/trips', '/trips/:bookingId', '/messages'], async (req, res) => {
   res.setHeader('Content-Security-Policy', STAY_CSP);
   res.setHeader('Cache-Control', 'no-cache, must-revalidate'); // always serve the latest shopfront (map tiles, checkout, etc.)
-  // A shared listing link: give it a preview (photo, name, a line about it) for
-  // WhatsApp, Facebook and the like. Any trouble and the plain page goes out.
-  let html = stayHtml;
-  if (req.params.propertyId) html = await listingPreview(req.params.propertyId, req.params.unitId).then((tags) => tags ? stayHtml.replace(/<title>[^<]*<\/title>/, tags) : stayHtml).catch(() => stayHtml);
+  // Its own title, description, link preview and plain text for search engines and
+  // shared links (utils/seo). Any trouble and the plain page goes out.
+  let page = { html: stayHtml, status: 200 };
+  try { page = await seo.shopPage(stayHtml, { path: req.path, ...req.params }); } catch (e) { console.error('[seo] page failed', e.message); }
+  res.status(page.status).type('html').send(page.html);
+});
+// A page for each suburb we have places in, for people searching by area.
+app.get('/areas/:area', async (req, res) => {
+  const html = await seo.areaPage(req.params.area).catch((e) => { console.error('[seo] area failed', e.message); return null; });
+  if (!html) return res.redirect(302, '/');
+  res.setHeader('Content-Security-Policy', TERMS_CSP);
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
   res.type('html').send(html);
 });
-async function listingPreview(propertyId, unitId) {
-  const prisma = require('./lib/prisma');
-  const p = await prisma.property.findFirst({ where: { id: String(propertyId), kind: 'stay' }, include: { photos: { orderBy: { sort: 'asc' }, take: 1, select: { id: true } }, units: { include: { photos: { orderBy: { sort: 'asc' }, take: 1, select: { id: true } } } } } });
-  if (!p) return null;
-  const u = (unitId && p.units.find((x) => x.id === String(unitId))) || p.units[0] || null;
-  const site = (process.env.SHOPFRONT_URL || 'https://simonstays.co.za').trim().replace(/\/$/, '');
-  const e = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
-  const title = `${p.name}${u && u.name ? ' · Unit ' + u.name : ''} · SimonStays`;
-  const bits = [u && u.capacity && `Sleeps ${u.capacity}`, u && u.bedrooms && `${u.bedrooms} bed`, u && u.bathrooms && `${u.bathrooms} bath`, p.address].filter(Boolean).join(' · ');
-  const desc = (bits ? bits + '. ' : '') + 'Book direct on SimonStays.';
-  const photo = (u && u.photos[0]) || p.photos[0];
-  const url = `${site}/stays/${encodeURIComponent(p.id)}${u ? '/' + encodeURIComponent(u.id) : ''}`;
-  return [`<title>${e(title)}</title>`,
-    `<meta name="description" content="${e(desc)}">`,
-    `<meta property="og:type" content="website"><meta property="og:site_name" content="SimonStays">`,
-    `<meta property="og:title" content="${e(title)}"><meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${e(url)}">`,
-    photo ? `<meta property="og:image" content="${e(site + '/photos/' + photo.id + '?w=1200')}"><meta name="twitter:card" content="summary_large_image">` : '',
-  ].join('\n');
-}
 
 app.use('/auth', require('./routes/auth'));
 app.use('/admin/traffic', require('./routes/adminTraffic'));
