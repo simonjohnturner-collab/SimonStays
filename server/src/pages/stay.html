@@ -622,6 +622,7 @@
   .main-tabs button{ flex:1; position:relative; background:transparent; color:var(--ink); border:0; border-radius:12px; padding:11px 8px; font-weight:700; font-size:15px; box-shadow:none; }
   .main-tabs button.on{ background:#fff; color:var(--green); box-shadow:0 1px 4px rgba(0,0,0,.1); }
   .main-tabs .dot{ display:inline-block; margin-left:6px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#d93025; color:#fff; font-size:11px; line-height:18px; vertical-align:middle; }
+  .main-tabs .dot[hidden]{ display:none; }
   body.tab-on .wrap > :not(#mainTabs):not(#tabPage){ display:none !important; }
   .tab-page .sheet{ max-width:820px; margin:0 auto; box-shadow:none; border:1px solid var(--line); border-radius:18px; max-height:none; overflow:visible; animation:none; }
   .tab-page .sheet-head .x{ display:none; }
@@ -649,9 +650,9 @@
 
 <div class="wrap">
   <nav class="main-tabs" id="mainTabs" aria-label="SimonStays">
-    <button type="button" data-tab="stay" class="on">🏡 New stay</button>
-    <button type="button" data-tab="trips">🧳 My trips</button>
-    <button type="button" data-tab="messages">💬 Messages<span class="dot" id="msgDot" hidden></span></button>
+    <button type="button" data-tab="stay" class="on">New stay</button>
+    <button type="button" data-tab="trips">My trips</button>
+    <button type="button" data-tab="messages">Messages<span class="dot" id="msgDot" hidden></span></button>
   </nav>
   <section id="tabPage" hidden></section>
   <nav class="sect-switch" aria-label="Choose a section">
