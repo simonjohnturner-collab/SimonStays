@@ -5,12 +5,13 @@ import RatingsView, { GuestRatingChip, RateGuest } from './RatingsView.jsx';
 import { useAuth } from '../auth.jsx';
 import { fmtR, randToCents } from '../money.js';
 import TeachSimon from './TeachSimon.jsx';
+import Face from './AgentFace.jsx';
 
 // Guest messaging. Four tabs:
 //   Inbox      — one conversation per booking; send now, optionally from a saved message
 //   Saved      — pre-typed messages (with [Shortcuts]) to reuse
 //   Scheduled  — automatic messages sent at a time relative to each stay, per property
-//   Teach Simon — answer what the Ask Simon AI couldn't, and manage what it knows
+//   Todd & Jeeves — answer what the guest agents couldn't, and manage what they know
 // Guests read and reply on the shopfront (simonstays.co.za → Messages) and get an email copy.
 export default function MessagesView({ onClose, properties = [], initialBookingId = null, initialTab = 'inbox', onUnreadChange, teachCount = 0 }) {
   const [tab, setTabState] = useState(initialTab);
@@ -36,7 +37,7 @@ export default function MessagesView({ onClose, properties = [], initialBookingI
         <button className={tab === 'inbox' ? 'on' : ''} onClick={() => setTab('inbox')}>💬 Inbox</button>
         <button className={tab === 'saved' ? 'on' : ''} onClick={() => setTab('saved')}>📝 Saved messages</button>
         <button className={tab === 'scheduled' ? 'on' : ''} onClick={() => setTab('scheduled')}>⏰ Scheduled</button>
-        <button className={tab === 'teach' ? 'on' : ''} onClick={() => setTab('teach')}>🧠 Ask Simon{teachCount > 0 && <span className="msg-dot">{teachCount}</span>}</button>
+        <button className={tab === 'teach' ? 'on' : ''} onClick={() => setTab('teach')}>🧠 Todd &amp; Jeeves{teachCount > 0 && <span className="msg-dot">{teachCount}</span>}</button>
         <button className={tab === 'ratings' ? 'on' : ''} onClick={() => setTab('ratings')}>⭐ Reviews</button>
       </div>
 
@@ -769,6 +770,39 @@ const SUGGESTED = [
     body: 'Thank you for staying at [Property], [First Name]. We’d love to host you again.\n\n[Host Name]' },
 ];
 
+// Airbnb guests have no email or account here, so nothing we send reaches them. The
+// host pastes this once into Airbnb's own scheduled messages.
+const JEEVES_AIRBNB = `Hello, and thank you for booking with us!
+
+Allow me to introduce myself: I'm Jeeves, the SimonStays AI concierge. I never sleep, I never sit, and I have never once dropped a tray.
+
+From now until you check out I can help with where to eat, what to do nearby, or something you need in the apartment. Please fill in our short guestbook so we're ready for you, and then ask me anything:
+https://simonstays.co.za/jeeves
+
+What brings you to town?
+
+Jeeves`;
+function JeevesForAirbnb() {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(JEEVES_AIRBNB); setCopied(true); } catch { setCopied(false); } };
+  return (
+    <div className="jv-air">
+      <Face id="jeeves" name="Jeeves" />
+      <div>
+        <b>Introduce Jeeves to your Airbnb guests</b>
+        <p>Only Airbnb can message a new Airbnb guest. In Airbnb, open Messages, then Scheduled messages, and add this one to go out right after a booking is confirmed. You do it once.</p>
+        {open ? (
+          <>
+            <textarea rows={11} readOnly value={JEEVES_AIRBNB} onFocus={(e) => e.target.select()} />
+            <button onClick={copy}>{copied ? '✓ Copied' : '📋 Copy message'}</button>
+          </>
+        ) : <button className="secondary" onClick={() => setOpen(true)}>Show the message</button>}
+      </div>
+    </div>
+  );
+}
+
 // The choices for when to send: minutes after a booking, or days around a stay.
 const BOOKED_DELAYS = [0, 5, 15, 30, 60, 120, 240, 480, 1440];
 const STAY_DAYS = [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7];
@@ -802,7 +836,7 @@ const EVENT_MESSAGES = [
   ['A change is paid', 'Confirmation that the booking is updated'],
   ['A booking is cancelled', '“This booking has been cancelled”, with any refund due'],
   ['You record a refund', '“Your refund has been paid”'],
-  ['You answer an Ask Simon question', 'Your answer to what they asked'],
+  ['You answer a question Todd or Jeeves passed on', 'Your answer to what they asked'],
   ['They forget their password', 'A link to reset it'],
 ];
 
@@ -982,6 +1016,7 @@ function Scheduled({ templates, shortcuts, properties }) {
         Automatic messages go to every confirmed booking that matches — once per booking — and are emailed to the guest too.
         Only bookings with a guest email or SimonStays account receive them. {msg && <b>{msg}</b>}
       </p>
+      <JeevesForAirbnb />
       <div className="msg-tabs sub jr-switch">
         <button className={view === 'messages' ? 'on' : ''} onClick={() => setView('messages')}>✏️ Edit messages</button>
         <button className={view === 'journey' ? 'on' : ''} onClick={() => setView('journey')}>🗺 Guest journey</button>

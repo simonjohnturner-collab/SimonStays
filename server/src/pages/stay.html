@@ -307,7 +307,7 @@
   .eve-pts{ margin:8px 0 0; font-size:13px; color:#e5e7eb; line-height:1.4; }
   .eve-pts b{ color:#fff; }
   @media (max-width:760px){ .eve{ flex-direction:column; align-items:flex-start; gap:10px; } }
-  /* Ask Simon promo: the AI search, sold big */
+  /* Ask Todd promo: the AI search, sold big */
   .ai-promo{ margin:12px 0 4px; padding:22px 22px 20px; border-radius:18px; color:#fff; position:relative; overflow:hidden;
     background:radial-gradient(circle at 92% 8%,rgba(255,216,77,.35),transparent 42%),linear-gradient(135deg,#0f5a2a 0%,#1a7a3a 45%,#0e7c86 100%); box-shadow:0 10px 30px rgba(15,90,42,.25); }
   .ai-promo .ai-badge{ display:inline-block; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#3d2e00; background:#ffd84d; border-radius:999px; padding:4px 11px; }
@@ -421,7 +421,7 @@
   .badge.pending{ background:#fff7e6; color:#8a5a00; }
   .badge.cancelled{ background:#fdecec; color:#c0392b; }
   .trip-info{ background:#eef6f0; border:1px solid #cfe6d6; border-radius:10px; padding:8px 12px; margin-top:8px; font-size:13px; line-height:1.6; }
-  /* Ask Simon (AI Q&A on a stay) */
+  /* Ask Todd (AI Q&A on a stay) */
   .ask-box{ margin:14px 0 4px; border:1px solid #cfe6d6; background:#f3faf5; border-radius:14px; padding:12px 14px; }
   .ask-open{ display:flex; width:100%; align-items:center; gap:10px; text-align:left; background:transparent; color:var(--ink); padding:0; font-weight:400; }
   .ask-open:hover{ background:transparent; }
@@ -547,14 +547,24 @@
   .pw-wrap{ position:relative; display:block; width:100%; }
   .pw-wrap > input{ padding-right:40px; width:100%; }
   .pw-eye{ position:absolute; right:4px; top:50%; transform:translateY(-50%); background:none; border:0; padding:4px 6px; margin:0; width:auto; cursor:pointer; font-size:16px; line-height:1; box-shadow:none; }
-  /* ---- Simon search: the front-page AI concierge ---- */
+  /* ---- The agents' chats: Todd (sales) and Jeeves (concierge) ---- */
   .mode-tabs{ display:flex; gap:6px; margin:6px 0 10px; }
   .mode-tabs button{ background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:999px; padding:9px 16px; font-size:14px; font-weight:600; }
   .mode-tabs button.on{ background:var(--green); color:#fff; border-color:var(--green); }
   .mode-tabs .new{ font-size:10px; font-weight:800; background:#ffd84d; color:#5c4400; border-radius:999px; padding:1px 6px; margin-left:4px; vertical-align:2px; }
   .simon{ background:#fff; border:1px solid #cfe6d6; border-radius:18px; padding:14px; box-shadow:0 6px 24px rgba(26,122,58,.08); margin-bottom:14px; }
   .simon-head{ display:flex; align-items:center; gap:10px; margin-bottom:8px; }
-  .simon-av{ flex-shrink:0; width:40px; height:40px; border-radius:50%; background:linear-gradient(135deg,#1a7a3a,#2fa35a); color:#fff; display:flex; align-items:center; justify-content:center; font-size:20px; }
+  .simon-av{ flex-shrink:0; width:40px; height:40px; border-radius:50%; background:#ffe0c2; }
+  .simon-av img, .ask-av img{ width:100%; height:100%; display:block; border-radius:50%; }
+  .sb-row{ display:flex; gap:8px; align-items:flex-end; }
+  .sb-row > img{ flex-shrink:0; width:28px; height:28px; border-radius:50%; }
+  .agent-hi{ display:flex; gap:12px; align-items:flex-start; text-align:left; background:#f6faf7; border:1px solid #cfe6d6; border-radius:16px; padding:12px 14px; margin:12px 0; }
+  .agent-hi > img{ flex-shrink:0; width:56px; height:56px; border-radius:50%; }
+  .agent-hi div > b{ display:block; font-size:15px; } .agent-hi p{ margin:3px 0 0; font-size:14px; line-height:1.45; }
+  .agent-hi .ah-line{ color:var(--muted); font-style:italic; }
+  .agent-hi button{ width:auto; margin:9px 0 0; padding:8px 14px; border-radius:999px; font-size:14px; font-weight:700; }
+  .agent-pop{ position:fixed; left:16px; bottom:max(16px, env(safe-area-inset-bottom, 0px)); z-index:90; width:min(360px, calc(100vw - 32px)); margin:0; background:#fff; box-shadow:0 14px 40px rgba(0,0,0,.22); padding-right:38px; }
+  .agent-pop .ah-x{ position:absolute; top:6px; right:6px; margin:0; padding:4px 10px; background:transparent; color:var(--muted); border:0; box-shadow:none; font-size:18px; font-weight:400; }
   .simon-head b{ display:block; font-size:16px; } .simon-head span{ color:var(--muted); font-size:13px; }
   .simon-head .simon-reset{ margin-left:auto; background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:5px 10px; font-size:12px; font-weight:500; }
   .simon-thread{ display:flex; flex-direction:column; gap:10px; max-height:min(62vh,640px); overflow-y:auto; padding:4px 2px; scroll-behavior:smooth; }
@@ -659,10 +669,10 @@
     <div id="tsResults" class="grid" style="margin-top:10px"></div>
   </section>
   <div class="mode-tabs" id="modeTabs" hidden>
-    <button type="button" data-mode="simon">✨ Ask Simon<span class="new">NEW</span></button>
+    <button type="button" data-mode="simon"><img src="/agents/todd.svg" alt="" width="20" height="20" style="vertical-align:-4px;margin-right:5px">Ask Todd<span class="new">NEW</span></button>
     <button type="button" data-mode="classic">🔎 Traditional search</button>
   </div>
-  <section class="simon" id="simonFront" hidden aria-label="Ask Simon"></section>
+  <section class="simon" id="simonFront" hidden aria-label="Ask Todd"></section>
   <div class="search-bar">
     <div class="search">
       <div class="fld q"><label>Where to?</label><input id="q" placeholder="Search area, complex or address…" /></div>
@@ -712,8 +722,8 @@
   </section>
   <section class="ai-promo" id="aiPromo" hidden aria-labelledby="aiPromoTitle">
     <span class="ai-badge">✨ New · AI-powered</span>
-    <h2 id="aiPromoTitle">Just say what you want. Simon finds it.</h2>
-    <p>SimonStays runs on AI. Forget filters and endless scrolling: type it or say it in your own words, and Simon checks every listing’s live calendar, real prices, reviews and photos, then hands you the best options in seconds.</p>
+    <h2 id="aiPromoTitle">Just say what you want. Todd finds it.</h2>
+    <p>SimonStays runs on AI. Forget filters and endless scrolling: type it or say it in your own words, and Todd, our AI head of sales, checks every listing’s live calendar, real prices, reviews and photos, then hands you the best options in seconds.</p>
     <div class="ai-say"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg><span>“A 2-bedroom on the ground floor with backup power, 20 to 23 January, under R1 500 a night.”</span></div>
     <ul class="ai-pts">
       <li>🗣️ <b>Talk or type</b>, in plain words</li>
@@ -724,8 +734,8 @@
       <li>🙋 <b>Stumped?</b> Your host answers you personally</li>
     </ul>
     <div class="ai-btns">
-      <button type="button" class="ai-try" id="aiTry">✨ Try Ask Simon</button>
-      <button type="button" class="ai-talk" id="aiTalk"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>Talk to Simon</button>
+      <button type="button" class="ai-try" id="aiTry">✨ Try Ask Todd</button>
+      <button type="button" class="ai-talk" id="aiTalk"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>Talk to Todd</button>
     </div>
   </section>
   </div>
@@ -921,7 +931,7 @@
           (dep?'<div class="qrow"><span>Refundable breakage deposit'+(pl.legs.length>1?'s':'')+'</span><span>'+rand(dep)+'</span></div>':'')+
           '<div class="qrow qtot"><span>Total</span><span>'+rand(pl.totalCents)+'</span></div></div>'+
         (dep?('<div class="note" style="margin:8px 0">🔒 Breakage deposits are refunded after each checkout, subject to no damage.</div>'):'')+
-        '<h3 class="sec">Your details</h3>'+
+        '<div id="coTodd"></div><h3 class="sec">Your details</h3>'+
         '<div class="frm"><input id="gName" placeholder="Full name" /><div class="two"><input id="gEmail" type="email" placeholder="Email — we’ll send your invoices here" /><input id="gPhone" type="tel" autocomplete="tel" placeholder="WhatsApp number — we’ll send your confirmation here" /></div><input id="gGuests" type="number" min="1" placeholder="Number of guests" /><textarea id="gBiz" placeholder="Business / billing details for your invoice (optional) — company name, VAT no., address"></textarea><input id="gMsg" placeholder="Anything we should know? (optional)" />'+refInput()+'</div>'+
         '<h3 class="sec">How would you like to pay?</h3>'+
         '<div class="pay-opts">'+
@@ -947,6 +957,7 @@
       if(GUEST.email) overlay.querySelector('#gEmail').value=GUEST.email;
       if(GUEST.phone) overlay.querySelector('#gPhone').value=GUEST.phone;
     }
+    toddAtCheckout(overlay, pl.legs[0].unitId, 'these homes');
     overlay.querySelector('#confirmBtn').onclick=function(){ confirmPlan(overlay, pl); };
   }
 
@@ -992,9 +1003,10 @@
       '<div class="ref-badge">Booking reference<br><b>'+esc(d.ref)+'</b></div>'+
       '<p class="note" style="text-align:left">'+legs+'</p>'+
       (g.email?('<p class="note">📧 Your invoices have been emailed to <b>'+esc(g.email)+'</b>.</p>'):'')+
-      '<div class="todo" style="text-align:left">'+mNote+'</div>'+eftHtml+
+      '<div class="todo" style="text-align:left">'+mNote+'</div>'+eftHtml+jeevesHi(true)+
       '<button id="doneBtn" class="cta-btn">Done</button></div></div></div>';
     host.innerHTML=''; host.appendChild(overlay);
+    wireJeeves(overlay, g.email);
     overlay.querySelector('.x').onclick=overlay.querySelector('#doneBtn').onclick=function(){ host.innerHTML=''; load(); };
   }
 
@@ -1161,7 +1173,7 @@
       }
     }catch(e){ host.innerHTML=''; alert('Could not load this stay.'); }
   }
-  // ---- Ask Simon: AI answers about this stay; unknowns go to the host ----
+  // ---- Ask Todd: AI answers about this stay; unknowns go to the host ----
   function askSession(){
     var k='ss_ask_sid', v=null;
     try{ v=localStorage.getItem(k); }catch(e){}
@@ -1169,9 +1181,69 @@
     return v;
   }
 
-  // ---- Simon search: the front-page AI concierge (server: utils/simonSearch.js) ----
+  // ---- The AI team guests meet. Todd (sales) until they book, then Jeeves (butler).
+  // Faces: web/src/components/AgentFace.jsx, exported to /agents/<id>.svg.
+  var AGENTS={
+    todd:{ name:'Todd', role:'Head of Sales · AI', lines:[
+      'I don’t do pushy. I do “shall I book that before someone else does?”',
+      'I’ve never slept in any of our beds. I’m software. But I’ve read every review.',
+      'My whole personality is finding you a good shower and secure parking.',
+      'I once talked a guest into a longer stay. It was the pool that did it, but I took the credit.'] },
+    jeeves:{ name:'Jeeves', role:'Concierge & butler · AI', lines:[
+      'I never sleep, I never sit, and I have never once dropped a tray.',
+      'I am told I would look splendid in white gloves. Alas, I am software.',
+      'I have opinions on tea, but I keep them to myself unless asked.',
+      'Discretion is my middle name. My first name is also discreet.'] } };
+  // One line per visit, so they don't change their story mid-chat.
+  function agentLine(id){
+    var k='ss_line_'+id, n=null, L=AGENTS[id].lines;
+    try{ n=sessionStorage.getItem(k); }catch(e){}
+    if(n===null||!L[+n]){ n=Math.floor(Math.random()*L.length); try{ sessionStorage.setItem(k,n); }catch(e){} }
+    return L[+n];
+  }
+  function agentImg(id){ return '<img src="/agents/'+id+'.svg" alt="">'; }
+  // An introduction: face, name, who they are, their one-liner, and a way to start talking.
+  function agentHi(id, text, btn, btnId){
+    return '<div class="agent-hi">'+agentImg(id)+'<div><b>'+AGENTS[id].name+' <span class="muted small" style="font-weight:400">'+AGENTS[id].role+'</span></b><p>'+text+'</p><p class="ah-line">'+esc(agentLine(id))+'</p>'+(btn?'<button type="button" id="'+btnId+'">'+btn+'</button>':'')+'</div></div>';
+  }
+  // Once booked, Todd hands over to Jeeves. later: he's only on duty once the payment is in.
+  function jeevesHi(later){
+    if(!SIMON.on) return '';
+    return agentHi('jeeves','Todd has done his part, so allow me to introduce myself. I’m Jeeves, and I look after you from now until check-out, day and night: places to eat, things to do, an extra towel, or anything that isn’t working. '+(later?'As soon as your payment is confirmed, you’ll find me under <b>My trips</b>.':'You’ll find me under <b>My trips</b>.'), GUEST?'Say hello to Jeeves':'Create an account to chat to Jeeves','jvHi');
+  }
+  function wireJeeves(root, email){
+    var b=root.querySelector('#jvHi'); if(!b) return;
+    b.onclick=function(){ if(GUEST) openTrips(); else { AFTER_AUTH=openTrips; openAuth('register', email||undefined); } };
+  }
+  // Checkout: Todd is on hand for last questions, in the same conversation.
+  function toddAtCheckout(root, unitId, name){
+    var box=root.querySelector('#coTodd'); if(!box) return;
+    if(!SIMON.on){ box.remove(); return; }
+    box.innerHTML=agentHi('todd','Good choice, if I may say so. I’m Todd. Anything you want to check before you book?','Ask Todd a question','coToddGo');
+    box.querySelector('#coToddGo').onclick=function(){
+      box.innerHTML='<div class="simon" id="simonCo"></div>';
+      simonChat(box.querySelector('#simonCo'), { focus:{ unitId:unitId, name:name } });
+      var x=box.querySelector('textarea'); if(x) x.focus();
+    };
+  }
+  // Browsing without the chat open: Todd says hello once per visit.
+  function toddPop(){
+    var seen=null; try{ seen=sessionStorage.getItem('ss_todd_hi'); }catch(e){}
+    if(seen||!SIMON.on||simonLoad().length||!$('#simonFront').hidden||$('#detail').children.length||document.body.classList.contains('tab-on')||document.querySelector('.agent-pop')) return;
+    try{ sessionStorage.setItem('ss_todd_hi','1'); }catch(e){}
+    var t=document.createElement('div'); t.innerHTML=agentHi('todd','Hi, I’m Todd. Tell me your dates and what you’re after, and I’ll find you a place while you put the kettle on.','Chat to Todd','toddGo');
+    var pop=t.firstChild; pop.classList.add('agent-pop'); pop.setAttribute('role','complementary'); pop.setAttribute('aria-label','Todd says hello');
+    var x=document.createElement('button'); x.type='button'; x.className='ah-x'; x.setAttribute('aria-label','Close'); x.innerHTML='&times;'; x.onclick=function(){ pop.remove(); }; pop.appendChild(x);
+    document.body.appendChild(pop);
+    // It belongs to the search page: opening a stay or another tab puts it away.
+    var off=new MutationObserver(function(){ if($('#detail').children.length||document.body.classList.contains('tab-on')){ pop.remove(); off.disconnect(); } });
+    off.observe($('#detail'),{childList:true}); off.observe(document.body,{attributes:true,attributeFilter:['class']});
+    pop.querySelector('#toddGo').onclick=function(){ pop.remove(); SIMON.go(false); };
+  }
+
+  // ---- Todd's search chat on the front page (server: utils/simonSearch.js) ----
   // One conversation per browser tab (sessionStorage), shared by the front page and a
-  // stay's "Ask Simon" box. Guests can type, or tap 🎤 and talk (the browser's own
+  // stay's "Ask Todd" box. Guests can type, or tap 🎤 and talk (the browser's own
   // speech recognition), then press Go.
   var SIMON={ on:false, key:'ss_simon_thread', busy:false, poll:null, views:[] };
   function simonLoad(k){ try{ return JSON.parse(sessionStorage.getItem(k||SIMON.key)||'[]')||[]; }catch(e){ return []; } }
@@ -1204,29 +1276,30 @@
   // Mount the chat in root. opts.focus = { unitId, name } when opened from a stay.
   function simonChat(root, opts){
     opts=opts||{};
-    var K=opts.key||SIMON.key, C=opts.concierge||null;
+    var K=opts.key||SIMON.key, C=opts.concierge||null, WHO=C?'jeeves':'todd', NAME=AGENTS[WHO].name;
     var CHIPS=C?['Where can we eat tonight?','What is there to do nearby?','How far is the nearest pharmacy?','I need a ride']:opts.focus?['Is there backup power?','Is it safe at night?','What’s nearby?','Is there parking?']
       :['I’m looking for a 2-bedroom in Rosebank with backup water and power and secure parking, from 10 to 14 January'];
     var rec=null, listening=false, base='';
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     function draw(){
       var t=simonLoad(K);
-      var intro=C?('Hi'+(C.guest?' '+C.guest:'')+'! I’m Simon, your concierge for '+C.name+'. Ask me about the apartment, places to eat, things to do, or anything you need, and I’ll pass anything I can’t sort out to your host.'):opts.focus?('Hi! I’m Simon. Ask me anything about '+opts.focus.name+', or what else is free for your dates.')
-        :'Hi, I’m Simon 👋 Tell me what you’re after: dates, how many people, bedrooms, budget and must-haves like backup power or a ground floor. Type it, or tap the microphone and just say it.';
-      var bubbles='<div class="sb si">'+esc(intro)+'</div>'+t.map(function(m,mi){
+      var intro=C?('Good day'+(C.guest?', '+C.guest:'')+'. I’m Jeeves, your AI butler for '+C.name+'. '+agentLine('jeeves')+'\n\nPlaces to eat, things to do, or something you need in the apartment: just say the word. Anything I can’t arrange myself goes straight to your host. What may I do for you?'):opts.focus?('Hi, I’m Todd, SimonStays’ AI head of sales. '+agentLine('todd')+'\n\nWhat would you like to know about '+opts.focus.name+'? I can also check what else is free for your dates.')
+        :'Hi, I’m Todd 👋 SimonStays’ AI head of sales. '+agentLine('todd')+'\n\nSo, what are we after? Give me dates, how many people, your budget and any must-haves, like backup power or a ground floor. Type it, or tap the microphone and just say it.';
+      var FACE=agentImg(WHO);
+      var bubbles='<div class="sb-row">'+FACE+'<div class="sb si">'+esc(intro)+'</div></div>'+t.map(function(m,mi){
         if(m.role==='user') return '<div class="sb me">'+esc(m.text)+'</div>';
         var cls='sb si'+(m.host?' host':'');
         var shown=m.offer?String(m.text).replace(m.offer.link,'').replace(/\s*accept and pay here:?\s*$/i,''):m.text;
-        return '<div class="'+cls+'">'+(m.host?'<b>💬 Your host replied:</b>\n':'')+esc(shown)+
-          (m.offer&&/^https?:\/\//.test(m.offer.link)?'<a class="sm-offer" href="'+esc(m.offer.link)+'">✅ Accept offer'+(m.offer.cents?' · '+simonMoney(m.offer.cents):'')+'</a>':'')+(m.waiting?'\n<span class="note">⏳ Passed to your host. Their reply will appear here.</span>':'')+'</div>'+
+        return (m.host?'':'<div class="sb-row">'+FACE)+'<div class="'+cls+'">'+(m.host?'<b>💬 Your host replied:</b>\n':'')+esc(shown)+
+          (m.offer&&/^https?:\/\//.test(m.offer.link)?'<a class="sm-offer" href="'+esc(m.offer.link)+'">✅ Accept offer'+(m.offer.cents?' · '+simonMoney(m.offer.cents):'')+'</a>':'')+(m.waiting?'\n<span class="note">⏳ Passed to your host. Their reply will appear here.</span>':'')+'</div>'+(m.host?'':'</div>')+
           ((m.recs&&m.recs.length)?'<div class="sm-cards" data-m="'+mi+'">'+m.recs.map(simonCard).join('')+'</div>':'')+
           ((m.web&&m.web.length)?'<div class="sm-web"><div class="sm-web-k">'+(C?'📍 Suggestions nearby':'🌐 Found on the web · not SimonStays listings')+'</div>'+m.web.map(simonWebCard).join('')+'</div>':'');
-      }).join('')+(SIMON.busy?'<div class="sb si wait"><span class="dots"><span></span><span></span><span></span></span> '+(C?'Simon is on it…':'Simon is checking the calendars…')+'</div>':'');
+      }).join('')+(SIMON.busy?'<div class="sb-row">'+FACE+'<div class="sb si wait"><span class="dots"><span></span><span></span><span></span></span> '+(C?'Jeeves is seeing to it…':'Todd is checking the calendars…')+'</div></div>':'');
       var keep=root.querySelector('#'+root.id+'Txt'), typed=keep?keep.value:'';
-      root.innerHTML=(opts.focus?'':'<div class="simon-head"><span class="simon-av">✨</span><div><b>'+(C?'Your concierge':'Ask Simon')+'</b><span>'+(C?esc(C.name)+' · restaurants, activities, rides and help with your stay.':'Your SimonStays concierge. Simon checks live availability and prices.')+'</span></div>'+(t.length?'<button type="button" class="simon-reset">Start over</button>':'')+'</div>')+
+      root.innerHTML=(opts.focus?'':'<div class="simon-head"><span class="simon-av">'+FACE+'</span><div><b>'+NAME+'</b><span>'+(C?'Your AI concierge &amp; butler · '+esc(C.name):'AI head of sales · checks live availability and prices')+'</span></div>'+(t.length?'<button type="button" class="simon-reset">Start over</button>':'')+'</div>')+
         '<div class="simon-thread">'+bubbles+'</div>'+
         (t.length?'':'<div class="simon-chips">'+CHIPS.map(function(c){ return '<button type="button" data-q="'+esc(c)+'">'+esc(c)+'</button>'; }).join('')+'</div>')+
-        '<div class="simon-input"><textarea id="'+root.id+'Txt" rows="1" maxlength="1500" placeholder="'+(opts.focus?'Ask about this stay…':'Tell Simon what you need…')+'"></textarea>'+
+        '<div class="simon-input"><textarea id="'+root.id+'Txt" rows="1" maxlength="1500" placeholder="'+(opts.focus?'Ask about this stay…':(C?'Ask Jeeves for anything…':'Tell Todd what you need…'))+'"></textarea>'+
         '<button type="button" class="simon-mic'+(listening?' on':'')+'" aria-label="Talk instead of typing" title="Talk instead of typing">'+(listening?STOP_SVG:MIC_SVG)+'</button>'+
         '<button type="button" class="simon-go"'+(SIMON.busy?' disabled':'')+' aria-label="Go" title="Go"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor"/></svg></button></div>'+
         '<div class="simon-note"></div>';
@@ -1278,8 +1351,8 @@
         var r=await fetch(API+(C?'/public/ask/concierge':'/public/ask/simon'),{ method:'POST', headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
           body:JSON.stringify({ bookingId:C?C.bookingId:undefined, message:text, history:history, sessionId:askSession(), focusUnitId:opts.focus?opts.focus.unitId:null, lang:(window.SS_LANG&&window.SS_LANG())||null }) });
         var d=await r.json().catch(function(){ return {}; });
-        if(r.ok) reply=d; else err=d.message||'Simon couldn’t answer just now. Please try again.';
-      }catch(e){ err='Simon couldn’t answer just now. Check your connection and try again.'; }
+        if(r.ok) reply=d; else err=d.message||NAME+' couldn’t answer just now. Please try again.';
+      }catch(e){ err=NAME+' couldn’t answer just now. Check your connection and try again.'; }
       SIMON.busy=false;
       t=simonLoad(K);
       if(reply){ t.push({ role:'assistant', text:reply.message, recs:reply.recommendations||[], web:reply.webPlaces||[], waiting:reply.waiting||null }); simonSave(t,K); }
@@ -1293,7 +1366,7 @@
     simonPoll();
     return { draw:draw };
   }
-  // The host's replies to questions Simon passed on.
+  // The host's replies to questions Todd passed on.
   function simonPoll(){
     if(SIMON.poll) return;
     if(!simonLoad().some(function(m){ return m.waiting; })) return;
@@ -1312,7 +1385,7 @@
       }catch(e){}
     }, 25000);
   }
-  // Front page: the Ask Simon / Search toggle.
+  // Front page: the Ask Todd / Search toggle.
   function simonMode(mode){
     var simonOn=mode==='simon'&&SIMON.on;
     $('#simonFront').hidden=!simonOn;
@@ -1320,6 +1393,7 @@
     document.querySelectorAll('#modeTabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-mode')===(simonOn?'simon':'classic')); });
     try{ localStorage.setItem('ss_search_mode', simonOn?'simon':'classic'); }catch(e){}
     if(simonOn&&!$('#simonFront').firstChild) simonChat($('#simonFront'));
+    if(!simonOn) setTimeout(toddPop,4000);
   }
   SIMON.ready=fetch(API+'/public/ask/simon/status').then(function(r){ return r.json(); }).then(function(d){
     SIMON.on=!!(d&&d.enabled);
@@ -1334,18 +1408,19 @@
       $('#modeTabs').scrollIntoView({behavior:'smooth',block:'start'});
       if(!talk&&!window.matchMedia('(pointer:coarse)').matches){ var x=$('#simonFrontTxt'); if(x) setTimeout(function(){ x.focus({preventScroll:true}); },400); }
     };
+    SIMON.go=goSimon;
     $('#aiTry').onclick=function(){ goSimon(false); };
     $('#aiTalk').onclick=function(){ goSimon(true); };
     document.querySelectorAll('#modeTabs button').forEach(function(b){ b.onclick=function(){ simonMode(b.getAttribute('data-mode')); if(b.getAttribute('data-mode')==='simon'){ var x=$('#simonFrontTxt'); if(x&&!window.matchMedia('(pointer:coarse)').matches) x.focus(); } }; });
     var saved=null; try{ saved=localStorage.getItem('ss_search_mode'); }catch(e){}
     simonMode(saved==='classic'?'classic':'simon');
   }).catch(function(){});
-  // A stay's page: "Ask Simon about this stay" opens the same chat, focused on it.
+  // A stay's page: "Ask Todd about this stay" opens the same chat, focused on it.
   function renderAskSimon(box, p, u){
     if(!box) return;
     if(!SIMON.on){ if(SIMON.ready&&!SIMON.checked){ SIMON.checked=true; SIMON.ready.then(function(){ if(box.isConnected) renderAskSimon(box,p,u); }); return; } box.remove(); return; }
     var name=p.name+(u&&u.name&&u.name!==p.name?(' · Unit '+u.name):'');
-    box.innerHTML='<button type="button" class="ask-simon-link"><span class="ask-av">💬</span><span><b>Ask Simon about this stay</b><span class="sub" style="display:block;color:var(--muted);font-size:13px">Backup power, parking, safety, what’s nearby… Type, or tap the microphone to talk.</span></span></button>';
+    box.innerHTML='<button type="button" class="ask-simon-link"><span class="ask-av">'+agentImg('todd')+'</span><span><b>Ask Todd about this stay</b><span style="display:block;font-size:13.5px;margin:2px 0">“'+esc(agentLine('todd'))+'”</span><span class="sub" style="display:block;color:var(--muted);font-size:13px">Backup power, parking, safety, what’s nearby… Type, or tap the microphone to talk.</span></span></button>';
     box.querySelector('button').onclick=function(){
       box.innerHTML='<div class="simon" id="simonStay"></div>';
       simonChat(box.querySelector('#simonStay'), { focus:{ unitId:u&&u.id, name:name } });
@@ -1407,7 +1482,7 @@
       '</div>';
 
     var about=(u.description?('<div class="desc">'+esc(u.description)+'</div>'):'')+amenHtml+complexBlock;
-    if(!about) about='<p class="note">The host hasn’t added a description yet. Ask Simon below if you have a question.</p>';
+    if(!about) about='<p class="note">The host hasn’t added a description yet. Ask Todd below if you have a question.</p>';
 
     var reviews=(pr&&pr.count)?('<div class="ratings"><h3>★ '+pr.average.toFixed(1)+' · '+pr.count+(pr.count===1?' review':' reviews')+'</h3>'+
       (pr.airbnbCount?'<div class="rating-src">Includes '+pr.airbnbCount+' from Airbnb</div>':'')+
@@ -1749,7 +1824,7 @@
         '<div class="qbox" style="margin-top:10px">'+breakdownLines(q)+'<div class="qrow qtot"><span>Total</span><span>'+totalHtml(q)+'</span></div></div>'+
         (q.depositCents?('<div class="note" style="margin:8px 0">🔒 The '+rand(q.depositCents)+' breakage deposit is refunded after checkout, subject to no damage.</div>'):'')+
         welcomeNote(q)+
-        '<h3 class="sec">Your details</h3>'+
+        '<div id="coTodd"></div><h3 class="sec">Your details</h3>'+
         '<div class="frm"><input id="gName" placeholder="Full name" /><div class="two"><input id="gEmail" type="email" placeholder="Email — we’ll send your invoice here" /><input id="gPhone" type="tel" autocomplete="tel" placeholder="WhatsApp number — we’ll send your confirmation here" /></div><input id="gGuests" type="number" min="1" placeholder="Number of guests" /><textarea id="gBiz" placeholder="Business / billing details for your invoice (optional) — company name, VAT no., address"></textarea><input id="gMsg" placeholder="Anything we should know? (optional)" />'+refInput()+'</div>'+
         '<h3 class="sec">How would you like to pay?</h3>'+
         '<div class="pay-opts">'+
@@ -1793,6 +1868,7 @@
       if(GUEST.email) overlay.querySelector('#gEmail').value=GUEST.email;
       if(GUEST.phone) overlay.querySelector('#gPhone').value=GUEST.phone;
     }
+    toddAtCheckout(overlay, u.id, p.name+(u.name&&u.name!==p.name?(' · Unit '+u.name):''));
     overlay.querySelector('#confirmBtn').onclick=function(){ confirmBooking(overlay); };
     // Confirmed their email from here: reopen this screen with the 5% taken off.
     bindWelcome(overlay, openCheckout);
@@ -1850,13 +1926,13 @@
       (g.email?('<p class="note">📧 An invoice has been emailed to <b>'+esc(g.email)+'</b>.</p>'):'')+
       '<div class="todo" style="text-align:left">'+mNote+'</div>'+
       eftHtml+
-      
-      acctCta+
+      jeevesHi(true)+acctCta+
       '<div class="frm" style="text-align:left;margin-top:10px"><label class="muted small">Need to change the billing details on your invoice? Edit &amp; re-download below.</label><textarea id="billTo" placeholder="e.g. Company name, VAT no., postal address">'+esc(g.billing||'')+'</textarea></div>'+
       '<div style="display:flex;gap:8px;margin-top:12px"><button id="invBtn" class="ghost" style="flex:1;background:#eef1f4;color:var(--ink)">🧾 Download invoice</button><button id="doneBtn" class="cta-btn" style="flex:1;margin:0">Done</button></div>'+
       '</div></div></div>';
     host.innerHTML=''; host.appendChild(overlay);
     overlay.querySelector('.x').onclick=overlay.querySelector('#doneBtn').onclick=function(){ host.innerHTML=''; load(); };
+    wireJeeves(overlay, g.email);
     overlay.querySelector('#invBtn').onclick=function(){ openInvoice(pd, ref, overlay.querySelector('#billTo').value||''); };
     var cta=overlay.querySelector('#ctaSignup'); if(cta) cta.onclick=function(){ openAuth('register', g.email); };
   }
@@ -1965,7 +2041,7 @@
     var dot=$('#msgDot'); if(dot){ dot.hidden=!(GUEST&&UNREAD); dot.textContent=UNREAD||''; }
   }
 
-  // ---- The three main tabs: New stay (search, Simon) · My trips · Messages.
+  // ---- The three main tabs: New stay (search, Todd) · My trips · Messages.
   // Trips and Messages are pages in #tabPage, not pop-ups.
   function markTab(name){ document.querySelectorAll('#mainTabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tab')===name); }); }
   function tabPage(name, html){
@@ -2207,9 +2283,8 @@
       var list=tab==='upcoming'?up:prev;
       var cards=list.length?list.map(function(t){ return tripCard(t); }).join(''):
         ('<div class="empty">'+(tab==='upcoming'?'No upcoming trips yet. When you book a stay it’ll appear here.':'No previous trips yet.')+'</div>');
-      // On a stay now (or arriving tomorrow): the concierge, above the trips.
-      var tmr=new Date(Date.now()+864e5+2*3600e3).toISOString().slice(0,10);
-      var cur=tab==='upcoming'?up.filter(function(t){ return t.status==='confirmed'&&!t.dayUse&&t.checkIn<=tmr&&t.checkOut>=todayISO; })[0]:null;
+      // Jeeves looks after the current or next confirmed stay, from booking to check-out.
+      var cur=tab==='upcoming'?up.filter(function(t){ return t.status==='confirmed'&&!t.dayUse&&t.checkOut>=todayISO; })[0]:null;
       var conc=cur&&SIMON.on?'<div class="conc-box"><div class="simon" id="concChat"></div></div>':'';
       body.innerHTML='<div class="tabs"><button class="'+(tab==='upcoming'?'on':'')+'" data-t="upcoming">Upcoming ('+up.length+')</button><button class="'+(tab==='previous'?'on':'')+'" data-t="previous">Previous ('+prev.length+')</button></div>'+conc+cards;
       if(conc) simonChat(body.querySelector('#concChat'), { key:'ss_conc_'+cur.id, concierge:{ bookingId:cur.id, name:(cur.propertyName||'your stay')+(cur.unitName?' · Unit '+cur.unitName:''), guest:GUEST&&GUEST.name?String(GUEST.name).split(' ')[0]:'' } });
@@ -2286,8 +2361,9 @@
       if(window.ssTrack) ssTrack('booked',{label:s.ref||null});
       body.innerHTML='<div class="done"><div class="big">✅</div><h3>Payment received — you’re booked!</h3>'+summary(s)+
         (s.amountOwingCents?'<p class="note">Balance of <b>'+rand(s.amountOwingCents)+'</b> is due at least 3 days before check-in — you can pay it from <b>My trips</b>.</p>':'')+
-        '<p class="note">'+(s.guestEmail?'Your invoice was emailed to <b>'+esc(s.guestEmail)+'</b>. ':'')+(GUEST?'Find this trip under <b>My trips</b>.':'Create an account with the same email to see this trip and message your host.')+'</p>'+
+        '<p class="note">'+(s.guestEmail?'Your invoice was emailed to <b>'+esc(s.guestEmail)+'</b>. ':'')+(GUEST?'Find this trip under <b>My trips</b>.':'Create an account with the same email to see this trip and message your host.')+'</p>'+jeevesHi(false)+
         '<button id="payDone" class="cta-btn">Done</button></div>';
+      wireJeeves(overlay, s.guestEmail);
       overlay.querySelector('#payDone').onclick=function(){ host.innerHTML=''; if(GUEST) openTrips(); };
     } else {
       head.textContent='Payment received?';
@@ -2522,7 +2598,7 @@
       return '<div class="trip"><div class="trip-thumb" style="'+dcov+'"></div><div class="trip-body">'+
         '<div class="trip-nm">'+esc(t.propertyName||'Stay')+(t.unitName?(' · Unit '+esc(t.unitName)):'')+' <span class="badge pending">🧪 test trip</span></div>'+
         '<div class="trip-row"><span>📅 '+esc(t.checkIn)+' → '+esc(t.checkOut)+'</span><span>3 nights</span></div>'+
-        '<div class="trip-info" style="background:#fff7e6;border-color:#f0d9a8;color:#8a5a00">Only you can see this, because you’re a host. There’s no booking behind it: nothing is blocked, charged or sent. Use the concierge above to see how it works for a guest on a stay.</div>'+
+        '<div class="trip-info" style="background:#fff7e6;border-color:#f0d9a8;color:#8a5a00">Only you can see this, because you’re a host. There’s no booking behind it: nothing is blocked, charged or sent. Chat to Jeeves above to see how he works for a guest on a stay.</div>'+
         '</div></div>';
     }
     var cover=t.coverPhotoId?('background-image:url('+API+'/photos/'+t.coverPhotoId+'?w=640)'):'';
@@ -2596,7 +2672,7 @@
 
     // Step 1 (signed out, or no trips on the account): find the stay by name.
     function drawFind(msg){
-      body.innerHTML='<p class="gb-intro">Welcome to SimonStays! Please help us by capturing your details so that we have them on record for your upcoming stay.</p>'+
+      body.innerHTML=agentHi('jeeves','Welcome to SimonStays! I’m Jeeves, and I look after our guests from arrival to check-out. Please find your stay and fill in your details below. Then you can ask me for anything, at any hour.')+
         '<div class="frm"><div class="two"><input id="gbFirst" placeholder="First name" autocomplete="given-name" value="'+esc(S.who.firstName)+'"><input id="gbSur" placeholder="Surname" autocomplete="family-name" value="'+esc(S.who.surname)+'"></div>'+
         '<input id="gbCode" placeholder="Booking code (if we can’t find your name), e.g. HM23XFDBYQ" autocapitalize="characters" value="'+esc(S.code||'')+'"></div>'+
         (msg||'')+'<div id="gbList"></div>'+
@@ -2799,7 +2875,8 @@
         (d.chargeCents&&d.payMethod==='airbnb'?'<p class="note">We’ll send you a payment request for <b>'+rand(d.chargeCents)+'</b> through Airbnb. Thank you!</p>':'')+
         (d.chargeCents&&d.payMethod==='eft'?eftBox(d):'')+
         (d.token?'<p class="note">Your SimonStays account is ready. We’ve emailed you a link to confirm your address.</p>':'')+
-        (d.verified?'<button class="cta-btn" id="gbTrips">See my trip</button>':'<p class="note">Your host will add this stay to your account shortly.</p>')+
+        (SIMON.on?agentHi('jeeves', d.verified?'Thank you, that is most helpful. I’m at your service from now until check-out: where to eat, what to do, or something you need in the apartment.':'Thank you, that is most helpful. As soon as this stay is on your account, you’ll find me under <b>My trips</b>.'):'')+
+        (d.verified?'<button class="cta-btn" id="gbTrips">'+(SIMON.on?'Chat to Jeeves in My trips':'See my trip')+'</button>':'<p class="note">Your host will add this stay to your account shortly.</p>')+
         '<button class="cta-btn gb-close" id="gbClose">Close</button>'+
         '</div>';
       var t=body.querySelector('#gbTrips'); if(t) t.onclick=openTrips;
@@ -2971,7 +3048,7 @@
     else if((m=/^\/stays\/([^/]+)(?:\/([^/]+))?$/.exec(path))) openUnit({ propertyId:decodeURIComponent(m[1]), unitId:m[2]?decodeURIComponent(m[2]):null });
     else if(path==='/trips'||/^\/trips\//.test(path)) openTrips();
     else if(path==='/messages') openInbox();
-    else if(path==='/guestbook') openGuestbook(new URLSearchParams(location.search).get('stay'));
+    else if(path==='/guestbook'||path==='/jeeves') openGuestbook(new URLSearchParams(location.search).get('stay'));
     else $('#detail').innerHTML='';
   }
   window.addEventListener('popstate', routeFromPath);

@@ -149,6 +149,8 @@
   .fu button { font:inherit; font-weight:700; padding:8px 12px; color:#fff; background:#1a7a3a; border:0; border-radius:10px; }
   .fu .fu-a { color:#14622f; font-weight:600; }
   .ask-btn { position:fixed; right:12px; bottom:14px; z-index:50; padding:9px 14px; font:inherit; font-weight:700; color:#14622f; background:#fff; border:1px solid #cfe0d4; border-radius:999px; box-shadow:0 3px 10px rgba(0,0,0,.12); cursor:pointer; }
+  .ask-btn { display:flex; align-items:center; gap:7px; padding:5px 14px 5px 6px; } .ask-btn.hidden { display:none; } .ask-btn img { width:30px; height:30px; border-radius:50%; }
+  .jx-hi { display:flex; gap:11px; align-items:center; margin:0 0 10px; } .jx-hi img { flex-shrink:0; width:52px; height:52px; border-radius:50%; } .jx-hi p { margin:2px 0 0; font-size:14px; line-height:1.4; }
   .ask-box { position:fixed; left:12px; right:12px; bottom:64px; z-index:60; max-width:480px; background:#fff; border:1px solid #d9e6dc; border-radius:14px; box-shadow:0 8px 24px rgba(0,0,0,.18); padding:12px; display:flex; flex-direction:column; gap:8px; }
   .ask-box textarea { font:inherit; font-size:15px; padding:9px 10px; border:1px solid #d6dbd8; border-radius:10px; }
   .ask-box .ask-a { background:#f4f8f5; border-radius:10px; padding:9px 10px; white-space:pre-wrap; }
@@ -1244,9 +1246,9 @@ body.vw-on{padding-bottom:300px}
 
 
 
-<button id="ask-btn" class="ask-btn hidden" type="button">❓ Ask</button>
+<button id="ask-btn" class="ask-btn hidden" type="button"><img src="/agents/clement.svg" alt=""> Ask Clement</button>
 <div id="ask-box" class="ask-box hidden" role="dialog" aria-label="Ask a question">
-  <b>Ask a question</b>
+  <b>Ask Clement a question</b>
   <textarea id="ask-q" rows="2" maxlength="1500" placeholder="Type your question…"></textarea>
   <div id="ask-a" class="ask-a hidden"></div>
   <div class="ask-row"><button type="button" id="ask-close">Close</button><button type="button" class="go" id="ask-send">Send</button></div>
@@ -1355,6 +1357,12 @@ body.vw-on{padding-bottom:300px}
   }
   function drawExtra() {
     box.innerHTML = ''; box.classList.remove('hidden');
+    // Clement introduces himself (translated with the rest of the page).
+    var hi = el('div', 'jx-hi'), hiImg = el('img'), hiTx = el('div'); hiImg.src = '/agents/clement.svg'; hiImg.alt = '';
+    hiTx.appendChild(el('b', null, 'Hello, I’m Clement'));
+    hiTx.appendChild(el('p', null, 'I’m the AI helper for cleaning at SimonStays. I have never met a crumb I couldn’t find, but I can’t hold a mop, so I’m glad you’re here.'));
+    if (JOB_CTX.job.arrivedAt) hiTx.appendChild(el('p', null, 'Stuck? Tap “Ask Clement” any time.'));
+    hi.appendChild(hiImg); hi.appendChild(hiTx); box.appendChild(hi);
     // Language
     var lr = el('div', 'jx-row'); lr.appendChild(el('b', null, '🌐 Language'));
     var sel = el('select', 'jx-lang');

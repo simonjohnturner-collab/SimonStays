@@ -68,7 +68,7 @@ export default function Main() {
   const [groups, setGroups] = useState([]);
   const [cleaners, setCleaners] = useState([]);
   const [switching, setSwitching] = useState(false);
-  const [teachCount, setTeachCount] = useState(0); // Ask Simon questions waiting for an answer
+  const [teachCount, setTeachCount] = useState(0); // Todd's and Jeeves's questions waiting for an answer
   const loadTeachCount = useCallback(() => {
     api.teachCount().then((r) => setTeachCount(r.count)).catch(() => {});
   }, []);

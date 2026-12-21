@@ -1,4 +1,4 @@
-// "Teach Simon" — the host side of Ask Simon: answer the questions Simon couldn't,
+// Teaching Todd and Jeeves — the host side of the guest chats: answer the questions they couldn't,
 // correct ones it got wrong, and manage everything Simon knows.
 const express = require('express');
 const prisma = require('../lib/prisma');
@@ -21,7 +21,7 @@ router.get('/count', async (req, res, next) => {
   catch (e) { next(e); }
 });
 
-// GET /teach/status — is Simon switched on (API key present)?
+// GET /teach/status — are the agents switched on (API key present)?
 router.get('/status', (req, res) => res.json({ enabled: askSimon.enabled(), model: askSimon.MODEL }));
 
 // GET /teach/questions?status=needs_answer|answered|taught — newest first.
@@ -41,7 +41,7 @@ router.get('/questions', async (req, res, next) => {
       questions: qs.map((q) => ({
         id: q.id, question: q.question, answer: q.answer, hostAnswer: q.hostAnswer, status: q.status,
         propertyId: q.propertyId, propertyName: q.property ? q.property.name : (q.source === 'search' ? 'Front-page search' : null),
-        fromSearch: q.source === 'search', contact: q.contact || null, discount: q.kind === 'discount',
+        fromSearch: q.source === 'search', agent: require('../utils/agents').agentOf(q), contact: q.contact || null, discount: q.kind === 'discount',
         unitId: q.unitId || null, checkIn: q.checkIn || null, checkOut: q.checkOut || null, offered: q.offered || null, quotedCents: q.quotedCents ?? null, offerCents: q.offerCents ?? null,
         guest: q.guestAccountId && byId[q.guestAccountId] ? (byId[q.guestAccountId].name || byId[q.guestAccountId].email) : null,
         hasBooking: !!q.bookingId, createdAt: q.createdAt, answeredAt: q.answeredAt,

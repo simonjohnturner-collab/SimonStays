@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 
-// Teach Simon — the host side of the "Ask Simon" AI on the shopfront.
-//   Waiting      — questions Simon couldn't answer; your answer is saved, sent to the guest,
-//                  and Simon re-tries the other waiting questions with what it just learned
-//   Answered     — what Simon told guests; correct anything it got wrong
-//   What Simon knows — every saved answer, per property or for all properties
+// Teaching Todd (sales, on the shopfront) and Jeeves (concierge, during a trip): the host's side.
+//   Waiting      — questions they couldn't answer; your answer is saved, sent to the guest,
+//                  and Todd re-tries the other waiting questions with what it just learned
+//   Answered     — what they told guests; correct anything it got wrong
+//   What they know — every saved answer, per property or for all properties
 export default function TeachSimon({ properties = [], onCountChange }) {
   const [view, setView] = useState('waiting');
   const [status, setStatus] = useState(null);
@@ -17,16 +17,16 @@ export default function TeachSimon({ properties = [], onCountChange }) {
   return (
     <div className="gb-wrap">
       <p className="muted small">
-        Guests ask <b>Simon</b> questions on each stay’s page. Simon answers from your listing details and everything you teach it here.
-        When it doesn’t know, the question waits here for you — answer once, and Simon knows it from then on.
+        <b>Todd</b> sells your stays on the website, and <b>Jeeves</b> looks after guests once they’ve booked. Both answer from your listing details and everything you teach them here.
+        When they don’t know, the question waits here for you. Answer once, and they both know it from then on.
       </p>
       {status && !status.enabled && (
-        <div className="msg-warn" style={{ margin: '0 0 12px' }}>Simon is switched off on this server (no ANTHROPIC_API_KEY), so every question comes straight to you.</div>
+        <div className="msg-warn" style={{ margin: '0 0 12px' }}>Todd and Jeeves are switched off on this server (no ANTHROPIC_API_KEY), so every question comes straight to you.</div>
       )}
       <div className="msg-tabs sub">
         <button className={view === 'waiting' ? 'on' : ''} onClick={() => setView('waiting')}>❓ Waiting{count ? ` (${count})` : ''}</button>
-        <button className={view === 'answered' ? 'on' : ''} onClick={() => setView('answered')}>✅ Answered by Simon</button>
-        <button className={view === 'knowledge' ? 'on' : ''} onClick={() => setView('knowledge')}>🧠 What Simon knows</button>
+        <button className={view === 'answered' ? 'on' : ''} onClick={() => setView('answered')}>✅ Answered</button>
+        <button className={view === 'knowledge' ? 'on' : ''} onClick={() => setView('knowledge')}>🧠 What they know</button>
       </div>
       {view === 'knowledge'
         ? <Knowledge properties={properties} />
@@ -46,7 +46,7 @@ function Questions({ status, onChanged }) {
   const load = () => api.teachQuestions(status).then((r) => setRows(r.questions)).catch((e) => setMsg(e.message));
   useEffect(() => {
     load();
-    // Simon re-tries waiting questions in the background after you teach it — pick those up.
+    // Todd re-tries waiting questions in the background after you teach it — pick those up.
     const t = setInterval(load, 20000);
     return () => clearInterval(t);
     // eslint-disable-next-line
@@ -59,8 +59,8 @@ function Questions({ status, onChanged }) {
     try {
       const r = await api.teachAnswer(q.id, { answer: d.answer, scope: d.scope || 'property' });
       setMsg(q.discount
-        ? (r.delivered ? 'Sent to the guest. Simon hasn’t learnt it as a rule.' : 'Sent: the guest will see it in their Simon chat. Simon hasn’t learnt it as a rule.')
-        : r.delivered ? 'Saved — Simon knows this now, and the guest has been messaged.' : 'Saved — Simon knows this now. The guest will see it next time they open Ask Simon.');
+        ? (r.delivered ? 'Sent to the guest. It hasn’t been learnt as a rule.' : 'Sent: the guest will see it in their chat. It hasn’t been learnt as a rule.')
+        : r.delivered ? 'Saved. Todd and Jeeves know this now, and the guest has been messaged.' : 'Saved. Todd and Jeeves know this now. The guest will see it next time they open the chat.');
       setDrafts((x) => ({ ...x, [q.id]: undefined }));
       await load(); onChanged();
     } catch (e) { setMsg((e.data && e.data.message) || e.message); }
@@ -72,7 +72,7 @@ function Questions({ status, onChanged }) {
     if (!(cents > 0)) return setMsg('Type your price for the stay in Rands.');
     try {
       const r = await api.teachOffer(q.id, { totalCents: cents, note: d.answer || '' });
-      setMsg(r.delivered ? 'Offer sent: the guest can accept and pay it for the next 48 hours (also emailed to them).' : 'Offer sent: it shows in the guest’s Simon chat with an Accept button, for 48 hours.');
+      setMsg(r.delivered ? 'Offer sent: the guest can accept and pay it for the next 48 hours (also emailed to them).' : 'Offer sent: it shows in the guest’s chat with Todd, with an Accept button, for 48 hours.');
       setDrafts((x) => ({ ...x, [q.id]: undefined }));
       await load(); onChanged();
     } catch (e) { setMsg((e.data && e.data.message) || e.message); }
@@ -85,19 +85,19 @@ function Questions({ status, onChanged }) {
   return (
     <>
       {msg && <p className="small"><b>{msg}</b></p>}
-      {rows.length === 0 && <p className="muted small">{waiting ? 'Nothing waiting — Simon has answered everything so far. 🎉' : 'Simon hasn’t answered any questions yet.'}</p>}
+      {rows.length === 0 && <p className="muted small">{waiting ? 'Nothing waiting. Todd and Jeeves have answered everything so far. 🎉' : 'No questions answered yet.'}</p>}
       {rows.map((q) => {
         const d = drafts[q.id] || {};
         const open = waiting || d.open;
         return (
           <section key={q.id} className="sp-card">
-            <div className="muted small">{q.propertyName} · {fmtWhen(q.createdAt)}{q.guest ? ` · ${q.guest}` : ' · visitor'}{q.contact ? ` · 📇 ${q.contact}` : ''}</div>
+            <div className="muted small">{q.propertyName} · {fmtWhen(q.createdAt)}{q.guest ? ` · ${q.guest}` : ' · visitor'} · asked {q.agent || 'Todd'}{q.contact ? ` · 📇 ${q.contact}` : ''}</div>
             <div className="teach-q">“{q.question}”</div>
-            {!waiting && <div className="msg-preview small"><b>Simon:</b> {q.answer}</div>}
+            {!waiting && <div className="msg-preview small"><b>{q.agent || 'Todd'}:</b> {q.answer}</div>}
             {open ? (
               <>
                 <textarea className="msg-tpl-body" rows={3} autoFocus={!waiting}
-                  placeholder={q.discount ? 'Your reply to this guest: yes, no, or a counter-offer' : waiting ? 'Your answer — Simon will use it for every guest from now on' : 'The correct answer'}
+                  placeholder={q.discount ? 'Your reply to this guest: yes, no, or a counter-offer' : waiting ? 'Your answer: Todd and Jeeves will use it for every guest from now on' : 'The correct answer'}
                   value={d.answer || ''} onChange={(e) => setDraft(q.id, { answer: e.target.value })} />
                 <div className="msg-send-row">
                   {q.discount ? <span className="muted small">💸 Price offer</span> : (
@@ -109,10 +109,10 @@ function Questions({ status, onChanged }) {
                     {waiting
                       ? <button className="secondary" onClick={() => dismiss(q)} title="Spam or not worth answering">Dismiss</button>
                       : <button className="secondary" onClick={() => setDraft(q.id, { open: false })}>Cancel</button>}{' '}
-                    <button disabled={!(d.answer || '').trim()} onClick={() => teach(q)}>{q.discount ? '✉️ Reply to guest' : '🧠 Teach Simon'}</button>
+                    <button disabled={!(d.answer || '').trim()} onClick={() => teach(q)}>{q.discount ? '✉️ Reply to guest' : '🧠 Teach them'}</button>
                   </span>
                 </div>
-                {q.discount && <p className="muted small">A discount request. Your reply goes to this guest only; Simon won’t learn it or offer it to anyone else.</p>}
+                {q.discount && <p className="muted small">A discount request. Your reply goes to this guest only; Todd won’t learn it or offer it to anyone else.</p>}
                 {q.discount && q.unitId && q.checkIn && q.checkOut && (
                   <div className="msg-send-row" style={{ marginTop: 6 }}>
                     <span className="small">
@@ -126,7 +126,7 @@ function Questions({ status, onChanged }) {
                   </div>
                 )}
                 {q.discount && q.unitId && q.checkIn && <p className="muted small">Your price is for the stay ({q.checkIn} to {q.checkOut}), before the refundable deposit. The guest gets an Accept button to pay it by card or EFT within 48 hours; your message above (optional) goes with it. Nothing is blocked until they pay.</p>}
-                {q.fromSearch && <p className="muted small">Asked in the front-page Simon search. Your answer shows in their chat{q.contact && q.contact.includes('@') ? ' and is emailed to them' : q.contact ? '; they left a number, so you can also WhatsApp them' : ''}.</p>}
+                {q.fromSearch && <p className="muted small">Asked in the front-page chat with Todd. Your answer shows in their chat{q.contact && q.contact.includes('@') ? ' and is emailed to them' : q.contact ? '; they left a number, so you can also WhatsApp them' : ''}.</p>}
                 {q.hasBooking && <p className="muted small">This guest has a booking — your answer is also sent to their messages.</p>}
               </>
             ) : (
@@ -161,7 +161,7 @@ function Knowledge({ properties }) {
     catch (e) { setMsg((e.data && e.data.message) || e.message); }
   }
   async function remove(r) {
-    if (!window.confirm('Delete this answer? Simon will stop using it.')) return;
+    if (!window.confirm('Delete this answer? Todd and Jeeves will stop using it.')) return;
     try { await api.deleteKnowledge(r.id); await load(); } catch (e) { setMsg(e.message); }
   }
 
@@ -175,13 +175,13 @@ function Knowledge({ properties }) {
 
   return (
     <>
-      <p className="muted small">Simon also reads your listing details (descriptions, check-in times, parking, backup power, policies) — add here anything guests ask that those don’t cover. {msg && <b>{msg}</b>}</p>
+      <p className="muted small">They also read your listing details (descriptions, check-in times, parking, backup power, policies) — add here anything guests ask that those don’t cover. {msg && <b>{msg}</b>}</p>
       <section className="sp-card">
         <input className="sp-name" placeholder="Question, e.g. Is there a pool?" value={nw.question} onChange={(e) => setNw({ ...nw, question: e.target.value })} />
         <textarea className="msg-tpl-body" rows={3} placeholder="Answer, e.g. Yes — a heated rooftop pool, open 7am–9pm." value={nw.answer} onChange={(e) => setNw({ ...nw, answer: e.target.value })} />
         <div className="msg-send-row">
           <PropSelect value={nw.propertyId} onChange={(v) => setNw({ ...nw, propertyId: v })} />
-          <button onClick={add}>➕ Teach Simon</button>
+          <button onClick={add}>➕ Teach them</button>
         </div>
       </section>
 

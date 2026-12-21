@@ -28,6 +28,8 @@ app.use('/photos', require('./routes/photos'));
 // Sounds: the SimonStays booking sound (scripts/make-booking-sound.js). Public, so
 // Hosting can play it and hosts can download it as their WhatsApp tone.
 app.use('/sounds', express.static(path.join(__dirname, '../public/sounds'), { maxAge: '7d' }));
+// The AI team's faces, for the guest site and the cleaners' report.
+app.use('/agents', express.static(path.join(__dirname, '../public/agents'), { maxAge: '1d' }));
 app.use('/listings', require('./routes/listings'));
 // Analytics: the tracker script and its events (first-party, no cookies).
 app.get('/assets/track.js', (req, res) => { res.set('Cache-Control', 'public, max-age=300'); res.type('application/javascript').sendFile(path.join(__dirname, 'pages/track.js')); });
@@ -47,7 +49,7 @@ app.use('/public/account', require('./routes/guestAuth'));
 app.use('/public/paygate', require('./routes/paygate'));
 // The guestbook: guests fill in their details for an upcoming stay.
 app.use('/public/guestbook', require('./routes/guestbook'));
-// Ask Simon (AI guest Q&A on the shopfront) — public, rate-limited.
+// Ask Todd (AI guest Q&A on the shopfront) — public, rate-limited.
 app.use('/public/ask', require('./routes/ask'));
 app.use('/referral', require('./routes/referral'));
 app.use(require('./routes/fix')); // repair jobs: /fix/:token (host) and /team/fix/:token (contractor)
@@ -230,7 +232,7 @@ app.get(['/privacy', '/privacy.html', '/privacy-policy'], (req, res) => {
 
 // Travelling: the guest site. Every screen has an address of its own; the page
 // opens the matching screen from the path (/trips/:id, /stays/:unitId, …).
-app.get(['/', '/stay', '/book', '/guestbook', '/township', '/township/:listingId', '/stays/:propertyId', '/stays/:propertyId/:unitId', '/trips', '/trips/:bookingId', '/messages'], async (req, res) => {
+app.get(['/', '/stay', '/book', '/guestbook', '/jeeves', '/township', '/township/:listingId', '/stays/:propertyId', '/stays/:propertyId/:unitId', '/trips', '/trips/:bookingId', '/messages'], async (req, res) => {
   res.setHeader('Content-Security-Policy', STAY_CSP);
   res.setHeader('Cache-Control', 'no-cache, must-revalidate'); // always serve the latest shopfront (map tiles, checkout, etc.)
   // A shared listing link: give it a preview (photo, name, a line about it) for

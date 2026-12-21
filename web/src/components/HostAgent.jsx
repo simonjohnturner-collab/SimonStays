@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import Face from './AgentFace.jsx';
 
-// Simon for hosts: a floating chat (type or dictate) that prepares booking
+// Becca, host support: a floating chat (type or dictate) that prepares booking
 // changes for the host to check and Save, and reports on today's cleans.
 // The server never saves a change itself: Save calls the normal booking API.
 const KEY = 'ss_host_agent_v1';
@@ -15,6 +16,14 @@ const MIC = (
 );
 const STOP = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>;
 const PLAY = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor" /></svg>;
+
+// How Becca breaks the ice: one line per visit.
+const LINES = [
+  'Double booking? Not on my calendar.',
+  'I colour-code for fun. Yes, I’m software. Yes, it’s still fun.',
+  'I keep a pencil in my bun and forty bookings in my head. One of those is a drawing.',
+];
+const line = LINES[Math.floor(Math.random() * LINES.length)];
 
 const EXAMPLES = [
   'Have all the cleaners arrived today? Any issues?',
@@ -51,7 +60,7 @@ export default function HostAgent({ onBookingsChanged }) {
       setThread((t) => [...t, { role: 'assistant', text: r.message, proposal: r.proposal || null }]);
     } catch (e) {
       setThread((t) => t.slice(0, -1)); setText(msg);
-      setNote((e.data && e.data.message) || 'Simon couldn’t answer just now. Please try again.');
+      setNote((e.data && e.data.message) || 'Becca couldn’t answer just now. Please try again.');
     } finally { setBusy(false); }
   }
 
@@ -91,22 +100,22 @@ export default function HostAgent({ onBookingsChanged }) {
   return (
     <>
       {!open && (
-        <button className="ha-fab" onClick={() => setOpen(true)} title="Ask Simon: bookings and cleaners" aria-label="Open Simon">
-          <span aria-hidden="true">✨</span><b>Simon</b>
+        <button className="ha-fab" onClick={() => setOpen(true)} title="Ask Becca: bookings and cleaners" aria-label="Chat to Becca">
+          <span className="ha-face" aria-hidden="true"><Face id="becca" name="Becca" /></span><b>Becca</b>
         </button>
       )}
       {open && (
-        <div className="ha-panel" role="dialog" aria-label="Simon">
+        <div className="ha-panel" role="dialog" aria-label="Becca">
           <div className="ha-head">
-            <span className="ha-av">✨</span>
-            <div><b>Simon</b><span>Bookings and cleaners. Type or talk.</span></div>
+            <span className="ha-av"><Face id="becca" name="Becca" /></span>
+            <div><b>Becca</b><span>AI host support · bookings and cleaners</span></div>
             {thread.length > 0 && <button className="ha-x secondary" onClick={() => setThread([])} title="Start over">Clear</button>}
             <button className="ha-x secondary" onClick={() => setOpen(false)} aria-label="Close">✕</button>
           </div>
           <div className="ha-thread">
             {thread.length === 0 && (
               <>
-                <div className="ha-b si">Hi! Tell me a booking to add or change (dates, unit or floating, early check-in, late checkout, mattress, in-stay cleans…), or ask how today’s cleans are going.</div>
+                <div className="ha-b si">Hi, I’m Becca, your AI host support. {line}{'\n\n'}Tell me a booking to add or change (dates, unit or floating, early check-in, late checkout, mattress, in-stay cleans…), or ask how today’s cleans are going: Clement tells me everything.</div>
                 <div className="ha-chips">{EXAMPLES.map((x) => <button key={x} className="secondary" onClick={() => send(x)}>{x}</button>)}</div>
               </>
             )}
@@ -131,11 +140,11 @@ export default function HostAgent({ onBookingsChanged }) {
                 )}
               </div>
             ))}
-            {busy && <div className="ha-b si wait">Simon is checking…</div>}
+            {busy && <div className="ha-b si wait">Becca is checking…</div>}
             <div ref={endRef} />
           </div>
           <div className="ha-input">
-            <textarea ref={taRef} rows={1} value={text} placeholder="Tell Simon…" onChange={(e) => setText(e.target.value)}
+            <textarea ref={taRef} rows={1} value={text} placeholder="Tell Becca…" onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !window.matchMedia('(pointer:coarse)').matches) { e.preventDefault(); send(); } }} />
             <button className={`ha-mic${listening ? ' on' : ''}`} onClick={mic} aria-label={listening ? 'Stop listening' : 'Dictate'} title={listening ? 'Stop' : 'Dictate'}>{listening ? STOP : MIC}</button>
             <button className="ha-go" onClick={() => send()} disabled={busy || !text.trim()} aria-label="Send" title="Send">{PLAY}</button>

@@ -1,11 +1,11 @@
-// Ask Simon — the AI that answers guests' questions about a stay.
+// Ask Todd — the AI that answers guests' questions about a stay.
 //
-// Simon answers ONLY from (a) the listing details the host already keeps
+// Todd answers ONLY from (a) the listing details the host already keeps
 // (property + unit attributes, descriptions, policies) and (b) the host's taught
 // knowledge (KnowledgeEntry). When those don't cover a question it says so, and
-// the question is queued under "Teach Simon" for the host. The host's answer
+// the question is queued under "Todd & Jeeves" for the host. The host's answer
 // becomes knowledge, is sent to the guest, and the waiting questions on that
-// property are re-asked so Simon can clear the ones it now knows.
+// property are re-asked so Todd can clear the ones it now knows.
 //
 // Dormant-safe: with no ANTHROPIC_API_KEY (or SDK), every question goes to the
 // host queue with a polite holding reply.
@@ -14,6 +14,7 @@
 const prisma = require('../lib/prisma');
 const { onTrip } = require('./guestAccess');
 const messaging = require('./messaging');
+const { agentOf } = require('./agents');
 const { DEFAULT_CANCELLATION_POLICY } = require('./policy');
 
 let Anthropic = null;
@@ -33,7 +34,7 @@ function getClient() {
 function setClient(c) { client = c; }
 const enabled = () => !!getClient();
 
-const SYSTEM = `You are Simon, the friendly assistant for SimonStays, a short-stay apartment rental business in South Africa. You answer questions from guests and prospective guests about ONE property, using only the facts provided.
+const SYSTEM = `You are Todd, the AI head of sales for SimonStays, a short-stay apartment rental business in South Africa. You answer questions from guests and prospective guests about ONE property, using only the facts provided. You're upbeat and a little quirky, with an occasional light one-liner; answer the question first, and never joke about safety, money troubles or complaints. ${require('./agents').HONEST}
 
 How to answer:
 - Use only the PROPERTY FACTS and HOST ANSWERS below. Host answers are the host's own words and are authoritative; prefer them where they are more specific.
@@ -56,7 +57,7 @@ const ANSWER_SCHEMA = {
 
 const rand = (c) => 'R' + Math.round(c / 100).toLocaleString('en-ZA');
 
-// The facts Simon may use for a property. Deliberately excludes Wi-Fi passwords,
+// The facts Todd may use for a property. Deliberately excludes Wi-Fi passwords,
 // access codes, smart-lock links and anything about bookings.
 async function factsFor(propertyId, unitId) {
   const p = await prisma.property.findUnique({
@@ -194,11 +195,11 @@ async function ask({ propertyId, unitId = null, question, sessionId = null, gues
 }
 
 // Tell the guest about a later answer: into their booking's messages when there
-// is one (also emailed). Either way it shows in their Ask Simon chat history.
+// is one (also emailed). Either way it shows in their chat history.
 async function deliver(q, answer) {
   let sent = false;
   if (q.bookingId) {
-    const r = await messaging.sendHostMessage(q.bookingId, `You asked Simon: “${q.question}”\n\n${answer}`).catch(() => null);
+    const r = await messaging.sendHostMessage(q.bookingId, `You asked ${agentOf(q)}: “${q.question}”\n\n${answer}`).catch(() => null);
     sent = !!(r && r.ok);
   }
   // A visitor on the front-page search who left an email: send it there too.
@@ -206,14 +207,14 @@ async function deliver(q, answer) {
     const site = (process.env.SHOPFRONT_URL || 'https://simonstays.co.za').trim().replace(/\/$/, '');
     const ok = await require('./mailer').sendMail({
       to: q.contact, subject: 'Your question to SimonStays',
-      text: `Hi! You asked Simon on SimonStays a question we've now answered:\n\n${answer}\n\nFind your stay at ${site}`,
+      text: `Hi! You asked ${agentOf(q)} on SimonStays a question we've now answered:\n\n${answer}\n\nFind your stay at ${site}`,
     }).catch(() => false);
     sent = !!ok;
   }
   return sent;
 }
 
-// After the host teaches something, give Simon another go at the questions still
+// After the host teaches something, give Todd another go at the questions still
 // waiting on the same property (or all properties, for a host-wide answer).
 async function retryWaiting(hostId, propertyId, { limit = 10 } = {}) {
   const waiting = await prisma.askQuestion.findMany({
@@ -241,7 +242,7 @@ async function retryWaiting(hostId, propertyId, { limit = 10 } = {}) {
 async function teach(hostId, questionId, { answer, question, scope = 'property' }) {
   const q = await prisma.askQuestion.findFirst({ where: { id: questionId, hostId } });
   if (!q) return null;
-  // A reply to a guest's price offer is for that guest only: never a rule for Simon.
+  // A reply to a guest's price offer is for that guest only: never a rule for Todd.
   if (q.kind === 'discount') {
     const updated = await prisma.askQuestion.update({ where: { id: q.id }, data: { status: 'answered', hostAnswer: answer.trim(), answeredAt: new Date() } });
     const delivered = await deliver(q, answer.trim());
@@ -265,7 +266,7 @@ async function teach(hostId, questionId, { answer, question, scope = 'property' 
 // The host answers a discount request with their own price: an invoice (the
 // existing pay-by-link offer, /invoice/:token, card or EFT) for that stay at that
 // price, plus the refundable deposit. The guest gets an "Accept offer" button in
-// their Simon chat (and the link by email if they left one). Nothing is blocked
+// their chat with Todd (and the link by email if they left one). Nothing is blocked
 // on the calendar until they pay; the link lasts offers.OFFER_HOURS.
 async function offerPrice(hostId, questionId, { totalCents, note }) {
   const offers = require('./offers');
@@ -291,7 +292,7 @@ async function offerPrice(hostId, questionId, { totalCents, note }) {
   const clean = await offers.cleanLines(lines, hostId);
   if (clean.error) return { status: 400, error: 'bad_lines', message: clean.error };
 
-  let guestName = 'Guest (via Ask Simon)', guestEmail = null, guestPhone = null;
+  let guestName = 'Guest (via Todd)', guestEmail = null, guestPhone = null;
   if (q.guestAccountId) {
     const g = await prisma.guestAccount.findUnique({ where: { id: q.guestAccountId }, select: { name: true, email: true } }).catch(() => null);
     if (g) { guestName = g.name || guestName; guestEmail = g.email || null; }
@@ -304,7 +305,7 @@ async function offerPrice(hostId, questionId, { totalCents, note }) {
         unitId: unit.id, hostId, source: 'website', status: 'enquiry', guestName, guestEmail, guestPhone, guestAccountId: q.guestAccountId || null,
         checkIn: shell.checkIn, checkOut: shell.checkOut,
         totalCents: clean.totalCents, quotedCents: clean.totalCents, depositCents: clean.depositCents || null, paymentStatus: 'unpaid',
-        comments: `Ask Simon discount: the guest offered ${q.offered || '?'}${q.quotedCents ? ` (our price ${money(q.quotedCents)})` : ''}; you offered ${money(totalCents)}.${q.contact ? ' Contact: ' + q.contact : ''}`,
+        comments: `Discount request through Todd: the guest offered ${q.offered || '?'}${q.quotedCents ? ` (our price ${money(q.quotedCents)})` : ''}; you offered ${money(totalCents)}.${q.contact ? ' Contact: ' + q.contact : ''}`,
       },
     });
     return tx.priceOffer.create({

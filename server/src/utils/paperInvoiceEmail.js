@@ -6,6 +6,7 @@ const rand = (c) => `${c < 0 ? '-' : ''}R${(Math.abs(c) / 100).toFixed(2)}`;
 const INK = '#23356f';
 const HAND = "'Segoe Print','Bradley Hand','Comic Sans MS',cursive";
 const TYPE = "'Courier New',Courier,monospace";
+const { jeevesIntro } = require('./agents');
 const LINK_TEXT = 'Click on this link to follow all relevant messages pertaining to your booking.';
 
 const stampOf = (paidCents, owing) => {
@@ -51,6 +52,7 @@ function paperInvoiceEmail(i) {
 </td></tr></table>
 ${i.link ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px"><tr><td style="padding:18px 8px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;text-align:center;color:#1d2433">
   <a href="${esc(i.link)}" style="color:#1a7a3a;font-weight:700">${LINK_TEXT}</a>
+  <div style="margin-top:12px;font-size:14px">${esc(jeevesIntro().text)} <a href="${esc(jeevesIntro().link)}" style="color:#1a7a3a;font-weight:700">Meet Jeeves</a></div>
   <div style="margin-top:8px;font-size:13px;color:#6b7280">This link is private to you, so please don't share it. You can also reply to this email to reach us.</div>
   ${i.signupLink ? `<div style="margin-top:16px;font-size:15px;font-weight:700;color:#c0141a">${SIGNUP_TEXT} <a href="${esc(i.signupLink)}" style="color:#c0141a">Set up your account</a></div>` : ''}
 </td></tr></table>` : ''}
@@ -72,7 +74,7 @@ ${i.link ? `<table role="presentation" width="100%" cellpadding="0" cellspacing=
     `Total: ${rand(i.totalCents)}`,
     ...(i.paidCents > 0 ? [`Paid by ${i.method}: ${rand(i.paidCents)}`] : []),
     ...(i.owingCents > 0 ? [`Balance due: ${rand(i.owingCents)}`] : []),
-    ...(i.link ? ['', LINK_TEXT, i.link] : []),
+    ...(i.link ? ['', LINK_TEXT, i.link, '', `${jeevesIntro().text} ${jeevesIntro().link}`] : []),
     ...(i.link && i.signupLink ? ['', SIGNUP_TEXT, `Set up your account: ${i.signupLink}`] : []),
   ].join('\n');
   return { html, text };

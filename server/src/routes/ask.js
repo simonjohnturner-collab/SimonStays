@@ -1,4 +1,4 @@
-// Public "Ask Simon" API for the shopfront. Anyone viewing a stay can ask; a
+// Public "Ask Todd" API for the shopfront. Anyone viewing a stay can ask; a
 // signed-in guest's questions are tied to their account (and booking, if any).
 // Each question is a paid Claude call, so it's rate-limited per IP and session.
 const express = require('express');
@@ -67,7 +67,7 @@ router.get('/history', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// ---- Simon search: the front-page concierge (utils/simonSearch.js) ----
+// ---- Todd: the front-page search chat (utils/simonSearch.js) ----
 const simon = require('../utils/simonSearch');
 const SEARCH_LIMITS = { ip: 40, session: 40 }; // chat turns per hour
 const LANG_NAMES = { af: 'Afrikaans', zu: 'isiZulu', xh: 'isiXhosa', st: 'Sesotho', fr: 'French', de: 'German', pt: 'Portuguese', es: 'Spanish', zh: 'Mandarin Chinese (Simplified Chinese characters)' };
@@ -81,12 +81,12 @@ router.post('/simon', async (req, res, next) => {
     const b = req.body || {};
     const message = String(b.message || '').trim();
     const sessionId = cleanSession(b.sessionId);
-    if (!message) return res.status(400).json({ error: 'empty', message: 'Tell Simon what you’re looking for first.' });
+    if (!message) return res.status(400).json({ error: 'empty', message: 'Tell Todd what you’re looking for first.' });
     if (message.length > 1500) return res.status(400).json({ error: 'too_long', message: 'Please keep it under 1 500 characters.' });
     if (overLimit('sip:' + req.ip, SEARCH_LIMITS.ip) || (sessionId && overLimit('ss:' + sessionId, SEARCH_LIMITS.session))) {
-      return res.status(429).json({ error: 'rate_limited', message: 'You’ve sent Simon a lot of messages. Please try again a bit later, or use the search.' });
+      return res.status(429).json({ error: 'rate_limited', message: 'You’ve sent Todd a lot of messages. Please try again a bit later, or use the search.' });
     }
-    // A contact left after Simon asked for one: attach it to their waiting question.
+    // A contact left after Todd asked for one: attach it to their waiting question.
     const contact = simon.contactIn(message);
     if (contact && (sessionId || req.guestId)) {
       await prisma.askQuestion.updateMany({
@@ -101,7 +101,7 @@ router.post('/simon', async (req, res, next) => {
       reply = await simon.chat({ message, history: Array.isArray(b.history) ? b.history : [], focusUnitId: b.focusUnitId ? String(b.focusUnitId) : null, lang, key: sessionId || req.guestId || req.ip });
     } catch (e) {
       console.error('[simon-search] chat failed:', e.status || '', e.message);
-      return res.status(502).json({ error: 'failed', message: 'Simon couldn’t answer just now. Please try again, or use the search.' });
+      return res.status(502).json({ error: 'failed', message: 'Todd couldn’t answer just now. Please try again, or use the search.' });
     }
     let waiting = null;
     if (reply.needs_host) {
@@ -115,23 +115,23 @@ router.post('/simon', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// POST /public/ask/concierge { bookingId, message, history } — the trip concierge for a
-// signed-in guest during their stay (utils/concierge.js).
+// POST /public/ask/concierge { bookingId, message, history } — Jeeves, for a signed-in
+// guest from booking to check-out (utils/concierge.js).
 router.post('/concierge', async (req, res, next) => {
   try {
-    if (!req.guestId) return res.status(401).json({ error: 'sign_in', message: 'Please sign in to use the concierge.' });
+    if (!req.guestId) return res.status(401).json({ error: 'sign_in', message: 'Please sign in to chat to Jeeves.' });
     const b = req.body || {};
     const message = String(b.message || '').trim();
-    if (!message) return res.status(400).json({ error: 'empty', message: 'Tell Simon what you need first.' });
+    if (!message) return res.status(400).json({ error: 'empty', message: 'Tell Jeeves what you need first.' });
     if (message.length > 1500) return res.status(400).json({ error: 'too_long', message: 'Please keep it under 1 500 characters.' });
     if (overLimit('cg:' + req.guestId, 60)) return res.status(429).json({ error: 'rate_limited', message: 'That’s a lot of messages. Please try again a bit later, or message your host.' });
     const concierge = require('../utils/concierge');
     const trip = await concierge.tripFor(req.guestId, b.bookingId);
-    if (!trip) return res.status(404).json({ error: 'not_on_trip', message: 'The concierge is there for you from the day before your stay until check-out.' });
+    if (!trip) return res.status(404).json({ error: 'not_on_trip', message: 'Jeeves is there for you once your booking is confirmed, until you check out.' });
     let reply;
     try { reply = await concierge.chat({ trip, message, history: Array.isArray(b.history) ? b.history : [] }); } catch (e) {
       console.error('[concierge] chat failed:', e.status || '', e.message);
-      return res.status(502).json({ error: 'failed', message: 'Simon couldn’t answer just now. Please try again, or message your host.' });
+      return res.status(502).json({ error: 'failed', message: 'Jeeves couldn’t answer just now. Please try again, or message your host.' });
     }
     if (reply.needs_host) await concierge.escalate({ trip, reply, question: message, guestId: req.guestId }).catch((e) => console.error('[concierge] escalate failed', e.message));
     res.json({ message: reply.message, recommendations: [], webPlaces: reply.places, waiting: null, passedToHost: !!reply.needs_host });

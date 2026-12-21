@@ -5,7 +5,7 @@ import { navigate } from '../router.js';
 import GettingStarted from './GettingStarted.jsx';
 
 // Hosting › Today: the day at a glance. Who leaves and arrives, what's waiting
-// (reports, guest messages, Ask Simon questions) and money still owed — the
+// (reports, guest messages, guest questions for Todd and Jeeves) and money still owed — the
 // things that used to be spread over the bell, the board and the forms list.
 const rand = (c) => 'R' + (Math.round(c) / 100).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dayKey = (d) => ymd(new Date(d));
@@ -91,7 +91,7 @@ export default function TodayView({ properties, teachCount = 0, onOpenBooking })
           ))}
           {teachCount > 0 && (
             <button className="today-row" onClick={() => navigate('/inbox/teach')}>
-              <span className="today-unit">Ask Simon</span>
+              <span className="today-unit">Todd &amp; Jeeves</span>
               <span className="today-guest">{teachCount} guest question{teachCount === 1 ? '' : 's'} waiting for your answer</span>
               <span className="today-extra"><span className="tag">Answer</span></span>
             </button>

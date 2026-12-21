@@ -31,7 +31,7 @@ const SCHEMA = {
 };
 
 const SHOPFRONT = (lang) => `You translate the text of the SimonStays website from English into ${lang.name} (language code ${lang.code}). SimonStays is a South African marketplace for short stays and monthly rentals, mostly in Johannesburg: the texts are menus, buttons, search and booking steps, policies, and listing and area descriptions. `
-  + 'Write naturally for travellers and tenants, friendly and clear. Keep property, complex, street and area names, addresses, the names "SimonStays", "Township Stays", "Ride Eve" and "Ask Simon", prices (R…), dates as numbers, times, emoji and units (km, m²) unchanged. '
+  + 'Write naturally for travellers and tenants, friendly and clear. Keep property, complex, street and area names, addresses, the names "SimonStays", "Township Stays", "Ride Eve", "Todd" and "Jeeves", prices (R…), dates as numbers, times, emoji and units (km, m²) unchanged. '
   + 'Keep any line breaks. Return one translation per input text, in the same order.';
 
 function systemFor(lang, context) {
@@ -43,7 +43,7 @@ function systemFor(lang, context) {
       + 'English, return it unchanged. Return one translation per input text, in the same order.'
     : `You translate the text of a cleaning report app used at SimonStays, a South African short-stay rental business, from English into ${lang.name} (language code ${lang.code}). `
       + 'Write the way everyday speakers talk: short, clear and friendly, not formal or academic. Keep emoji, numbers, times, prices (R…), '
-      + 'unit numbers, names and the brand "SimonStays" unchanged. Translate cleaning words naturally (linen, towels, fridge, toiletries); '
+      + 'unit numbers, names (such as Simon and Clement) and the brand "SimonStays" unchanged. Translate cleaning words naturally (linen, towels, fridge, toiletries); '
       + 'where a common English loanword is what people actually say, use it. Return one translation per input text, in the same order.';
 }
 

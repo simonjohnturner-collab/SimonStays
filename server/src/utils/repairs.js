@@ -1,6 +1,6 @@
 // Repairs from reports. When a cleaner's report (damages/issues, how she found the
 // unit, her notes), a guest's damage report, or an issue logged through the
-// cleaning helper comes in, Simon:
+// cleaning helper comes in, Clement:
 //   1. picks out what needs someone to come and fix it, and which trade
 //      (plumber, electrician, handyman, cleaner…),
 //   2. finds the host's go-to person for that trade in Service Providers,
@@ -10,7 +10,7 @@
 //   4. on the host's Yes, WhatsApps the contractor a link where they see the
 //      issue and photos, choose when they'll do it, and afterwards send their
 //      repair report (photos, invoice) through the usual repair form.
-// No one for that trade: the host adds their go-to contact, or Simon searches the
+// No one for that trade: the host adds their go-to contact, or Clement searches the
 // web for one near the property. Nothing goes to a contractor without the host.
 const crypto = require('crypto');
 const prisma = require('../lib/prisma');
@@ -178,7 +178,7 @@ function notifyHost(job) {
   if (job.status === 'needs_contact') {
     return tellHost(job, `🛠️ ${urgent}${job.issue} at ${where}`, [
       `We found: ${job.issue} at ${where}.${job.detail ? ' ' + job.detail : ''}`,
-      `This looks like a job for a ${lc(job.trade)}, but there's no ${lc(job.trade)} in your Service Providers. Add your go-to ${lc(job.trade)}, or let Simon search the web for one near the property.`,
+      `This looks like a job for a ${lc(job.trade)}, but there's no ${lc(job.trade)} in your Service Providers. Add your go-to ${lc(job.trade)}, or let Clement search the web for one near the property.`,
     ]);
   }
   return tellHost(job, `🛠️ ${urgent}${job.issue} at ${where}`, [

@@ -85,8 +85,11 @@ async function notifyGuest(b) {
 
 function confirmationText(b) {
   const name = String(b.guestName || '').trim().split(/\s+/)[0];
+  const jeeves = require('./agents').jeevesIntro();
   const owing = b.source === 'website' && !b.paid ? b.amountOwingCents || 0 : 0;
-  return `Thank you${name ? `, ${name}` : ''}. Your booking is confirmed, and we look forward to hosting you.${owing > 0 ? ` The balance of ${rand(owing)} is due at least 3 days before check-in.` : ''}`;
+  return `Thank you${name ? `, ${name}` : ''}. Your booking is confirmed, and we look forward to hosting you.${owing > 0 ? ` The balance of ${rand(owing)} is due at least 3 days before check-in.` : ''}
+
+${jeeves.text} ${jeeves.link}`;
 }
 
 async function onBookingConfirmed(bookingId, { invoiceFollows = false } = {}) {

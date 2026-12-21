@@ -1,4 +1,4 @@
-// Repair jobs Simon found in reports (utils/repairs.js), two pages, no sign-in:
+// Repair jobs Clement found in reports (utils/repairs.js), two pages, no sign-in:
 //   /fix/:token       the host's review link (emailed/WhatsApped only to them):
 //                     send the suggested go-to person, pick someone else, add a
 //                     contact, search the web for one, or don't send anyone.
@@ -93,7 +93,7 @@ ${c.phone ? `<form method="post"><input type="hidden" name="action" value="pick"
   let body;
   if (job.status === 'suggested' || job.status === 'needs_contact') {
     body = job.status === 'suggested'
-      ? `<h2>Simon’s suggestion</h2><p>We think the best person to fix it is <b>${esc(job.providerName)}</b> (${esc(job.trade)}${job.why ? `: ${esc(job.why)}` : ''}). Shall we send ${esc(job.providerName.split(' ')[0])} a WhatsApp asking them to book a time to do the work?</p>${chooser}`
+      ? `<h2>Clement’s suggestion</h2><p>We think the best person to fix it is <b>${esc(job.providerName)}</b> (${esc(job.trade)}${job.why ? `: ${esc(job.why)}` : ''}). Shall we send ${esc(job.providerName.split(' ')[0])} a WhatsApp asking them to book a time to do the work?</p>${chooser}`
       : `<h2>Who should fix it?</h2><p>This looks like a job for a ${esc(lc(job.trade))}${job.why ? ` (${esc(job.why)})` : ''}, and you don’t have one in Service Providers yet. Add your go-to ${esc(lc(job.trade))}, search the web for one, or choose someone else.</p>${chooser}`;
   } else if (job.status === 'sent' || job.status === 'scheduled') {
     const wa = repairs.waLink(job);
@@ -165,7 +165,7 @@ router.post('/fix/:token', form, async (req, res, next) => {
       const c = Array.isArray(job.webOptions) ? job.webOptions[Number(b.i)] : null;
       if (!c || !c.phone) note = { err: true, text: 'That contractor has no phone number.' };
       else {
-        const p = await prisma.serviceProvider.create({ data: { hostId: job.hostId, name: c.name, phone: c.phone, role: job.trade, notes: `Found on the web by Simon${c.website ? ': ' + c.website : ''}`, propertyIds: job.propertyId ? [job.propertyId] : [] } });
+        const p = await prisma.serviceProvider.create({ data: { hostId: job.hostId, name: c.name, phone: c.phone, role: job.trade, notes: `Found on the web by Clement${c.website ? ': ' + c.website : ''}`, propertyIds: job.propertyId ? [job.propertyId] : [] } });
         note = await sendWith(job, p);
       }
     } else if (b.action === 'decline') {

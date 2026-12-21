@@ -1,4 +1,4 @@
-// The host's approve page for a referral email Simon drafted (utils/simonSearch.js).
+// The host's approve page for a referral email Todd drafted (utils/simonSearch.js).
 // The secret token in the link (emailed only to the host) is the key: nothing is
 // sent to the other accommodation until the host taps Send here.
 const express = require('express');
@@ -42,10 +42,10 @@ router.get('/:token', async (req, res, next) => {
     }
     res.send(page('Approve referral', `
 <h1>Send this referral email?</h1>
-<p class="muted">A guest chose a place Simon found on the web. Nothing has been sent yet: check the address and wording, then send it or skip it.</p>
+<p class="muted">A guest chose a place Todd found on the web. Nothing has been sent yet: check the address and wording, then send it or skip it.</p>
 <div class="facts"><b>${esc(r.placeName)}</b>${r.placeWebsite ? `<br>Website: <a href="${esc(r.placeWebsite)}" target="_blank" rel="noopener noreferrer">${esc(r.placeWebsite)}</a>` : ''}${r.placePhone ? `<br>Phone: ${esc(r.placePhone)}` : ''}${r.guestName ? `<br>Guest: ${esc(r.guestName)}` : ''}${r.checkIn ? `<br>Dates: ${esc(r.checkIn)} to ${esc(r.checkOut || '')}` : ''}</div>
 <form method="post">
-<label for="to">To</label><input id="to" name="to" type="email" value="${esc(r.placeEmail || '')}" placeholder="Their email address (Simon didn't find one)">
+<label for="to">To</label><input id="to" name="to" type="email" value="${esc(r.placeEmail || '')}" placeholder="Their email address (Todd didn't find one)">
 <label for="subject">Subject</label><input id="subject" name="subject" value="${esc(r.subject)}">
 <label for="body">Email</label><textarea id="body" name="body">${esc(r.body)}</textarea>
 <div class="row"><button class="send" name="action" value="send">Send email</button><button class="no" name="action" value="skip" formnovalidate>Don't send</button></div>

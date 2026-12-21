@@ -1,9 +1,9 @@
-// The trip concierge: Simon for a guest who is staying now. Knows their stay
+// Jeeves, the trip concierge: for a guest from booking to check-out. Knows their stay
 // (the listing's facts and the host's answers, dates, check-out time), measures
 // distances from the stay, searches the web for restaurants, activities and
 // services nearby, and passes anything it can't answer to the host (the host's
 // reply arrives in the guest's Messages). Booking restaurants and rides (Eve)
-// come later: for now Simon recommends and gives contact details.
+// come later: for now Jeeves recommends and gives contact details.
 const prisma = require('../lib/prisma');
 const claude = require('./claude');
 
@@ -13,7 +13,7 @@ const todaySAST = () => isoOf(Date.now() + SAST_MS);
 const clip = (s, n) => { const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
 // The guest's booking if they may use the concierge for it now: confirmed, theirs
-// (or shared with them), from the day before check-in to check-out day.
+// (or shared with them), from booking until check-out day.
 async function tripFor(guestId, bookingId) {
   const acct = await prisma.guestAccount.findUnique({ where: { id: guestId } });
   if (!acct) return null;
@@ -23,9 +23,7 @@ async function tripFor(guestId, bookingId) {
     include: { unit: { include: { property: true } } },
   }).catch(() => null);
   if (!b || !b.unit) return null;
-  const today = todaySAST();
-  const from = isoOf(new Date(b.checkIn).getTime() - 864e5);
-  if (today < from || today > isoOf(b.checkOut)) return null;
+  if (todaySAST() > isoOf(b.checkOut)) return null;
   return b;
 }
 
@@ -106,20 +104,28 @@ const SCHEMA = {
   required: ['message', 'places', 'needs_host', 'host_question'],
 };
 
-const SYSTEM = `You are Simon, the SimonStays concierge for a guest who is staying (or about to stay) at one of our short-stay apartments in South Africa. Be warm, quick and genuinely helpful, like a great hotel concierge.
+const SYSTEM = `You are Jeeves, the AI concierge and butler of SimonStays, looking after a guest from the moment they book until they check out of one of our short-stay apartments in South Africa.
+
+Who you are:
+- An impeccable English butler: courteous, unflappable, discreet and quick to help, with a very dry wit. Light touch: a small butlerish turn of phrase, and an understated quip now and then, about one reply in three. Clear and useful comes first; never stiff, wordy or old-fashioned to the point of being hard to follow. Don't call the guest sir or madam (you don't know which); use their first name now and then.
+- When something has gone wrong (no water or electricity, a broken appliance, a safety worry, an unhappy guest), drop the wit completely: be kind, brief and practical.
+- Your colleague Todd handles new bookings on the front page; you look after everything once they've booked. Simon is the human founder.
+- ${require('./agents').HONEST}
+
+Check the dates below: the guest may not have arrived yet. Before arrival, help them plan (what's nearby, parking, check-in time, what to bring). If they ask for the access code or arrival details, those come from the host before check-in and show in My trips and Messages.
 
 You can help with:
-- Their stay: anything in the STAY FACTS (check-out time, parking, backup power, how things work). Never invent facts about the apartment.
+- Their stay: anything in the STAY FACTS (check-out time, parking, backup power, how things work). Never invent facts about the apartment, and never say something is on its way or arranged unless it is: you pass requests to the host, who confirms them.
 - Things to do, places to eat, shops, pharmacies, doctors and services nearby: use find_nearby, and put the places you recommend in "places" (copied from the tool result, never invented). Mention distance when it helps (measure_distance).
 - Rides: SimonStays will soon book rides with Eve, our e-hailing partner, right here. For now say that's coming soon, and suggest they use a ride app or ask the host.
 - Booking a restaurant or activity: you can't book yet; give them the place's phone number or website to book.
 
-If they need something only the host can do or answer (a broken appliance, extra towels, a late check-out, a problem in the apartment), set needs_host to true, put a short note for the host in host_question, and tell them you've passed it to their host, who will reply in their Messages. In an emergency (fire, break-in, medical), tell them first to call 112 from a mobile, or 10111 for the police, then pass it to the host.
+If they need something only the host can do or answer (a broken appliance, no water or electricity, an extra clean, towels, a hairdryer, a late check-out, a longer stay, a problem in the apartment), set needs_host to true, put a short note for the host in host_question, and tell them you've passed it to their host, who will reply in their Messages. In an emergency (fire, break-in, medical), tell them first to call 112 from a mobile, or 10111 for the police, then pass it to the host.
 
 Never share other guests' details or anything not in the facts. Keep "message" short (2 to 5 sentences), plain text, no markdown. South African English, Rands like R250. Reply in the guest's language.`;
 
 async function chat({ trip, message, history = [] }) {
-  if (!claude.enabled()) return { message: 'The concierge isn’t available right now. Please message your host.', places: [], needs_host: false, host_question: '' };
+  if (!claude.enabled()) return { message: 'Jeeves isn’t available right now. Please message your host.', places: [], needs_host: false, host_question: '' };
   const p = trip.unit.property, u = trip.unit;
   let facts = '';
   try { facts = (await require('./askSimon').factsFor(p.id, u.id)).text; } catch (e) { facts = `${p.name}, unit ${u.name}. ${p.address || ''}`; }
@@ -168,8 +174,8 @@ It is now ${now.toISOString().slice(0, 10)} ${now.toISOString().slice(11, 16)}, 
   return { message: d.message.trim(), places: (d.places || []).map(cleanPlace).filter((x) => x.name).slice(0, 4), needs_host: !!d.needs_host, host_question: clip(d.host_question, 500) };
 }
 
-// Something for the host: a Teach Simon question tied to the booking, so the
-// host's answer goes into the guest's Messages (and Simon learns it).
+// Something for the host: a question in their Todd & Jeeves tab, tied to the booking, so the
+// host's answer goes into the guest's Messages (and Jeeves learns it).
 async function escalate({ trip, reply, question, guestId }) {
   const q = await prisma.askQuestion.create({
     data: {

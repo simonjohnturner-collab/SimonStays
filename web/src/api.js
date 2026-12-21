@@ -296,7 +296,7 @@ export const api = {
   updateMessageSchedule: (id, data) => req('PATCH', `/messages/schedules/${id}`, data),
   deleteMessageSchedule: (id) => req('DELETE', `/messages/schedules/${id}`),
 
-  // Teach Simon (the Ask Simon AI's knowledge)
+  // Teaching Todd and Jeeves (the guest agents' knowledge)
   teachStatus: () => req('GET', '/teach/status'),
   teachCount: () => req('GET', '/teach/count'),
   teachQuestions: (status) => req('GET', `/teach/questions?status=${status}`),

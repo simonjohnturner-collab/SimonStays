@@ -28,7 +28,7 @@ router.post('/', async (req, res, next) => {
       res.json(await agent.chat({ hostId: req.hostId, message, history: Array.isArray(b.history) ? b.history : [] }));
     } catch (e) {
       console.error('[host-agent] failed:', e.status || '', e.message);
-      res.status(502).json({ error: 'failed', message: 'Simon couldn\'t answer just now. Please try again.' });
+      res.status(502).json({ error: 'failed', message: 'Becca couldn\'t answer just now. Please try again.' });
     }
   } catch (e) { next(e); }
 });

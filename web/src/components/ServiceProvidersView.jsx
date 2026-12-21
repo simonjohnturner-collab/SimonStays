@@ -70,7 +70,7 @@ export default function ServiceProvidersView({ onClose, properties = [], onChang
                 {ROLES.map((x) => <option key={x}>{x}</option>)}
               </select>
               <input className="sp-phone" placeholder="Contact number" value={r.phone || ''} onChange={(e) => editLocal(r.id, { phone: e.target.value })} onBlur={() => saveRow(r)} />
-              <button type="button" className={`sp-goto${r.goTo ? ' on' : ''}`} title={r.goTo ? `Your go-to ${r.role.toLowerCase()}: Simon suggests them first for repairs` : `Make them your go-to ${r.role.toLowerCase()}`}
+              <button type="button" className={`sp-goto${r.goTo ? ' on' : ''}`} title={r.goTo ? `Your go-to ${r.role.toLowerCase()}: Clement suggests them first for repairs` : `Make them your go-to ${r.role.toLowerCase()}`}
                 onClick={() => api.toggleGoTo(r.id).then(load).catch((e) => setMsg(e.message))}>{r.goTo ? '⭐ Go-to' : '☆ Go-to'}</button>
               <button className="del" title="Remove" onClick={() => removeRow(r)}>🗑</button>
             </div>
@@ -97,7 +97,7 @@ export default function ServiceProvidersView({ onClose, properties = [], onChang
   );
 }
 
-// Repairs Simon found in reports: who it suggested, and where each one is at.
+// Repairs Clement found in reports: who it suggested, and where each one is at.
 // "Review" opens the job's page (the same link as in the email and WhatsApp).
 const STATUS = { suggested: ['Waiting for you', 'wait'], needs_contact: ['Needs a contact', 'wait'], sent: ['Sent', 'sent'], scheduled: ['Booked', 'sent'], done: ['Done', 'done'], declined: ['Not sending', 'off'] };
 function RepairJobs() {
@@ -107,7 +107,7 @@ function RepairJobs() {
   const day = (d) => new Date(d).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
   return (
     <section className="sp-repairs">
-      <h3>🛠️ Repairs Simon found</h3>
+      <h3>🛠️ Repairs Clement found</h3>
       {jobs.map((j) => {
         const [label, cls] = STATUS[j.status] || [j.status, 'off'];
         return (

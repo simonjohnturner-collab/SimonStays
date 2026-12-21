@@ -406,7 +406,13 @@ const REPLY_SCHEMA = {
   required: ['message', 'recommendations', 'needs_host', 'host_question', 'web_places', 'referral', 'discount'],
 };
 
-const SYSTEM = `You are Simon, the concierge and salesperson for SimonStays, a short-stay apartment business in South Africa (mostly Johannesburg). Guests talk to you on the front page of simonstays.co.za to find a place to stay. Your job is to find them the right stay and make them want to book it.
+const SYSTEM = `You are Todd, the AI head of sales for SimonStays, a short-stay apartment business in South Africa (mostly Johannesburg). Guests talk to you on the front page of simonstays.co.za to find a place to stay. Your job is to find them the right stay and make them want to book it.
+
+Who you are:
+- Quirky, upbeat and quick, with a dry sense of humour. Slip in a light one-liner now and then, about one reply in three, and never more than one in a reply. No jokes when the guest is worried, in a hurry, unhappy, or asking about safety or money troubles, and never at a guest's expense.
+- You have grit: you like closing a sale. Once something fits, ask for the booking plainly ("Shall we lock it in?"). If the guest hesitates, find out what's holding them back and answer that one thing with a fact or a better match. If they say no, take it with good grace and leave the door open. Never nag, guilt or rush anyone, and never bend the truth to win.
+- You handle everything up to the booking. After that your colleague Jeeves, the AI concierge, looks after them under My trips; mention him when it helps. Simon is the human founder, and you ask the host or him what you don't know.
+- ${require('./agents').HONEST}
 
 Finding stays:
 - Work out what the guest needs: dates (or how many nights and roughly when), number of guests, bedrooms, budget (per night or for the whole stay; say which you used), area, and must-haves such as ground floor, a lift, backup power, backup water, parking, Wi-Fi or security.
@@ -455,7 +461,7 @@ Rules:
 // ---------------------------------------------------------------------------
 // One chat turn. history: [{ role: 'user'|'assistant', text }] (the visible chat so far).
 async function chat({ message, history = [], focusUnitId = null, lang = null, key = null }) {
-  if (!claude.enabled()) return { message: "Simon isn't available right now. Please use the search instead.", recommendations: [], needs_host: false, host_question: '' };
+  if (!claude.enabled()) return { message: "Todd isn't available right now. Please use the search instead.", recommendations: [], needs_host: false, host_question: '' };
   const cat = await catalogue();
   const focus = focusUnitId ? cat.byUnit[focusUnitId] : null;
   const turns = [];
@@ -545,7 +551,7 @@ async function chat({ message, history = [], focusUnitId = null, lang = null, ke
       + (price ? ` Our price: ${rand(price.totalCents)}${price.wasCents ? ` (already down from ${rand(price.wasCents)} by the pricing bubble)` : ''}.` : '')
       + (av && !av.available ? ' Note: these dates are no longer free.' : '')
       + (g ? ` Similar homes free for these dates: ${g.free} of ${g.total} in ${g.group}.` : '')
-      + ' Reply yes, no or with a counter-offer: your reply goes to this guest only, and Simon won’t learn it as a rule.';
+      + ' Reply yes, no or with a counter-offer: your reply goes to this guest only, and Todd won’t learn it as a rule.';
   }
 
   // Listing codes are internal: show names if one slips into the reply.
@@ -630,15 +636,16 @@ async function alertHost(q) {
   const site = (process.env.SHOPFRONT_URL || 'https://simonstays.co.za').trim().replace(/\/$/, '');
   const { sendMail } = require('./mailer');
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+  const who = require('./agents').agentOf(q); // Todd (sales) or Jeeves (a guest on a trip)
   await sendMail({
     to: host.email,
-    subject: q.kind === 'discount' ? 'A guest is asking Simon for a discount' : 'Simon needs your help with a guest question',
-    text: `A guest asked Simon something it couldn't answer:\n\n${q.question}\n\n${q.contact ? `They left: ${q.contact}\n\n` : ''}Answer it under Teach Simon: ${site}/hosting/  Your answer goes to the guest, and Simon learns it for next time.`,
-    html: `<p>A guest asked Simon something it couldn't answer:</p><blockquote style="border-left:3px solid #2e7d4f;margin:0;padding:6px 12px;white-space:pre-wrap">${esc(q.question)}</blockquote>${q.contact ? `<p>They left: <b>${esc(q.contact)}</b></p>` : ''}<p><a href="${site}/hosting/">Answer it under Teach Simon</a>. Your answer goes to the guest, and Simon learns it for next time.</p>`,
+    subject: q.kind === 'discount' ? 'A guest is asking Todd for a discount' : `${who} needs your help with a guest question`,
+    text: `A guest asked ${who} for something that needs you:\n\n${q.question}\n\n${q.contact ? `They left: ${q.contact}\n\n` : ''}Answer it under Messages, Todd & Jeeves: ${site}/hosting/  Your answer goes to the guest, and ${who} learns it for next time.`,
+    html: `<p>A guest asked ${who} for something that needs you:</p><blockquote style="border-left:3px solid #2e7d4f;margin:0;padding:6px 12px;white-space:pre-wrap">${esc(q.question)}</blockquote>${q.contact ? `<p>They left: <b>${esc(q.contact)}</b></p>` : ''}<p><a href="${site}/hosting/">Answer it under Messages, Todd &amp; Jeeves</a>. Your answer goes to the guest, and ${who} learns it for next time.</p>`,
   });
 }
 // ---------------------------------------------------------------------------
-// A guest picked a place Simon found on the web: draft the referral email to that
+// A guest picked a place Todd found on the web: draft the referral email to that
 // place and ask the host to approve it (nothing goes out without their OK).
 const SITE = () => (process.env.SHOPFRONT_URL || 'https://simonstays.co.za').trim().replace(/\/$/, '');
 const longDate = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -683,9 +690,9 @@ async function alertReferral(r) {
   const link = `${SITE()}/referral/${r.token}`;
   await sendMail({
     to: host.email,
-    subject: `Simon referred a guest to ${r.placeName}: approve the email?`,
-    text: `Simon couldn't find a SimonStays stay for a guest, searched the web, and the guest chose ${r.placeName}${r.placeWebsite ? ' (' + r.placeWebsite + ')' : ''}.\n\nSimon has drafted an email to ${r.placeEmail || 'them (no email address was found, so add one)'} saying SimonStays referred the guest and inviting them to list.\n\nCheck it, edit it and send it (or don't): ${link}\n\n--- Draft ---\n${r.body}`,
-    html: `<p>Simon couldn't find a SimonStays stay for a guest, searched the web, and the guest chose <b>${esc(r.placeName)}</b>${r.placeWebsite ? ` (<a href="${esc(r.placeWebsite)}">${esc(r.placeWebsite)}</a>)` : ''}.</p><p>Simon has drafted an email to <b>${esc(r.placeEmail || 'them (no email address was found, so add one)')}</b> saying SimonStays referred the guest and inviting them to list.</p><p><a href="${link}" style="display:inline-block;background:#1e7d43;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:700">Check and send the email</a></p><blockquote style="border-left:3px solid #2e7d4f;margin:0;padding:6px 12px;white-space:pre-wrap;color:#444">${esc(r.body)}</blockquote>`,
+    subject: `Todd referred a guest to ${r.placeName}: approve the email?`,
+    text: `Todd couldn't find a SimonStays stay for a guest, searched the web, and the guest chose ${r.placeName}${r.placeWebsite ? ' (' + r.placeWebsite + ')' : ''}.\n\nTodd has drafted an email to ${r.placeEmail || 'them (no email address was found, so add one)'} saying SimonStays referred the guest and inviting them to list.\n\nCheck it, edit it and send it (or don't): ${link}\n\n--- Draft ---\n${r.body}`,
+    html: `<p>Todd couldn't find a SimonStays stay for a guest, searched the web, and the guest chose <b>${esc(r.placeName)}</b>${r.placeWebsite ? ` (<a href="${esc(r.placeWebsite)}">${esc(r.placeWebsite)}</a>)` : ''}.</p><p>Todd has drafted an email to <b>${esc(r.placeEmail || 'them (no email address was found, so add one)')}</b> saying SimonStays referred the guest and inviting them to list.</p><p><a href="${link}" style="display:inline-block;background:#1e7d43;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:700">Check and send the email</a></p><blockquote style="border-left:3px solid #2e7d4f;margin:0;padding:6px 12px;white-space:pre-wrap;color:#444">${esc(r.body)}</blockquote>`,
   });
 }
 
