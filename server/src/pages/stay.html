@@ -1360,13 +1360,60 @@
       else { t.pop(); simonSave(t,K); }
       simonRedrawAll();
       if(err){ var y=root.querySelector('textarea'); if(y) y.value=text; note(err,true); }
-      if(reply&&reply.waiting) simonPoll();
+      if(reply&&reply.waiting){ if(C) jeevesPoll(K, C.bookingId, root); else simonPoll(); }
     }
     SIMON.views.push({ root:root, draw:draw });
     draw();
     simonPoll();
+    if(C) jeevesPoll(K, C.bookingId, root);
     return { draw:draw };
   }
+  // The host's replies to what Jeeves passed on, while his chat is open.
+  function jeevesPoll(K, bookingId, root){
+    if(root._poll) return;
+    var check=async function(){
+      var waiting=simonLoad(K).filter(function(m){ return m.waiting; });
+      if(!root.isConnected||!waiting.length){ clearInterval(root._poll); root._poll=null; return; }
+      try{
+        var r=await fetch(API+'/public/ask/concierge/answers?bookingId='+encodeURIComponent(bookingId),{headers:authHeaders()});
+        if(!r.ok) return; var d=await r.json(), t=simonLoad(K), changed=false;
+        (d.answers||[]).forEach(function(a){
+          if(a.waiting) return;
+          var m=t.filter(function(x){ return x.waiting===a.id; })[0]; if(!m) return;
+          m.waiting=null; changed=true;
+          if(a.answer) t.push({ role:'assistant', text:a.answer, host:true });
+        });
+        if(changed){ simonSave(t,K); simonRedrawAll(); }
+      }catch(e){}
+    };
+    root._poll=setInterval(check,25000); check();
+  }
+  // Jeeves on his own page (/jeeves): the link Airbnb guests are given. Not signed in, or
+  // no stay yet: the guestbook, which signs them in and brings them back here.
+  async function openJeeves(pick){
+    if(!GTOKEN){ openGuestbook(); return; }
+    if(SIMON.ready) await SIMON.ready;
+    if(!SIMON.on){ openTrips(); return; }
+    var stays=[];
+    try{
+      var r=await fetch(API+'/public/ask/concierge/stays',{headers:authHeaders()});
+      if(r.status===401){ clearSession(); openGuestbook(); return; }
+      stays=(await r.json()).stays||[];
+    }catch(e){ openTrips(); return; }
+    if(!stays.length){ openGuestbook(); return; }
+    setPath('/jeeves');
+    var s=stays.filter(function(x){ return x.id===pick; })[0]||stays[0];
+    var host=$('#detail'), overlay=el('div','overlay');
+    overlay.onclick=function(e){ if(e.target===overlay) host.innerHTML=''; };
+    overlay.innerHTML='<div class="sheet" style="max-width:620px"><div class="sheet-head"><h2>Jeeves</h2><button class="x">&times;</button></div><div class="sheet-body">'+
+      (stays.length>1?'<div class="frm"><select id="jvStay" aria-label="Which stay">'+stays.map(function(x){ return '<option value="'+esc(x.id)+'"'+(x.id===s.id?' selected':'')+'>'+(x.demo?'🧪 Test trip: ':'')+esc(x.name)+' · '+fmtDay(x.checkIn)+' → '+fmtDay(x.checkOut)+'</option>'; }).join('')+'</select></div>':'')+
+      '<div class="simon" id="jvChat"></div><p class="note small" style="text-align:center">Jeeves is here day and night. Come back any time at <b>simonstays.co.za/jeeves</b>. In an emergency, call 112 first.</p></div></div>';
+    host.innerHTML=''; host.appendChild(overlay);
+    overlay.querySelector('.x').onclick=function(){ host.innerHTML=''; };
+    var sel=overlay.querySelector('#jvStay'); if(sel) sel.onchange=function(){ openJeeves(sel.value); };
+    simonChat(overlay.querySelector('#jvChat'), { key:'ss_conc_'+s.id, concierge:{ bookingId:s.id, name:s.name, guest:GUEST&&GUEST.name?String(GUEST.name).split(' ')[0]:'' } });
+  }
+
   // The host's replies to questions Todd passed on.
   function simonPoll(){
     if(SIMON.poll) return;
@@ -2678,11 +2725,11 @@
         '<input id="gbCode" placeholder="Booking code (if we can’t find your name), e.g. HM23XFDBYQ" autocapitalize="characters" value="'+esc(S.code||'')+'"></div>'+
         (msg||'')+'<div id="gbList"></div>'+
         '<button class="cta-btn" id="gbFind">Find my stay</button>'+
-        (GTOKEN?'':'<div class="auth-toggle" style="margin-top:10px">Already have a SimonStays account? <a id="gbSignin">Sign in</a></div>');
+        (GTOKEN?'':'<div class="auth-toggle" style="margin-top:10px">Already filled this in, or have an account? <a id="gbSignin">Sign in to chat to Jeeves</a></div>');
       var go=function(){ findStays(); };
       body.querySelector('#gbFind').onclick=go;
       body.querySelector('#gbSur').onkeydown=body.querySelector('#gbCode').onkeydown=function(e){ if(e.key==='Enter') go(); };
-      var si=body.querySelector('#gbSignin'); if(si) si.onclick=function(){ AFTER_AUTH=function(){ openGuestbook(preId); }; openAuth('login'); };
+      var si=body.querySelector('#gbSignin'); if(si) si.onclick=function(){ AFTER_AUTH=function(){ if(preId) openGuestbook(preId); else openJeeves(); }; openAuth('login'); };
     }
 
     async function findStays(){
@@ -2876,11 +2923,12 @@
         (d.chargeCents&&d.payMethod==='airbnb'?'<p class="note">We’ll send you a payment request for <b>'+rand(d.chargeCents)+'</b> through Airbnb. Thank you!</p>':'')+
         (d.chargeCents&&d.payMethod==='eft'?eftBox(d):'')+
         (d.token?'<p class="note">Your SimonStays account is ready. We’ve emailed you a link to confirm your address.</p>':'')+
-        (SIMON.on?agentHi('jeeves', d.verified?'Thank you, that is most helpful. I’m at your service from now until check-out: where to eat, what to do, or something you need in the apartment.':'Thank you, that is most helpful. As soon as this stay is on your account, you’ll find me under <b>My trips</b>.'):'')+
-        (d.verified?'<button class="cta-btn" id="gbTrips">'+(SIMON.on?'Chat to Jeeves in My trips':'See my trip')+'</button>':'<p class="note">Your host will add this stay to your account shortly.</p>')+
+        (SIMON.on?agentHi('jeeves', 'Thank you, that is most helpful. I’m at your service day and night from now until check-out: where to eat, what to do, or something you need in the apartment. You can come back to me any time at <b>simonstays.co.za/jeeves</b>.','Chat to Jeeves now','gbJeeves'):'')+
+        (d.verified?'<button class="cta-btn" id="gbTrips">See my trip</button>':'<p class="note">Your host will add this stay to <b>My trips</b> shortly. That’s where your arrival details will be.</p>')+
         '<button class="cta-btn gb-close" id="gbClose">Close</button>'+
         '</div>';
       var t=body.querySelector('#gbTrips'); if(t) t.onclick=openTrips;
+      var jv=body.querySelector('#gbJeeves'); if(jv) jv.onclick=function(){ openJeeves(S.sel&&S.sel.id); };
       body.querySelector('#gbClose').onclick=function(){ host.innerHTML=''; };
     }
 
@@ -2889,7 +2937,7 @@
     if(back){
       try{ history.replaceState(null,'','/guestbook'); }catch(e){}
       var stayId=qs.get('stay');
-      if(back==='paid'){ body.innerHTML='<div class="done"><div class="big">✅</div><h3>Payment received</h3><p class="note">Thank you! Your extras are paid and your host has been told.</p>'+(GTOKEN?'<button class="cta-btn" id="gbTrips">See my trip</button>':'')+'</div>'; var tb=body.querySelector('#gbTrips'); if(tb) tb.onclick=openTrips; return; }
+      if(back==='paid'){ body.innerHTML='<div class="done"><div class="big">✅</div><h3>Payment received</h3><p class="note">Thank you! Your extras are paid and your host has been told.</p>'+(GTOKEN?'<button class="cta-btn" id="gbTrips">Chat to Jeeves, your concierge</button>':'')+'</div>'; var tb=body.querySelector('#gbTrips'); if(tb) tb.onclick=function(){ openJeeves(stayId); }; return; }
       body.innerHTML='<div class="done"><div class="big">↩</div><h3>Payment not completed</h3><p class="note">Your guestbook is saved, but the card payment didn’t go through.</p><button class="cta-btn" id="gbRetry">Try the card payment again</button><p class="note small" style="margin-top:10px">Prefer EFT? Message us and we’ll send our bank details.</p></div>';
       body.querySelector('#gbRetry').onclick=async function(){
         var btn=this; btn.disabled=true; btn.textContent='Starting payment…';
@@ -3049,7 +3097,8 @@
     else if((m=/^\/stays\/([^/]+)(?:\/([^/]+))?$/.exec(path))) openUnit({ propertyId:decodeURIComponent(m[1]), unitId:m[2]?decodeURIComponent(m[2]):null });
     else if(path==='/trips'||/^\/trips\//.test(path)) openTrips();
     else if(path==='/messages') openInbox();
-    else if(path==='/guestbook'||path==='/jeeves') openGuestbook(new URLSearchParams(location.search).get('stay'));
+    else if(path==='/jeeves') openJeeves();
+    else if(path==='/guestbook') openGuestbook(new URLSearchParams(location.search).get('stay'));
     else $('#detail').innerHTML='';
   }
   window.addEventListener('popstate', routeFromPath);

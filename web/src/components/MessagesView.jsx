@@ -772,16 +772,27 @@ const SUGGESTED = [
 
 // Airbnb guests have no email or account here, so nothing we send reaches them. The
 // host pastes this once into Airbnb's own scheduled messages.
-const JEEVES_AIRBNB = `Hello, and thank you for booking with us!
+const JEEVES_AIRBNB = `Hi [Guest first name]!
 
-Allow me to introduce myself: I'm Jeeves, the SimonStays AI concierge. I never sleep, I never sit, and I have never once dropped a tray.
+I'm looking forward to hosting you at [Listing name] on [Check-in date].
 
-From now until you check out I can help with where to eat, what to do nearby, or something you need in the apartment. Please fill in our short guestbook so we're ready for you, and then ask me anything:
-https://simonstays.co.za/jeeves
+Please take 2 minutes to fill in my guestbook, so everything is ready for you:
+👉 simonstays.co.za/guestbook
 
-What brings you to town?
+Your booking code is: [Confirmation code]
 
-Jeeves`;
+You can:
+• confirm your contact details and arrival time
+• request extras like early check-in, late check-out or an extra mattress
+• tell us about any special requests
+
+Once that's done, you'll meet Jeeves, our AI concierge. He's there day and night until you check out, for where to eat, what to do nearby, or anything you need in the apartment. Come back to him any time at:
+👉 simonstays.co.za/jeeves
+
+I'm available from 08:00 to 20:00 every day. Outside those hours, ask Jeeves: he'll help straight away, and pass on anything that needs me.
+
+See you soon!
+Simon`;
 function JeevesForAirbnb() {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -790,11 +801,11 @@ function JeevesForAirbnb() {
     <div className="jv-air">
       <Face id="jeeves" name="Jeeves" />
       <div>
-        <b>Introduce Jeeves to your Airbnb guests</b>
-        <p>Only Airbnb can message a new Airbnb guest. In Airbnb, open Messages, then Scheduled messages, and add this one to go out right after a booking is confirmed. You do it once.</p>
+        <b>Your Airbnb guestbook message, with Jeeves</b>
+        <p>Only Airbnb can message a new Airbnb guest. In Airbnb, open your scheduled guestbook message, paste this over the text, and swap each part in [square brackets] for Airbnb’s own shortcode.</p>
         {open ? (
           <>
-            <textarea rows={11} readOnly value={JEEVES_AIRBNB} onFocus={(e) => e.target.select()} />
+            <textarea rows={22} readOnly value={JEEVES_AIRBNB} onFocus={(e) => e.target.select()} />
             <button onClick={copy}>{copied ? '✓ Copied' : '📋 Copy message'}</button>
           </>
         ) : <button className="secondary" onClick={() => setOpen(true)}>Show the message</button>}

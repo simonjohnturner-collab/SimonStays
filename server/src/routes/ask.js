@@ -133,8 +133,27 @@ router.post('/concierge', async (req, res, next) => {
       console.error('[concierge] chat failed:', e.status || '', e.message);
       return res.status(502).json({ error: 'failed', message: 'Jeeves couldn’t answer just now. Please try again, or message your host.' });
     }
-    if (reply.needs_host) await concierge.escalate({ trip, reply, question: message, guestId: req.guestId }).catch((e) => console.error('[concierge] escalate failed', e.message));
-    res.json({ message: reply.message, recommendations: [], webPlaces: reply.places, waiting: null, passedToHost: !!reply.needs_host });
+    let q = null;
+    if (reply.needs_host) q = await concierge.escalate({ trip, reply, question: message, guestId: req.guestId }).catch((e) => { console.error('[concierge] escalate failed', e.message); return null; });
+    res.json({ message: reply.message, recommendations: [], webPlaces: reply.places, waiting: q && trip.known && !trip.demo ? q.id : null, passedToHost: !!q });
+  } catch (e) { next(e); }
+});
+
+// GET /public/ask/concierge/stays — the stays a signed-in guest can talk to Jeeves about.
+router.get('/concierge/stays', async (req, res, next) => {
+  try {
+    if (!req.guestId) return res.status(401).json({ error: 'sign_in' });
+    res.json({ stays: await require('../utils/concierge').staysFor(req.guestId) });
+  } catch (e) { next(e); }
+});
+
+// GET /public/ask/concierge/answers?bookingId= — the host's replies, for Jeeves's chat.
+router.get('/concierge/answers', async (req, res, next) => {
+  try {
+    if (!req.guestId) return res.status(401).json({ error: 'sign_in' });
+    const concierge = require('../utils/concierge');
+    const trip = await concierge.tripFor(req.guestId, req.query.bookingId);
+    res.json({ answers: trip ? await concierge.answersFor(req.guestId, trip) : [] });
   } catch (e) { next(e); }
 });
 

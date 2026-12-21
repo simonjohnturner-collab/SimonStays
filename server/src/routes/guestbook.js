@@ -135,6 +135,8 @@ const lockedTo = (b, acct) => !!(b.guestbookAt && b.guestAccountId && (!acct || 
 // A booking code typed by the guest: Airbnb's confirmation code or our ref.
 const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
 const codeMatches = (b, code) => !!code && code.length >= 5 && [b.resCode, b.ref].some((c) => c && String(c).toUpperCase() === code);
+// Remembered with the account that gave it, so a later save without the code keeps it.
+const codeOkFor = (b, acct, code) => codeMatches(b, cleanCode(code)) || (b.guestbookAccountId === acct.id && !!b.guestbookCodeOk);
 
 // POST /public/guestbook/find { firstName, surname } or { code } → the matching stays.
 router.post('/find', async (req, res, next) => {
@@ -254,7 +256,7 @@ router.post('/:id/details', async (req, res, next) => {
       data: {
         guestName: `${firstName} ${surname}`, guestEmail: b.guestEmail || email, guestPhone: phone,
         ...arrivalFields(body),
-        guestbookAt: new Date(), guestbookVerified: verified, guestbookAccountId: acct.id,
+        guestbookAt: new Date(), guestbookVerified: verified, guestbookCodeOk: codeOkFor(b, acct, body.code), guestbookAccountId: acct.id,
         ...(verified && !b.guestAccountId ? { guestAccountId: acct.id } : {}),
       },
     });
@@ -340,6 +342,7 @@ router.post('/:id', async (req, res, next) => {
           : !b.extrasPaidAt ? { extrasCents: null, extrasItems: Prisma.DbNull, extrasPayMethod: null } : {}),
         guestbookAt: new Date(),
         guestbookVerified: verified,
+        guestbookCodeOk: codeOkFor(b, acct, body.code),
         guestbookAccountId: acct.id,
         ...(verified && !b.guestAccountId ? { guestAccountId: acct.id } : {}),
       },

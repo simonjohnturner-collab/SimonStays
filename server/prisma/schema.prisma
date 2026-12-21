@@ -720,6 +720,7 @@ model Booking {
   securityNoticeStatus String? // 'sent' | 'too_late' | 'failed: …'
   guestbookAt          DateTime? // when the guest last completed the guestbook
   guestbookVerified    Boolean           @default(false) // the phone they gave matched the one Airbnb sent us
+  guestbookCodeOk      Boolean? // they gave the booking code (Airbnb's HM… or our ref), so they know the booking: enough for Jeeves, not for the door code
   guestbookAccountId   String? // the account that filled it in, waiting for the host to link it when unverified
   extrasCents          Int? // what the guest agreed to pay for guestbook extras and cleans
   extrasItems          Json? // those charges as lines: [{key?, date?, label, cents}]

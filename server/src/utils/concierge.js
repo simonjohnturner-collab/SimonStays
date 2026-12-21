@@ -12,19 +12,56 @@ const isoOf = (d) => new Date(d).toISOString().slice(0, 10);
 const todaySAST = () => isoOf(Date.now() + SAST_MS);
 const clip = (s, n) => { const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
-// The guest's booking if they may use the concierge for it now: confirmed, theirs
-// (or shared with them), from booking until check-out day.
+// The guest's booking if they may use the concierge for it now: confirmed, and theirs,
+// shared with them, or the one they filled the guestbook in for (Airbnb guests, who
+// needn't wait to confirm an email or be linked by the host), until check-out day.
+const mine = (acct) => ({ OR: [require('./guestAccess').onTrip(acct), { guestbookAccountId: acct.id }] });
+// Do we know it's really them? Signed in to a trip of their own, or a guestbook with the
+// right phone or booking code. A name alone lets them chat, but the host's replies (which
+// may hold a code) then go to the booking's own messages only, and the host is warned.
+const knownGuest = async (acct, b) => !!(b.demo || b.guestbookAccountId !== acct.id || b.guestAccountId === acct.id || b.guestbookVerified || b.guestbookCodeOk);
 async function tripFor(guestId, bookingId) {
   const acct = await prisma.guestAccount.findUnique({ where: { id: guestId } });
   if (!acct) return null;
   if (/^demo-/.test(String(bookingId || ''))) return demoTripFor(acct, String(bookingId).slice(5));
   const b = await prisma.booking.findFirst({
-    where: { id: String(bookingId || ''), status: 'confirmed', ...require('./guestAccess').onTrip(acct) },
+    where: { id: String(bookingId || ''), status: 'confirmed', ...mine(acct) },
     include: { unit: { include: { property: true } } },
   }).catch(() => null);
   if (!b || !b.unit) return null;
   if (todaySAST() > isoOf(b.checkOut)) return null;
+  b.known = await knownGuest(acct, b);
   return b;
+}
+
+// Every stay the guest can talk to Jeeves about, soonest first (a host's test trip last).
+async function staysFor(guestId) {
+  const acct = await prisma.guestAccount.findUnique({ where: { id: guestId } });
+  if (!acct) return [];
+  const rows = await prisma.booking.findMany({
+    where: { status: 'confirmed', dayUse: false, unitId: { not: null }, checkOut: { gte: new Date(todaySAST() + 'T00:00:00Z') }, ...mine(acct) },
+    include: { unit: { include: { property: true } } }, orderBy: { checkIn: 'asc' }, take: 10,
+  });
+  const demo = await demoTripFor(acct);
+  return [...rows, ...(demo ? [demo] : [])].map((b) => ({
+    id: b.id, demo: !!b.demo, name: `${b.unit.property.name} · Unit ${b.unit.name}`, checkIn: isoOf(b.checkIn), checkOut: isoOf(b.checkOut),
+  }));
+}
+
+// The host's replies to what Jeeves passed on, to show in the chat.
+async function answersFor(guestId, trip) {
+  if (trip.demo || !trip.known) return [];
+  const qs = await prisma.askQuestion.findMany({ where: { source: 'concierge', bookingId: trip.id, guestAccountId: guestId }, orderBy: { createdAt: 'asc' }, take: 50 });
+  return qs.map((q) => ({ id: q.id, waiting: q.status === 'needs_answer', answer: q.status === 'needs_answer' ? null : q.hostAnswer || null }));
+}
+
+// When the host is around. Simon answers from 08:00 to 20:00; other hosts haven't said.
+async function hostHours(hostId, now) {
+  const { isAdminEmail } = require('../middleware/auth');
+  const host = await prisma.host.findUnique({ where: { id: hostId }, select: { email: true } }).catch(() => null);
+  if (!host || !isAdminEmail(host.email)) return '';
+  const hour = now.getUTCHours();
+  return `\nTHE HOST'S HOURS: Simon is available from 08:00 to 20:00 every day, and is ${hour >= 8 && hour < 20 ? 'available now' : 'NOT available right now'}. You are here 24 hours a day.`;
 }
 
 // A host's test trip: when the guest account's (confirmed) email is a host's, My
@@ -120,7 +157,7 @@ You can help with:
 - Rides: SimonStays will soon book rides with Eve, our e-hailing partner, right here. For now say that's coming soon, and suggest they use a ride app or ask the host.
 - Booking a restaurant or activity: you can't book yet; give them the place's phone number or website to book.
 
-If they need something only the host can do or answer (a broken appliance, no water or electricity, an extra clean, towels, a hairdryer, a late check-out, a longer stay, a problem in the apartment), set needs_host to true, put a short note for the host in host_question, and tell them you've passed it to their host, who will reply in their Messages. In an emergency (fire, break-in, medical), tell them first to call 112 from a mobile, or 10111 for the police, then pass it to the host.
+If they need something only the host can do or answer (a broken appliance, no water or electricity, an extra clean, towels, a hairdryer, a late check-out, a longer stay, a problem in the apartment), set needs_host to true, put a short note for the host in host_question, and tell them you've passed it to their host, who will get back to them here or by email. If the host's hours are given and they aren't available now, say plainly that a person will see it from 08:00, and do what you can meanwhile (for example the nearest 24-hour pharmacy, or what the facts say about the problem). Never promise someone will come before then. In an emergency (fire, break-in, medical), tell them first to call 112 from a mobile, or 10111 for the police, then pass it to the host.
 
 Never share other guests' details or anything not in the facts. Keep "message" short (2 to 5 sentences), plain text, no markdown. South African English, Rands like R250. Reply in the guest's language.`;
 
@@ -141,7 +178,7 @@ async function chat({ trip, message, history = [] }) {
   const messages = [...turns, { role: 'user', content: String(message) }];
   const now = new Date(Date.now() + SAST_MS);
   const ctx = `THE GUEST'S STAY: ${p.name}${u.name ? ', unit ' + u.name : ''}${p.address ? ', ' + p.address : ''}. Check-in ${isoOf(trip.checkIn)}, check-out ${isoOf(trip.checkOut)} by ${u.checkOutTime || p.checkOutTime || '10:00'}. Guest: ${trip.guestName || 'the guest'}.
-It is now ${now.toISOString().slice(0, 10)} ${now.toISOString().slice(11, 16)}, South African time.`;
+It is now ${now.toISOString().slice(0, 10)} ${now.toISOString().slice(11, 16)}, South African time.${await hostHours(p.hostId, now)}`;
   const base = {
     model: claude.MODEL, max_tokens: 8000, thinking: { type: 'adaptive' },
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
@@ -180,7 +217,7 @@ async function escalate({ trip, reply, question, guestId }) {
   const q = await prisma.askQuestion.create({
     data: {
       hostId: trip.unit.property.hostId, propertyId: trip.unit.propertyId, unitId: trip.unitId, guestAccountId: guestId, bookingId: trip.demo ? null : trip.id,
-      source: 'concierge', question: (trip.demo ? '🧪 Test trip: ' : '') + (reply.host_question && reply.host_question !== question ? `${reply.host_question}\n(Guest wrote: “${clip(question, 400)}”)` : question),
+      source: 'concierge', question: (trip.demo ? '🧪 Test trip: ' : trip.known === false ? '⚠️ Not verified (found the booking by name only), so don’t send codes: ' : '') + (reply.host_question && reply.host_question !== question ? `${reply.host_question}\n(Guest wrote: “${clip(question, 400)}”)` : question),
       answer: reply.message, status: 'needs_answer',
     },
   });
@@ -188,4 +225,4 @@ async function escalate({ trip, reply, question, guestId }) {
   return q;
 }
 
-module.exports = { chat, escalate, tripFor, demoTripFor };
+module.exports = { chat, escalate, tripFor, demoTripFor, staysFor, answersFor };
