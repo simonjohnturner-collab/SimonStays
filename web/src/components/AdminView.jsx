@@ -41,7 +41,7 @@ export default function AdminView({ onClose }) {
       </header>
 
       <div className="msg-tabs">
-        {[['overview', '📊 Overview'], ['team', '🤖 AI team'], ['hosts', '👥 Hosts'], ['guests', '🧳 Guests'], ['properties', '🏠 Properties'], ['transactions', '💳 Transactions'], ['refunds', '↩️ Refunds'], ['messages', '💬 Messages'], ['traffic', '📈 Traffic'], ['bubbles', '🫧 Bubbles'], ['referrals', '🤝 Referrals'], ['township', '🏘️ Township']].map(([k, label]) => (
+        {[['overview', 'Overview'], ['team', 'AI team'], ['hosts', 'Hosts'], ['guests', 'Guests'], ['properties', 'Properties'], ['transactions', 'Transactions'], ['refunds', 'Refunds'], ['messages', 'Messages'], ['traffic', 'Traffic'], ['bubbles', 'Bubbles'], ['referrals', 'Referrals'], ['township', 'Township']].map(([k, label]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
