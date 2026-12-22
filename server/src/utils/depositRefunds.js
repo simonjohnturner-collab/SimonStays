@@ -122,12 +122,12 @@ async function listRefunds({ hostId } = {}, now = new Date()) {
   });
 }
 
-async function startRefund(bookingId, { amountCents, note, photoIds, files }, by, now = new Date()) {
+async function startRefund(bookingId, { amountCents, note, photoIds, files, early }, by, now = new Date()) {
   const b = await prisma.booking.findUnique({ where: { id: bookingId }, include: { depositRefund: true } });
   if (!b || !b.depositCents) return { error: 'not_found', status: 404, message: 'This booking has no deposit.' };
   if (b.status !== 'confirmed' || b.depositStatus !== 'held') return { error: 'not_held', status: 409, message: 'This deposit is no longer held.' };
   if (b.depositRefund) return { error: 'already_started', status: 409, message: 'A refund has already been started for this deposit.' };
-  if (today(now) < dueOn(b)) return { error: 'not_due', status: 409, message: `This deposit can't be refunded before ${dueOn(b)}, ${WAIT_DAYS} days after checkout.` };
+  if (!early && today(now) < dueOn(b)) return { error: 'not_due', status: 409, message: `This deposit can't be refunded before ${dueOn(b)}, ${WAIT_DAYS} days after checkout.` };
   const max = refundableOf(b);
   if (!Number.isInteger(amountCents) || amountCents < 1 || amountCents > max) return { error: 'bad_amount', status: 400, message: `The refund must be between R0.01 and ${rand(max)}.` };
   const reason = String(note || '').trim();
@@ -420,11 +420,41 @@ async function finishPaid(r, from, data, now) {
 
 // Paid by hand (EFT, or in the Paygate portal), recorded with its reference.
 async function markRefundPaid(id, { reference }, by, now = new Date()) {
-  const ref = String(reference || '').trim();
-  if (!ref) return { error: 'reference_required', status: 400, message: 'Enter the bank or Paygate reference for this payment.' };
+  const ref = String(reference || '').trim().slice(0, 120) || 'Paid by hand (no reference recorded)';
   const r = await prisma.depositRefund.findUnique({ where: { id } });
   if (!r) return { error: 'not_found', status: 404, message: 'Refund not found.' };
   if (!await finishPaid(r, 'approved', { reference: ref, paidBy: by, via: null }, now)) return { error: 'not_approved', status: 409, message: 'Only an approved refund can be marked as paid.' };
+  return { ok: true };
+}
+
+// Already paid by hand (usually EFT), at any stage before it's paid: started early,
+// never started, or still waiting on approval or the guest. Records it as paid in one
+// step so it leaves the list. Less than the deposit needs the reason (the rest goes to
+// the host). Not while a Paygate send is being checked: that one may already have gone.
+async function recordPaidByHand(bookingId, { amountCents, reference, note }, by, now = new Date()) {
+  const b = await prisma.booking.findUnique({ where: { id: bookingId }, include: { depositRefund: true } });
+  if (!b || !b.depositCents) return { error: 'not_found', status: 404, message: 'This booking has no deposit.' };
+  let r = b.depositRefund;
+  if (r && r.status === 'paid') return { error: 'already_paid', status: 409, message: 'This refund is already recorded as paid.' };
+  if (r && r.status === 'check') return { error: 'check_first', status: 409, message: 'This refund was sent to Paygate. Check the Paygate portal and answer that first.' };
+  if (!r && (b.status !== 'confirmed' || b.depositStatus !== 'held')) return { error: 'not_held', status: 409, message: 'This deposit is no longer held.' };
+  const max = refundableOf(b);
+  const cents = amountCents == null ? (r ? r.amountCents : max) : amountCents;
+  if (!Number.isInteger(cents) || cents < 1 || cents > max) return { error: 'bad_amount', status: 400, message: `The refund must be between R0.01 and ${rand(max)}.` };
+  const reason = String(note || '').trim() || (r && r.note) || '';
+  if (cents < max && !reason) return { error: 'note_required', status: 400, message: 'Say why the refund is less than the deposit.' };
+  const ref = String(reference || '').trim().slice(0, 120) || 'EFT (no reference recorded)';
+  const sign = { amountCents: cents, note: reason || null, approvedBy: r && r.approvedBy ? r.approvedBy : by, approvedAt: r && r.approvedAt ? r.approvedAt : now, status: 'approved', via: null, paymentId: null, lastError: null };
+  if (r) {
+    const moved = await prisma.depositRefund.updateMany({ where: { id: r.id, status: { in: ['started', 'guest', 'disputed', 'approved'] } }, data: sign });
+    if (!moved.count) return { error: 'changed', status: 409, message: 'This refund has just changed. Refresh and try again.' };
+  } else {
+    try { r = await prisma.depositRefund.create({ data: { bookingId, startedBy: by, ...sign } }); } catch (e) {
+      if (e.code === 'P2002') return { error: 'changed', status: 409, message: 'A refund was just started for this deposit. Refresh and try again.' };
+      throw e;
+    }
+  }
+  if (!await finishPaid({ id: r.id, bookingId, amountCents: cents }, 'approved', { reference: ref, paidBy: by }, now)) return { error: 'changed', status: 409, message: 'This refund has just changed. Refresh and try again.' };
   return { ok: true };
 }
 
@@ -489,4 +519,4 @@ async function cancelRefund(id) {
   return { ok: true };
 }
 
-module.exports = { refundableOf, dueOn, today, keptForHost, keptLabel, evidenceOptions, addEvidence, removeEvidence, evidenceFile, refundWhatsApp, WAIT_DAYS, listRefunds, startRefund, askGuest, guestView, guestAnswer, approveRefund, markRefundPaid, sendToPaygate, resolveCheck, cancelRefund, cardPaymentOf };
+module.exports = { refundableOf, dueOn, today, keptForHost, keptLabel, evidenceOptions, addEvidence, removeEvidence, evidenceFile, refundWhatsApp, WAIT_DAYS, listRefunds, startRefund, askGuest, guestView, guestAnswer, approveRefund, markRefundPaid, recordPaidByHand, sendToPaygate, resolveCheck, cancelRefund, cardPaymentOf };

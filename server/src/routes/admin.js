@@ -248,6 +248,11 @@ router.post('/refunds/:id/approve', async (req, res) => {
   refundReply(res, await refunds.approveRefund(req.params.id, req.body || {}, req.adminHost.email));
 });
 
+// POST /admin/refunds/booking/:bookingId/paid-by-hand { amountCents, reference, note } — already paid by EFT.
+router.post('/refunds/booking/:bookingId/paid-by-hand', async (req, res) => {
+  refundReply(res, await refunds.recordPaidByHand(req.params.bookingId, req.body || {}, req.adminHost.email));
+});
+
 // POST /admin/refunds/:id/paid { reference } — the money has been sent.
 router.post('/refunds/:id/paid', async (req, res) => {
   refundReply(res, await refunds.markRefundPaid(req.params.id, req.body || {}, req.adminHost.email));

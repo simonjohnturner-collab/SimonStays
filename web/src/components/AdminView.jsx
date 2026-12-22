@@ -686,6 +686,8 @@ function RefundAction({ x, onDone }) {
   const [err, setErr] = useState('');
   const [byHand, setByHand] = useState(false);
   const [evidence, setEvidence] = useState({ photoIds: [], files: [] });
+  const [early, setEarly] = useState(false);
+  const [eft, setEft] = useState(false);
   const r = x.refund;
 
   async function run(call) {
@@ -698,8 +700,34 @@ function RefundAction({ x, onDone }) {
   }
   const error = err && <div className="msg-warn">{err}</div>;
 
+  // Already paid by EFT: record it in one step, at any stage before it's paid.
+  const eftCents = amount.trim() ? randToCents(amount) : (r ? r.amountCents : x.refundableCents);
+  const eftNeedsReason = eftCents < x.refundableCents && !(r && r.note);
+  const eftLink = r && r.status === 'check' ? null : <button className="mini secondary" disabled={busy} onClick={() => { setEft(true); setAmount(''); setErr(''); }}>Already refunded by EFT</button>;
+  if (eft) {
+    return (
+      <div className="refund-action">
+        <div className="small"><b>Already refunded by EFT?</b> It's recorded as paid, comes off the list, and {x.guestName || 'the guest'} is told it's been paid.</div>
+        <label className="small">Amount paid <input className="amt" inputMode="decimal" value={amount} placeholder={((r ? r.amountCents : x.refundableCents) / 100).toFixed(2)} onChange={(e) => setAmount(e.target.value)} /></label>
+        {eftNeedsReason && <input value={note} placeholder={`Why less than ${fmtR(x.refundableCents)}? (the rest goes to the host)`} aria-label="Reason for the lower refund" onChange={(e) => setNote(e.target.value)} />}
+        <input value={reference} placeholder="Bank reference (optional)" aria-label="Bank reference" onChange={(e) => setReference(e.target.value)} />
+        <button className="mini" disabled={busy || !(eftCents > 0) || (eftNeedsReason && !note.trim())} onClick={() => run(() => api.adminRefundPaidByHand(x.bookingId, eftCents, reference, note))}>Refund done: {fmtR(eftCents > 0 ? eftCents : 0)}</button>
+        <button className="mini secondary" disabled={busy} onClick={() => { setEft(false); setAmount(''); setErr(''); }}>Back</button>
+        {error}
+      </div>
+    );
+  }
+
   if (!r) {
-    if (!x.due) return <span className="muted small">Available from {fmtDay(x.dueOn)}</span>;
+    if (!x.due && !early) {
+      return (
+        <div className="refund-action">
+          <span className="muted small">The 7 days end {fmtDay(x.dueOn)}</span>
+          <button className="mini" onClick={() => setEarly(true)}>Start early</button>
+          {eftLink}
+        </div>
+      );
+    }
     const typed = amount.trim() ? randToCents(amount) : x.refundableCents;
     return (
       <div className="refund-action">
@@ -707,8 +735,9 @@ function RefundAction({ x, onDone }) {
         {typed < x.refundableCents && <input value={note} placeholder="Why less than the deposit? (the guest sees this)" aria-label="Reason for the lower refund" onChange={(e) => setNote(e.target.value)} />}
         {typed < x.refundableCents && <div className="muted small">{fmtR(x.refundableCents - typed)} kept back. {x.guestName || 'The guest'} is sent this to agree; once they agree, the refund is paid.</div>}
         {typed < x.refundableCents && <EvidencePicker bookingId={x.bookingId} value={evidence} onChange={setEvidence} />}
-        <button className="mini" disabled={busy || (typed < x.refundableCents && !note.trim())} onClick={() => run(() => api.adminStartRefund(x.bookingId, typed, note, typed < x.refundableCents ? evidence : {}))}>{typed < x.refundableCents ? 'Send to guest to agree' : 'Start refund'}</button>
-        {error}
+        <button className="mini" disabled={busy || (typed < x.refundableCents && !note.trim())} onClick={() => run(() => api.adminStartRefund(x.bookingId, typed, note, typed < x.refundableCents ? evidence : {}, !x.due))}>{typed < x.refundableCents ? 'Send to guest to agree' : 'Start refund'}{!x.due ? ' early' : ''}</button>
+        {!x.due && <button className="mini secondary" disabled={busy} onClick={() => setEarly(false)}>Wait instead</button>}
+        {eftLink}{error}
       </div>
     );
   }
@@ -740,7 +769,7 @@ function RefundAction({ x, onDone }) {
           : <div className="small"><b>{x.guestName || 'The guest'} doesn’t agree</b> ({fmtWhen(r.guestAt)}): <span className="tx-wrap">{r.guestReply}</span><div className="muted">The deposit stays held. Cancel and start again with a new amount, or approve if you’ve since agreed.</div></div>}
         {r.status === 'guest' && <button className="mini" disabled={busy} onClick={() => run(() => api.adminAskGuestRefund(r.id))}>Send again</button>}
         <details className="small"><summary>Agreed another way?</summary>{approveBox(`Type ${fmtR(r.amountCents)} to approve`)}</details>
-        {cancel}{error}
+        {eftLink}{cancel}{error}
       </div>
     );
   }
@@ -749,7 +778,7 @@ function RefundAction({ x, onDone }) {
       <div className="refund-action">
         {reduced && <button className="mini" disabled={busy} onClick={() => run(() => api.adminAskGuestRefund(r.id))}>Send to {x.guestName || 'guest'} to agree</button>}
         {approveBox(`Type ${fmtR(r.amountCents)} to approve`)}
-        {cancel}{error}
+        {eftLink}{cancel}{error}
       </div>
     );
   }
@@ -759,6 +788,7 @@ function RefundAction({ x, onDone }) {
       <div className="refund-action">
         <button className="mini" disabled={busy} onClick={() => window.confirm(`Send ${fmtR(r.amountCents)} back to ${x.guestName || 'the guest'}'s card through Paygate? The money comes out of the SimonStays bank account.`) && run(() => api.adminSendRefund(r.id))}>Send {fmtR(r.amountCents)} to card</button>
         <button className="mini" disabled={busy} onClick={() => setByHand(true)}>Paid by hand instead</button>
+        {eftLink}
         {cancel}{lastError}{error}
       </div>
     );
@@ -769,8 +799,8 @@ function RefundAction({ x, onDone }) {
         ? <div className="small">The card payment is more than 6 months old, so Paygate can't refund it. Send {fmtR(r.amountCents)} by EFT, then record it.</div>
         : <div className="small">Send {fmtR(r.amountCents)} {x.method === 'Card' ? 'in the Paygate portal' : 'by EFT'}, then record it.</div>}
       {lastError}
-      <input value={reference} placeholder={x.method === 'Card' && !x.cardTooOld ? 'Paygate reference' : 'Bank reference'} aria-label="Payment reference" onChange={(e) => setReference(e.target.value)} />
-      <button className="mini" disabled={busy || !reference.trim()} onClick={() => run(() => api.adminRefundPaid(r.id, reference))}>Mark as paid</button>
+      <input value={reference} placeholder={x.method === 'Card' && !x.cardTooOld ? 'Paygate reference (optional)' : 'Bank reference (optional)'} aria-label="Payment reference" onChange={(e) => setReference(e.target.value)} />
+      <button className="mini" disabled={busy} onClick={() => run(() => api.adminRefundPaid(r.id, reference))}>Refund done: mark as paid</button>
       {cancel}{error}
     </div>
   );
@@ -788,24 +818,8 @@ function Refunds({ hostFilter, HostPicker }) {
   const ready = held.filter((x) => x.due && !x.refund);
   const underWay = held.filter((x) => x.refund);
   const paid = rows.filter((x) => x.refund && x.refund.status === 'paid');
-  return (
-    <>
-      <div className="admin-tools admin-filters"><HostPicker /></div>
-      {msg && <p className="small">{msg}</p>}
-      {!data ? <p className="muted small">Loading…</p> : (
-        <>
-          <div className="mk-tiles">
-            <Tile label="Deposits held" value={total(held)} sub={`${held.length} booking${held.length === 1 ? '' : 's'}`} />
-            <Tile label="Ready to start" value={ready.length} sub={total(ready)} />
-            <Tile label="Under way" value={underWay.length} sub={total(underWay)} />
-            <Tile label="Paid" value={paid.length} sub={total(paid)} />
-          </div>
-          <p className="muted small">A refund can start {data.waitDays} days after checkout. Start it, then approve it by retyping the amount. If you keep some back, give the reason: the guest is sent it to agree, and once they agree the refund is approved and (by card) paid automatically. A card payment is then sent back through Paygate in one click; an EFT is paid by hand and recorded with its reference. The guest is told once it's paid.</p>
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead><tr><th>Guest</th><th>Stay</th><th>Host</th><th>Paid by</th><th className="num">Deposit</th><th>Stage</th><th>Next step</th></tr></thead>
-              <tbody>
-                {rows.map((x) => (
+  const [showPaid, setShowPaid] = useState(false);
+  const row = (x) => (
                   <tr key={x.bookingId}>
                     <td className="small tx-wrap">{x.guestName || '—'}<div className="muted">{x.guestEmail}{x.guestPhone ? ` · ${x.guestPhone}` : ''}</div></td>
                     <td className="small">{place(x)}<div className="muted">{x.ref ? `${x.ref} · ` : ''}out {fmtDay(x.checkOut)}</div></td>
@@ -818,8 +832,28 @@ function Refunds({ hostFilter, HostPicker }) {
                       {x.refund && <RefundEvidence x={x} onDone={load} />}</td>
                     <td><RefundAction key={x.refund ? `${x.refund.id}-${x.refund.status}` : 'new'} x={x} onDone={load} /></td>
                   </tr>
-                ))}
-                {rows.length === 0 && <tr><td colSpan={7} className="muted small" style={{ padding: 16 }}>No deposits held.</td></tr>}
+  );
+  return (
+    <>
+      <div className="admin-tools admin-filters"><HostPicker /></div>
+      {msg && <p className="small">{msg}</p>}
+      {!data ? <p className="muted small">Loading…</p> : (
+        <>
+          <div className="mk-tiles">
+            <Tile label="Deposits held" value={total(held)} sub={`${held.length} booking${held.length === 1 ? '' : 's'}`} />
+            <Tile label="Ready to start" value={ready.length} sub={total(ready)} />
+            <Tile label="Under way" value={underWay.length} sub={total(underWay)} />
+            <Tile label="Paid" value={paid.length} sub={total(paid)} />
+          </div>
+          <p className="muted small">A refund can start {data.waitDays} days after checkout, or earlier with “Start early”. Already paid a guest by EFT? Use “Already refunded by EFT” and it comes off the list. Start it, then approve it by retyping the amount. If you keep some back, give the reason: the guest is sent it to agree, and once they agree the refund is approved and (by card) paid automatically. A card payment is then sent back through Paygate in one click; an EFT is paid by hand and recorded with its reference. The guest is told once it's paid.</p>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead><tr><th>Guest</th><th>Stay</th><th>Host</th><th>Paid by</th><th className="num">Deposit</th><th>Stage</th><th>Next step</th></tr></thead>
+              <tbody>
+                {held.map(row)}
+                {held.length === 0 && <tr><td colSpan={7} className="muted small" style={{ padding: 16 }}>No deposits held.</td></tr>}
+                {paid.length > 0 && <tr><td colSpan={7} style={{ padding: '12px 8px' }}><button className="mini secondary" onClick={() => setShowPaid(!showPaid)}>{showPaid ? 'Hide' : 'Show'} {paid.length} paid refund{paid.length === 1 ? '' : 's'}</button></td></tr>}
+                {showPaid && paid.map(row)}
               </tbody>
             </table>
           </div>
