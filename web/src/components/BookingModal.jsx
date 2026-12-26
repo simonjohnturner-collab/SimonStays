@@ -172,6 +172,8 @@ export default function BookingModal({ unit, booking, floating, defaultCheckIn =
       if (e.status === 409 && e.data?.conflicts) {
         setMsg({ text: '⛔ Those dates clash on this unit.', kind: 'err' });
         setConflicts(e.data.conflicts);
+      } else if (e.status === 404 && editing) {
+        setMsg({ text: 'This booking has changed since you opened it (updated or cancelled from Airbnb). Close this, open it again from the board, and save.', kind: 'err' });
       } else setMsg({ text: e.message, kind: 'err' });
     } finally { setBusy(false); }
   }

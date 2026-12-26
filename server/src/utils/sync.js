@@ -53,6 +53,10 @@ async function syncUnit(unitId) {
     // import and every booking in it is "new" — don't alert the host for those.
     const importedBefore = !!(await prisma.syncLog.findFirst({ where: { unitId, channelType: ch.type, ok: true }, select: { id: true } }));
     let added = 0, updated = 0;
+    // Every uid in this feed (current/future stays), so a stay that comes back
+    // under a NEW uid can be told apart from one that's still listed.
+    const feedUids = new Set(events.filter((ev) => ev.end >= startOfToday)
+      .map((ev) => ev.uid || `${ch.type}|${ev.start.toISOString()}|${ev.end.toISOString()}`));
     for (const ev of events) {
       // Only sync current/future stays. Past events are left entirely alone —
       // never created, updated, or (below) deleted — so completed bookings stay
@@ -63,13 +67,24 @@ async function syncUnit(unitId) {
       const code = ev.resCode || null;
       const guestName = resolveName(ev, code, nameByCode, ch.type);
 
-      const existing = await prisma.booking.findUnique({
+      let existing = await prisma.booking.findUnique({
         where: { unitId_externalUid: { unitId, externalUid: uid } },
       });
+      // Airbnb sometimes re-issues a stay (blocks especially) under a new uid. Keep
+      // the SAME booking and just take the new uid: deleting and re-creating it
+      // gave it a new id, so a booking open on the board failed to save with
+      // "not_found", and its mid-stay cleans, messages and payments went with it.
+      if (!existing) {
+        existing = await prisma.booking.findFirst({
+          where: { unitId, source, checkIn: ev.start, checkOut: ev.end, externalUid: { not: null, notIn: [...feedUids] } },
+          orderBy: { createdAt: 'desc' },
+        });
+      }
       if (existing) {
         await prisma.booking.update({
           where: { id: existing.id },
           data: {
+            externalUid: uid,
             checkIn: ev.start, checkOut: ev.end,
             // keep a hand-typed name; only fill placeholders
             guestName: isPlaceholder(existing.guestName) ? guestName : existing.guestName,
