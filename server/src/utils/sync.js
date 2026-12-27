@@ -57,6 +57,7 @@ async function syncUnit(unitId) {
     // under a NEW uid can be told apart from one that's still listed.
     const feedUids = new Set(events.filter((ev) => ev.end >= startOfToday)
       .map((ev) => ev.uid || `${ch.type}|${ev.start.toISOString()}|${ev.end.toISOString()}`));
+    const claimed = new Set(); // bookings already taken over by an event in this feed
     for (const ev of events) {
       // Only sync current/future stays. Past events are left entirely alone —
       // never created, updated, or (below) deleted — so completed bookings stay
@@ -74,12 +75,23 @@ async function syncUnit(unitId) {
       // the SAME booking and just take the new uid: deleting and re-creating it
       // gave it a new id, so a booking open on the board failed to save with
       // "not_found", and its mid-stay cleans, messages and payments went with it.
+      // It can come back with different dates too: Airbnb trims the nights already
+      // past off a block (24-27 Dec came back as 25-27 overnight, so Aggie's clean
+      // on it vanished and she was told it was cancelled). So the booking it
+      // replaces is this channel's booking whose uid has left the feed and that is:
+      //   - a reservation: the one with the same reservation code, whatever the dates;
+      //   - a block: a block (no code) overlapping it with the same check-in or the
+      //     same check-out.
       if (!existing) {
+        const gone = { unitId, source, externalUid: { not: null, notIn: [...feedUids] }, checkOut: { gte: startOfToday }, id: { notIn: [...claimed] } };
         existing = await prisma.booking.findFirst({
-          where: { unitId, source, checkIn: ev.start, checkOut: ev.end, externalUid: { not: null, notIn: [...feedUids] } },
+          where: code
+            ? { ...gone, resCode: code }
+            : { ...gone, resCode: null, checkIn: { lt: ev.end }, checkOut: { gt: ev.start }, OR: [{ checkIn: ev.start }, { checkOut: ev.end }] },
           orderBy: { createdAt: 'desc' },
         });
       }
+      if (existing) claimed.add(existing.id);
       if (existing) {
         await prisma.booking.update({
           where: { id: existing.id },
