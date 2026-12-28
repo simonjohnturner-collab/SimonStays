@@ -1427,11 +1427,12 @@ model WebReferral {
   @@index([sessionId])
 }
 
-// A buyer's interest in a unit on SimonSells. Goes to SimonStays, not the host.
+// A buyer's (or seller's) request for SimonStays to get in touch, from SimonSells. Goes to SimonStays, not the host.
 model SaleEnquiry {
   id             String   @id @default(uuid())
-  unitId         String
-  unit           Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unitId         String? // the unit, or none (e.g. an owner asking about selling)
+  unit           Unit?    @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  source         String? // listing | todd (a callback Todd took in the chat)
   guestAccountId String?
   name           String?
   email          String?

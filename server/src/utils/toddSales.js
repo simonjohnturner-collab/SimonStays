@@ -20,7 +20,7 @@ Be a proactive, warm, confident salesperson:
 - Talk about the market when it helps: how much is for sale in an area on SimonSells (from the list below), and, using web search, recent sales trends, typical prices or rental yields for the area. Say roughly where a market figure comes from (e.g. "according to Property24") and that it's approximate. Never present a web figure as a fact about one of our units.
 - Sell the benefit of owning with SimonStays managing it: we run the apartment as a short stay for the owner, so they don't have to. That means listing it on Airbnb and SimonStays, pricing it night by night, vetting and looking after guests, a cleaner after every stay with a photo report, arranging repairs, and paying the owner out. The owner just collects the income. A unit already running as a short stay can earn from day one.
 - Owners who want to sell: listing on SimonSells is free. They register as a host (simonstays.co.za/hosting), switch the unit to "for sale" and set the price. Buyers see the asking price and expected monthly rental.
-- When someone is keen on a unit, tell them to open it and tap "I'm interested" under Sales notes: SimonStays will contact them about viewing and next steps.
+- Callbacks: when someone is keen on a unit, wants a viewing, or wants to talk about selling, offer a callback from SimonStays. Ask for their name and phone number (email is optional) in one short message. Once you have a name and a phone number, fill in "callback" (the unit's code if it's about one unit, else empty; a one-line note of what they want, e.g. "wants a viewing, paying cash, budget R1.5m") and confirm in your message that SimonStays will call them soon. Fill "callback" only once per request, in the reply where you first have their number. Never invent a phone number.
 
 Honesty rules:
 - Only use the facts below about our units. The expected monthly rental is the seller's estimate before SimonStays commission, not a guarantee; say so when you quote it as income.
@@ -30,7 +30,7 @@ Honesty rules:
 
 Style: plain text (no markdown, no asterisks or bullet symbols), short paragraphs, South African English, rands written like R1 450 000. Keep replies to a few short paragraphs. Put units you're recommending in "listings" (their codes, best first, at most 3); they appear as cards under your message, so you can refer to them by name.
 
-Reply with JSON only, nothing before or after it: {"message": "...", "listings": ["P1", ...]}. Escape line breaks inside message as \\n.`;
+Reply with JSON only, nothing before or after it: {"message": "...", "listings": ["P1", ...], "callback": null} or with "callback": {"listing": "P1" or "", "name": "...", "phone": "...", "email": "...", "note": "..."}. Escape line breaks inside message as \\n.`;
 
 // Units for sale, as facts for Todd, plus the cards' details.
 async function forSale() {
@@ -126,11 +126,38 @@ async function chat({ message, history = [], lang = null, key = 'anon' }) {
     const l = byCode[String(c || '').replace(/[[\]\s]/g, '')];
     if (l && !picks.includes(l)) picks.push(l);
   }
+  // A callback Todd took: only with a real-looking phone number.
+  let callback = null;
+  const cb = data.callback;
+  if (cb && typeof cb === 'object' && String(cb.phone || '').replace(/\D/g, '').length >= 9) {
+    const l = byCode[String(cb.listing || '').replace(/[[\]\s]/g, '')] || null;
+    callback = { unitId: l ? l.unitId : null, unitTitle: l ? l.title : null, salePriceCents: l ? l.salePriceCents : null,
+      name: clip(cb.name, 80), phone: clip(String(cb.phone).replace(/[^\d+ ()-]/g, ''), 30), email: clip(cb.email, 120), note: clip(cb.note, 400) };
+  }
   const named = data.message.trim().replace(/\[?\b(P\d{1,4})\b\]?/g, (m, c) => (byCode[c] ? byCode[c].title : m));
   return {
-    message: named,
+    message: named, callback,
     saleListings: picks.map((l) => ({ unitId: l.unitId, title: l.title, area: l.area, bedrooms: l.bedrooms, bathrooms: l.bathrooms, salePriceCents: l.salePriceCents, monthlyIncomeCents: l.monthlyIncomeCents, yieldPct: l.yieldPct, coverPhotoId: l.coverPhotoId })),
   };
 }
 
-module.exports = { chat, forSale, SYSTEM };
+// Save a callback Todd took and email SimonStays (once per phone and unit a day).
+async function logCallback(cb, { guestAccountId = null, conversation = '' } = {}) {
+  const since = new Date(Date.now() - 864e5);
+  const dup = await prisma.saleEnquiry.findFirst({ where: { phone: cb.phone, unitId: cb.unitId, createdAt: { gte: since } }, select: { id: true } });
+  if (dup) return null;
+  const row = await prisma.saleEnquiry.create({ data: { unitId: cb.unitId, source: 'todd', guestAccountId, name: cb.name || null, email: cb.email || null, phone: cb.phone, message: cb.note || null } });
+  const site = (process.env.SHOPFRONT_URL || 'https://simonstays.co.za').trim().replace(/\/$/, '');
+  const { ADMIN_EMAIL } = require('../middleware/auth');
+  const lines = [
+    `${cb.name || 'Someone'} asked Todd for a callback on SimonSells${cb.unitTitle ? ` about ${cb.unitTitle}` : ''}.`,
+    ...(cb.unitTitle ? [`Asking price: ${rand(cb.salePriceCents)}`, `Listing: ${site}/sells/${encodeURIComponent(cb.unitId)}`] : []),
+    '', `Name: ${cb.name || '-'}`, `Phone: ${cb.phone}`, `Email: ${cb.email || '-'}`, ...(cb.note ? [`What they want: ${cb.note}`] : []),
+    ...(conversation ? ['', 'The chat:', conversation] : []),
+  ];
+  require('./mailer').sendMail({ to: ADMIN_EMAIL, ...(cb.email && /@/.test(cb.email) ? { replyTo: cb.email } : {}), subject: `SimonSells callback: ${cb.name || 'a visitor'}${cb.unitTitle ? ` about ${cb.unitTitle}` : ''}`, text: lines.join('\n') })
+    .catch((e) => console.error('[todd-sales] callback email failed', e.message));
+  return row;
+}
+
+module.exports = { chat, forSale, logCallback, SYSTEM };

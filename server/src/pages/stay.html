@@ -1400,7 +1400,7 @@
       }catch(e){ err=NAME+' couldn’t answer just now. Check your connection and try again.'; }
       SIMON.busy=false;
       t=simonLoad(K);
-      if(reply){ t.push({ role:'assistant', text:reply.message, recs:reply.recommendations||[], sales:reply.saleListings||[], web:reply.webPlaces||[], waiting:reply.waiting||null }); simonSave(t,K); }
+      if(reply){ t.push({ role:'assistant', text:reply.message+(reply.callback?'\n\n✅ Callback requested. SimonStays will phone you.':''), recs:reply.recommendations||[], sales:reply.saleListings||[], web:reply.webPlaces||[], waiting:reply.waiting||null }); simonSave(t,K); }
       else { t.pop(); simonSave(t,K); }
       simonRedrawAll();
       if(err){ var y=root.querySelector('textarea'); if(y) y.value=text; note(err,true); }
@@ -1410,7 +1410,7 @@
     draw();
     simonPoll();
     if(C) jeevesPoll(K, C.bookingId, root);
-    return { draw:draw };
+    return { draw:draw, send:send };
   }
   // The host's replies to what Jeeves passed on, while his chat is open.
   function jeevesPoll(K, bookingId, root){
@@ -3013,7 +3013,7 @@
   }
 
   // ---- Township Stays: longer rentals. Tenants sign in to see a host's contact details. ----
-  var TS_LIST=null, SL_LIST=null;
+  var TS_LIST=null, SL_LIST=null, SL_TODD=null;
   function setSection(sect){
     var t=(sect==='township'), sl=(sect==='sells');
     document.body.classList.toggle('ts-mode', t);
@@ -3021,7 +3021,7 @@
     $('#sectStays').classList.toggle('on', !t && !sl); $('#sectSells').classList.toggle('on', sl); $('#sectTownship').classList.toggle('on', t);
     if(t && !TS_LIST) loadTownship();
     if(sl && !SL_LIST) loadSells();
-    if(sl && SIMON.ready) SIMON.ready.then(function(){ var box=$('#slTodd'); if(SIMON.on && box && !box.firstChild){ box.hidden=false; simonChat(box,{ sales:true, key:'ss_todd_sales' }); } });
+    if(sl && SIMON.ready) SIMON.ready.then(function(){ var box=$('#slTodd'); if(SIMON.on && box && !box.firstChild){ box.hidden=false; SL_TODD=simonChat(box,{ sales:true, key:'ss_todd_sales' }); } });
   }
   // The address of the section showing: /, /sells or /township.
   function sectionHome(){ var b=document.body.classList; return b.contains('ts-mode')?'/township':b.contains('sl-mode')?'/sells':'/'; }
@@ -3191,30 +3191,26 @@
     bindGalleries(host);
     slContactStart(x);
   }
+  // Under the sales notes: talk to Todd, who answers questions and takes a callback
+  // for SimonStays (utils/toddSales.js). Without Todd, an email to SimonStays.
   function slContactStart(x){
     var box=$('#slContact'); if(!box) return;
-    box.innerHTML='<textarea id="slMsg" placeholder="Optional: questions, when you could view it, how you’d pay…"></textarea><button class="cta-btn" id="slGo">I’m interested</button><p class="note small" style="margin:8px 0 0">SimonStays will contact you about this place.</p>';
-    $('#slGo').onclick=function(){ slEnquire(x); };
+    if(!SIMON.on){
+      box.innerHTML='<a class="cta-btn" style="display:inline-block;text-align:center" href="mailto:support@simonstays.co.za?subject='+encodeURIComponent('SimonSells: '+x.name)+'">Ask SimonStays to call me</a>';
+      return;
+    }
+    box.innerHTML='<button class="cta-btn" id="slTalk">💬 Talk to Todd · request a callback</button><p class="note small" style="margin:8px 0 0">Ask Todd anything about this place, or leave your number and SimonStays will call you.</p>';
+    $('#slTalk').onclick=function(){ slTalk(x); };
   }
-  async function slEnquire(x, phone){
-    var msg=(($('#slMsg')||{}).value||'').trim();
-    if(!GTOKEN){ AFTER_AUTH=function(){ openSell(x.id); }; openAuth('login', null, 'Sign in or create an account so SimonStays can contact you about this place.'); return; }
-    var box=$('#slContact'); if(!box) return;
-    if(msg) box.dataset.msg=msg; msg=msg||box.dataset.msg||'';
-    var btn=$('#slGo'); if(btn) btn.disabled=true;
-    try{
-      var r=await fetch(API+'/public/sells/'+encodeURIComponent(x.id)+'/enquire',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({message:msg,phone:phone||''})});
-      if(r.status===401){ clearSession(); return slEnquire(x, phone); }
-      var d=await r.json();
-      if(!r.ok) throw new Error(d.message||'Could not send that.');
-      if(d.status==='need_phone'){
-        box.innerHTML='<div class="who">Your phone number</div><p class="note small" style="margin:0">So SimonStays can call you about this place.</p><div class="frm"><input id="slPhone" placeholder="e.g. 072 123 4567" autocomplete="tel" /></div><button class="cta-btn" id="slPhoneGo">Send</button>';
-        box.dataset.msg=msg;
-        $('#slPhoneGo').onclick=function(){ var v=($('#slPhone').value||'').trim(); if(v.replace(/\D/g,'').length<9){ $('#slPhone').focus(); return; } slEnquire(x, v); };
-        return;
-      }
-      box.innerHTML='<div class="who">Thank you</div><p class="note" style="margin:0">SimonStays has your details and will contact you about '+esc(x.name)+'.</p>';
-    }catch(e){ if(btn) btn.disabled=false; box.insertAdjacentHTML('beforeend','<div class="msg err">'+esc(e.message)+'</div>'); }
+  function slTalk(x){
+    $('#detail').innerHTML='';
+    setSection('sells');
+    var tries=0, go=function(){
+      if(!SL_TODD){ if(++tries<40) return setTimeout(go,100); return; }
+      var box=$('#slTodd'); if(box) box.scrollIntoView({behavior:'smooth',block:'start'});
+      SL_TODD.send('I’m interested in '+x.name+', asking '+slRand(x.salePriceCents)+'. Please can SimonStays call me back?');
+    };
+    go();
   }
 
   // ---- Every screen has an address: / · /stays/:property/:unit · /trips · /messages ----

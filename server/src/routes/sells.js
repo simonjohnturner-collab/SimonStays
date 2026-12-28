@@ -56,7 +56,7 @@ router.post('/:unitId/enquire', authGuest, wrap(async (req, res) => {
   // One enquiry per buyer per unit a day is plenty.
   const recent = await prisma.saleEnquiry.findFirst({ where: { unitId: u.id, guestAccountId: acct.id, createdAt: { gte: new Date(Date.now() - 864e5) } } });
   if (recent) return res.json({ status: 'sent' });
-  await prisma.saleEnquiry.create({ data: { unitId: u.id, guestAccountId: acct.id, name: acct.name, email: acct.email, phone, message } });
+  await prisma.saleEnquiry.create({ data: { unitId: u.id, source: 'listing', guestAccountId: acct.id, name: acct.name, email: acct.email, phone, message } });
   const x = shape(u, false), rand = (c) => `R${Math.round(c / 100).toLocaleString('en-ZA')}`;
   const site = (process.env.SHOPFRONT_URL || 'https://simonstays.co.za').trim().replace(/\/$/, '');
   const lines = [

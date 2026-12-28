@@ -100,7 +100,12 @@ router.post('/simon', async (req, res, next) => {
     if (b.mode === 'sales') {
       try {
         const r = await require('../utils/toddSales').chat({ message, history: Array.isArray(b.history) ? b.history : [], lang, key: sessionId || req.guestId || req.ip });
-        return res.json({ message: r.message, recommendations: [], webPlaces: [], saleListings: r.saleListings, waiting: null });
+        if (r.callback) {
+          const hist = (Array.isArray(b.history) ? b.history : []).slice(-10).map((h) => `${h && h.role === 'assistant' ? 'Todd' : 'Visitor'}: ${String((h && h.text) || '').slice(0, 600)}`);
+          const conversation = [...hist, `Visitor: ${message}`, `Todd: ${r.message}`].join('\n');
+          await require('../utils/toddSales').logCallback(r.callback, { guestAccountId: req.guestId || null, conversation }).catch((e) => console.error('[todd-sales] callback not saved', e.message));
+        }
+        return res.json({ message: r.message, recommendations: [], webPlaces: [], saleListings: r.saleListings, callback: !!r.callback, waiting: null });
       } catch (e) {
         console.error('[todd-sales] chat failed:', e.status || '', e.message);
         return res.status(502).json({ error: 'failed', message: 'Todd couldn’t answer just now. Please try again.' });
