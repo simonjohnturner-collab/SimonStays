@@ -706,7 +706,7 @@ function SellSection({ p, u, editUnit, autoSaveUnit }) {
         <b>This unit is for sale</b>
       </label>
       {u.forSale && (<>
-        <label className="attr wide">What a buyer can earn per month <span className="muted small">— rental income before SimonStays commission (R)</span>
+        <label className="attr wide">Expected monthly rental <span className="muted small">— rental income before SimonStays commission (R)</span>
           <RandInput cents={u.saleMonthlyIncomeCents ?? null} placeholder="e.g. 18000"
             onChange={(c) => editUnit(p.id, u.id, { saleMonthlyIncomeCents: c })} onBlur={() => autoSaveUnit(u)} />
         </label>

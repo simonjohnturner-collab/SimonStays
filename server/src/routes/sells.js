@@ -61,7 +61,7 @@ router.post('/:unitId/enquire', authGuest, wrap(async (req, res) => {
   const site = (process.env.SHOPFRONT_URL || 'https://simonstays.co.za').trim().replace(/\/$/, '');
   const lines = [
     `${acct.name || 'A buyer'} is interested in buying ${x.name}.`,
-    `Asking price: ${rand(x.salePriceCents)}${x.monthlyIncomeCents ? ` · earns about ${rand(x.monthlyIncomeCents)} a month before SimonStays commission` : ''}`,
+    `Asking price: ${rand(x.salePriceCents)}${x.monthlyIncomeCents ? ` · expected monthly rental ${rand(x.monthlyIncomeCents)} before SimonStays commission` : ''}`,
     `Host: ${u.property.host?.name || '-'}`,
     '', `Buyer: ${acct.name || '-'}`, `Phone: ${phone}`, `Email: ${acct.email}`,
     ...(message ? ['', `Their message: ${message}`] : []),

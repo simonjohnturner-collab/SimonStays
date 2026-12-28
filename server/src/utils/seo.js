@@ -129,8 +129,8 @@ async function shopPage(html, { path, propertyId, unitId }) {
     return { status: 200, html: html.replace(/<title>[^<]*<\/title>/, () => head({ title, desc, path: t ? `/township/${encodeURIComponent(t.id)}` : '/township' })) };
   }
   if (!s && path.startsWith('/sells')) {
-    const title = 'SimonSells: short-stay apartments for sale, with what they earn | SimonStays';
-    const desc = 'Buy a short-stay apartment that already earns. See the asking price and what it can earn a month.';
+    const title = 'SimonSells: short-stay apartments for sale, with expected monthly rental | SimonStays';
+    const desc = 'Buy a short-stay apartment that already earns. See the asking price and the expected monthly rental.';
     return { status: 200, html: html.replace(/<title>[^<]*<\/title>/, () => head({ title, desc, path: '/sells' })) };
   }
   if (!s) return { html, status: propertyId && !(await prisma.property.count({ where: { id: String(propertyId) } })) ? 404 : 200 };
