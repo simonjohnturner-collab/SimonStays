@@ -541,6 +541,8 @@
   .sl-notes h3{ margin:0 0 8px; font-size:17px; }
   .sl-notes .sl-nt{ margin:0 0 14px; white-space:pre-wrap; line-height:1.55; color:#374151; }
   .sl-notes textarea{ width:100%; min-height:64px; margin:0 0 8px; }
+  .sl-reviews h3{ display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .sl-stars{ font-size:14px; font-weight:600; color:var(--muted); }
   .sl-notes .who{ font-size:16px; font-weight:700; margin-bottom:6px; }
   .sl-notes .cta-btn{ margin-top:0; }
   body.ts-mode .search-bar, body.ts-mode .promos, body.ts-mode .toolbar, body.ts-mode #results, body.ts-mode #map, body.ts-mode .host-cta{ display:none !important; }
@@ -1320,7 +1322,7 @@
   function simonChat(root, opts){
     opts=opts||{};
     var K=opts.key||SIMON.key, C=opts.concierge||null, S=!!opts.sales, WHO=C?'jeeves':'todd', NAME=AGENTS[WHO].name;
-    var CHIPS=S?['What gives the best return?','What’s selling in Sandton?','How would SimonStays run it for me?','I want to sell my apartment']:C?['Where can we eat tonight?','What is there to do nearby?','How far is the nearest pharmacy?','I need a ride']:opts.focus?['Is there backup power?','Is it safe at night?','What’s nearby?','Is there parking?']
+    var CHIPS=S?[]:C?['Where can we eat tonight?','What is there to do nearby?','How far is the nearest pharmacy?','I need a ride']:opts.focus?['Is there backup power?','Is it safe at night?','What’s nearby?','Is there parking?']
       :[];
     var rec=null, listening=false, base='';
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -3183,6 +3185,7 @@
       (x.address?'<div class="sub" style="color:var(--muted)">'+esc(x.address)+'</div>':'')+
       '<div class="sl-facts">'+facts.join('')+'</div>'+
       '<div class="sl-notes"><h3>Sales notes</h3>'+(x.saleNotes?'<p class="sl-nt">'+esc(x.saleNotes)+'</p>':'')+'<div id="slContact"></div></div>'+
+      slReviewsHtml(x)+
       (x.description?'<div class="ts-sec"><h3>The place</h3><p>'+esc(x.description)+'</p></div>':'')+
       '<p class="note small" style="margin-top:14px">The expected monthly rental is the seller’s estimate as a short stay, before SimonStays commission. It isn’t a guarantee.</p>'+
     '</div></div></div>';
@@ -3190,6 +3193,14 @@
     host.querySelector('.x').onclick=function(){ host.innerHTML=''; };
     bindGalleries(host);
     slContactStart(x);
+  }
+  // What guests are saying: the building's reviews, so buyers see how it does as a short stay.
+  function slReviewsHtml(x){
+    var rv=x.reviews||[], r=x.rating;
+    if(!rv.length&&!(r&&r.count)) return '';
+    return '<div class="ts-sec sl-reviews"><h3>What guests are saying'+(r&&r.count?' <span class="sl-stars">★ '+r.average.toFixed(1)+' · '+r.count+(r.count===1?' review':' reviews')+'</span>':'')+'</h3>'+
+      (rv.length?'<div class="reviews">'+rv.map(function(v){ return '<figure class="review"><div class="rv-head"><span class="rv-av">'+esc((v.name||'G').charAt(0))+'</span><span><b>'+esc(v.name)+'</b><small>'+esc(new Date(v.at).toLocaleDateString('en-ZA',{month:'long',year:'numeric'}))+' · ★ '+v.average.toFixed(1)+(v.source==='airbnb'?' · via Airbnb':'')+'</small></span></div><blockquote>'+esc(v.comment)+'</blockquote></figure>'; }).join('')+'</div>':'')+
+      '</div>';
   }
   // Under the sales notes: talk to Todd, who answers questions and takes a callback
   // for SimonStays (utils/toddSales.js). Without Todd, an email to SimonStays.

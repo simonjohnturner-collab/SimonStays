@@ -39,7 +39,13 @@ router.get('/', wrap(async (req, res) => {
 router.get('/:unitId', wrap(async (req, res) => {
   const u = await prisma.unit.findFirst({ where: { ...LIVE, id: req.params.unitId }, select: SELECT });
   if (!u) return res.status(404).json({ error: 'not_found' });
-  res.json({ listing: shape(u, true) });
+  // What guests are saying: the building's star rating and latest written reviews, as on its stay listing.
+  const ratings = require('../utils/ratings');
+  const [rating, reviews] = await Promise.all([
+    ratings.propertyRatingOf(u.propertyId).catch(() => null),
+    ratings.propertyReviews(u.propertyId).catch(() => []),
+  ]);
+  res.json({ listing: { ...shape(u, true), rating: rating && rating.count ? { average: rating.average, count: rating.count } : null, reviews: reviews || [] } });
 }));
 
 // POST /public/sells/:unitId/enquire { phone?, message? } — a signed-in buyer is
