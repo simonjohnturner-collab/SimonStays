@@ -569,6 +569,12 @@ model Unit {
   nightPrices     NightPrice[]
   pricingGroupId  String?
   pricingGroup    PricingGroup?       @relation(fields: [pricingGroupId], references: [id], onDelete: SetNull)
+  // ---- SimonSells: this unit for sale on /sells ----
+  forSale                Boolean       @default(false)
+  saleCommissionAgreedAt DateTime? // when the host agreed to SimonStays' 5% sales commission (needed to go live)
+  salePriceCents         Int? // asking price (set on the Pricing tab)
+  saleMonthlyIncomeCents Int? // what a buyer/investor can earn a month, before SimonStays commission
+  saleEnquiries          SaleEnquiry[]
 
   @@index([propertyId])
 }
@@ -1418,4 +1424,19 @@ model WebReferral {
   createdAt    DateTime  @default(now())
 
   @@index([sessionId])
+}
+
+// A buyer's interest in a unit on SimonSells. Goes to SimonStays (who earn the 5%), not the host.
+model SaleEnquiry {
+  id             String   @id @default(uuid())
+  unitId         String
+  unit           Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  guestAccountId String?
+  name           String?
+  email          String?
+  phone          String?
+  message        String?
+  createdAt      DateTime @default(now())
+
+  @@index([unitId])
 }

@@ -62,6 +62,54 @@ function toPayload(name, v) {
   };
 }
 
+// SimonSells asking price, per unit. Saved when the box is left. A unit shows on
+// /sells once it's also switched to "for sale" with the 5% commission agreed (Listings).
+function SalePrices({ properties, onSaved }) {
+  const [text, setText] = useState({}); // unitId -> what's typed
+  const [state, setState] = useState({}); // unitId -> 'saving' | 'saved' | error text
+  const units = properties.flatMap((p) => p.units.map((u) => ({ ...u, propName: p.name })));
+  if (!units.length) return null;
+  const shown = (u) => (u.id in text ? text[u.id] : u.salePriceCents ? String(u.salePriceCents / 100) : '');
+  async function save(u) {
+    if (!(u.id in text)) return;
+    const v = text[u.id].replace(/[^0-9.]/g, ''), c = v === '' ? null : Math.round(Number(v) * 100);
+    if (c === (u.salePriceCents || null)) return;
+    setState((s) => ({ ...s, [u.id]: 'saving' }));
+    try { await api.saveUnit(u.id, { salePriceCents: c }); onSaved(u.id, c); setState((s) => ({ ...s, [u.id]: 'saved' })); }
+    catch (e) { setState((s) => ({ ...s, [u.id]: e.message })); }
+  }
+  const tag = (u) => {
+    const st = state[u.id];
+    if (st === 'saving') return <span className="sp-tag">Saving…</span>;
+    if (st && st !== 'saved') return <span className="sp-tag" style={{ color: '#b42318' }}>{st}</span>;
+    if (!u.forSale) return <span className="sp-tag">not for sale</span>;
+    if (!u.saleCommissionAgreedAt) return <span className="sp-tag">for sale · 5% not agreed yet</span>;
+    return u.salePriceCents ? <span className="sp-tag live">live on SimonSells{st === 'saved' ? ' ✓' : ''}</span> : <span className="sp-tag">for sale · add a price</span>;
+  };
+  return (
+    <section className="assign-section sale-prices">
+      <h4>Sales price (SimonSells)</h4>
+      <p className="muted small" style={{ marginTop: 0 }}>The asking price for a unit you’re selling. Switch the unit to “for sale” and agree to the 5% commission on the Listings tab.</p>
+      <div className="assign-grid">
+        {properties.map((p) => p.units.length > 0 && (
+          <div key={p.id} className="assign-prop">
+            <div className="assign-prop-name">{p.name}</div>
+            {p.units.map((u) => (
+              <div key={u.id} className="assign-row">
+                <span className="assign-unit">{u.name}</span>
+                <input inputMode="decimal" placeholder="R" value={shown(u)}
+                  onChange={(e) => setText((t) => ({ ...t, [u.id]: e.target.value }))}
+                  onBlur={() => save(u)} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }} />
+                {tag(u)}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function RateCardMatrix({ onClose }) {
   const [cols, setCols] = useState(null);
   const [properties, setProperties] = useState([]);
@@ -191,6 +239,8 @@ export default function RateCardMatrix({ onClose }) {
             </div>
           </section>
         )}
+
+        <SalePrices properties={properties} onSaved={(id, c) => setProperties((ps) => ps.map((p) => ({ ...p, units: p.units.map((u) => (u.id === id ? { ...u, salePriceCents: c } : u)) })))} />
 
         <p className="muted small" style={{ marginTop: 10 }}>Total for a stay = first night + (nights − 1) × every‑night rate, then weekly/monthly discount. The <b>→</b> copies the first group’s value across all groups.</p>
       </div>

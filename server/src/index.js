@@ -62,6 +62,8 @@ app.use('/referral', require('./routes/referral'));
 app.use(require('./routes/fix')); // repair jobs: /fix/:token (host) and /team/fix/:token (contractor)
 // Township Stays: listings, contact clicks, host payments' Paygate return.
 app.use('/public/township', require('./routes/township').pub);
+// SimonSells: units for sale, and buyers' enquiries (to SimonStays).
+app.use('/public/sells', require('./routes/sells'));
 // Public shopfront API (no auth) — mount before the auth'd catch-all routers.
 app.use('/public', require('./routes/public'));
 
@@ -239,7 +241,7 @@ app.get(['/privacy', '/privacy.html', '/privacy-policy'], (req, res) => {
 
 // Travelling: the guest site. Every screen has an address of its own; the page
 // opens the matching screen from the path (/trips/:id, /stays/:unitId, …).
-app.get(['/', '/stay', '/book', '/guestbook', '/jeeves', '/township', '/township/:listingId', '/stays/:propertyId', '/stays/:propertyId/:unitId', '/trips', '/trips/:bookingId', '/messages'], async (req, res) => {
+app.get(['/', '/stay', '/book', '/guestbook', '/jeeves', '/township', '/township/:listingId', '/sells', '/sells/:saleId', '/stays/:propertyId', '/stays/:propertyId/:unitId', '/trips', '/trips/:bookingId', '/messages'], async (req, res) => {
   res.setHeader('Content-Security-Policy', STAY_CSP);
   res.setHeader('Cache-Control', 'no-cache, must-revalidate'); // always serve the latest shopfront (map tiles, checkout, etc.)
   // Its own title, description, link preview and plain text for search engines and

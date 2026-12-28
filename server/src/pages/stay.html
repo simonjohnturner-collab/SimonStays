@@ -519,6 +519,15 @@
   #township{ display:none; }
   #township .ts-avail{ font-size:13px; color:var(--green-d); font-weight:600; margin-top:2px; }
   body.ts-mode #township{ display:block; }
+  #sells{ display:none; }
+  body.sl-mode #sells{ display:block; }
+  body.sl-mode .search-bar, body.sl-mode .promos, body.sl-mode .toolbar, body.sl-mode #results, body.sl-mode #map, body.sl-mode .host-cta{ display:none !important; }
+  .sl-banner{ background:linear-gradient(135deg,#7a4d0b,#a86b12); }
+  .sl-banner p{ color:#f6e7cc; }
+  .sl-banner a{ color:#7a4d0b; }
+  .sl-price{ margin-top:8px; font-weight:800; font-size:17px; }
+  .sl-earn{ margin-top:4px; font-size:13px; color:var(--green-d); font-weight:600; }
+  .sl-earn small{ color:var(--muted); font-weight:400; }
   body.ts-mode .search-bar, body.ts-mode .promos, body.ts-mode .toolbar, body.ts-mode #results, body.ts-mode #map, body.ts-mode .host-cta{ display:none !important; }
   .ts-banner{ margin:16px 0; padding:18px 20px; border-radius:16px; background:linear-gradient(135deg,#14622f,#1a7a3a); color:#fff; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
   .ts-banner h2{ margin:0 0 4px; font-size:20px; color:#fff; }
@@ -657,6 +666,7 @@
   <section id="tabPage" hidden></section>
   <nav class="sect-switch" aria-label="Choose a section">
     <a href="/" id="sectStays" class="on">SimonStays</a>
+    <a href="/sells" id="sectSells">SimonSells</a>
     <a href="/township" id="sectTownship">Township Stays</a>
   </nav>
   <section id="township" aria-labelledby="tsTitle">
@@ -668,6 +678,16 @@
     <div class="ts-find"><input id="tsQ" placeholder="Search by area, e.g. Soweto" /></div>
     <div class="count" id="tsCount"></div>
     <div id="tsResults" class="grid" style="margin-top:10px"></div>
+  </section>
+  <section id="sells" aria-labelledby="slTitle">
+    <div class="ts-banner sl-banner">
+      <div><h2>Selling a short-stay apartment?</h2><p>List it on SimonSells. Buyers see your asking price and what it earns a month. SimonStays charges 5% commission only when it sells.</p></div>
+      <a href="/hosting/?signup">Register as a host</a>
+    </div>
+    <div class="ts-intro"><h1 id="slTitle">SimonSells</h1><p>Short-stay apartments for sale, with what they can earn each month.</p></div>
+    <div class="ts-find"><input id="slQ" placeholder="Search by area or building" /></div>
+    <div class="count" id="slCount"></div>
+    <div id="slResults" class="grid" style="margin-top:10px"></div>
   </section>
   <div class="mode-tabs" id="modeTabs" hidden>
     <button type="button" data-mode="simon"><img src="/agents/todd.svg" alt="" width="20" height="20" style="vertical-align:-4px;margin-right:5px">Ask Todd<span class="new">NEW</span></button>
@@ -2108,7 +2128,7 @@
   function goTab(name){
     if(name==='trips') return openTrips();
     if(name==='messages') return openInbox();
-    leaveTabPage(); setPath(document.body.classList.contains('ts-mode')?'/township':'/');
+    leaveTabPage(); setPath(sectionHome());
   }
   document.querySelectorAll('#mainTabs button').forEach(function(b){ b.onclick=function(){ goTab(b.getAttribute('data-tab')); }; });
 
@@ -2969,15 +2989,20 @@
   }
 
   // ---- Township Stays: longer rentals. Tenants sign in to see a host's contact details. ----
-  var TS_LIST=null;
+  var TS_LIST=null, SL_LIST=null;
   function setSection(sect){
-    var t=(sect==='township');
+    var t=(sect==='township'), sl=(sect==='sells');
     document.body.classList.toggle('ts-mode', t);
-    $('#sectStays').classList.toggle('on', !t); $('#sectTownship').classList.toggle('on', t);
+    document.body.classList.toggle('sl-mode', sl);
+    $('#sectStays').classList.toggle('on', !t && !sl); $('#sectSells').classList.toggle('on', sl); $('#sectTownship').classList.toggle('on', t);
     if(t && !TS_LIST) loadTownship();
+    if(sl && !SL_LIST) loadSells();
   }
+  // The address of the section showing: /, /sells or /township.
+  function sectionHome(){ var b=document.body.classList; return b.contains('ts-mode')?'/township':b.contains('sl-mode')?'/sells':'/'; }
   $('#sectStays').onclick=function(e){ e.preventDefault(); setSection('stays'); $('#detail').innerHTML=''; setPath('/'); };
   $('#sectTownship').onclick=function(e){ e.preventDefault(); setSection('township'); $('#detail').innerHTML=''; setPath('/township'); };
+  $('#sectSells').onclick=function(e){ e.preventDefault(); setSection('sells'); $('#detail').innerHTML=''; setPath('/sells'); };
   async function loadTownship(){
     $('#tsCount').textContent='Loading…';
     try{ var r=await fetch(API+'/public/township'); var d=await r.json(); TS_LIST=d.listings||[]; renderTownship(); }
@@ -3084,16 +3109,100 @@
     }catch(e){ box.innerHTML='<div class="msg err">'+esc(e.message)+'</div>'; }
   }
 
+  // ---- SimonSells: short-stay units for sale. Buyers sign in to enquire; enquiries go to SimonStays. ----
+  var slRand=function(c){ return 'R'+Math.round(c/100).toLocaleString('en-ZA'); };
+  async function loadSells(){
+    $('#slCount').textContent='Loading…';
+    try{ var r=await fetch(API+'/public/sells'); var d=await r.json(); SL_LIST=d.listings||[]; renderSells(); }
+    catch(e){ $('#slCount').textContent='Could not load SimonSells. Please refresh.'; }
+  }
+  function slFacts(x){ return [x.bedrooms?x.bedrooms+' bed':'', x.bathrooms?x.bathrooms+' bath':'', x.sleeps?'sleeps '+x.sleeps:''].filter(Boolean).join(' · '); }
+  // Gross yield: a year's earnings (before SimonStays commission) over the asking price.
+  function slYield(x){ return x.monthlyIncomeCents&&x.salePriceCents ? (Math.round(x.monthlyIncomeCents*12/x.salePriceCents*1000)/10)+'%' : ''; }
+  function renderSells(){
+    var q=($('#slQ').value||'').trim().toLowerCase();
+    var list=(SL_LIST||[]).filter(function(x){ return !q || [x.name,x.address].join(' ').toLowerCase().indexOf(q)>=0; });
+    $('#slCount').textContent=list.length+' '+(list.length===1?'place':'places')+' for sale';
+    var box=$('#slResults'); box.innerHTML='';
+    if(!list.length) box.appendChild(el('div','empty', q?'Nothing for sale there yet. Try another search.':'Nothing for sale yet. Check back soon.'));
+    list.forEach(function(x){
+      var c=el('div','card');
+      var img=x.coverPhotoId?('background-image:url('+API+'/photos/'+x.coverPhotoId+'?w=960)'):'';
+      c.innerHTML='<div class="ph" style="'+img+'"></div><div class="body"><div class="nm">'+esc(x.name)+'</div>'+
+        '<div class="sub">'+esc([x.address,slFacts(x)].filter(Boolean).join(' · '))+'</div>'+
+        '<div class="sl-price">'+slRand(x.salePriceCents)+'</div>'+
+        (x.monthlyIncomeCents?'<div class="sl-earn">Earns about '+slRand(x.monthlyIncomeCents)+' a month <small>before SimonStays commission</small></div>':'')+
+        '</div>';
+      c.onclick=function(){ openSell(x.id); };
+      box.appendChild(c);
+    });
+  }
+  $('#slQ').addEventListener('input', function(){ if(SL_LIST) renderSells(); });
+
+  async function openSell(id){
+    setSection('sells');
+    setPath('/sells/'+encodeURIComponent(id));
+    var host=$('#detail'); host.innerHTML='<div class="overlay"><div class="sheet" style="max-width:820px"><div class="sheet-body"><p class="note">Loading…</p></div></div></div>';
+    host.firstChild.onclick=function(e){ if(e.target===host.firstChild) host.innerHTML=''; };
+    var x;
+    try{ var r=await fetch(API+'/public/sells/'+encodeURIComponent(id)); if(!r.ok) throw new Error(); x=(await r.json()).listing; }
+    catch(e){ host.innerHTML='<div class="overlay"><div class="sheet" style="max-width:440px"><div class="sheet-head"><h2>SimonSells</h2><button class="x">&times;</button></div><div class="sheet-body"><p>This place is no longer for sale.</p></div></div></div>';
+      host.querySelector('.x').onclick=function(){ host.innerHTML=''; }; return; }
+    if(window.ssTrack) ssTrack('view_listing',{propertyId:x.propertyId,unitId:x.id,label:'SimonSells · '+x.name});
+    var facts=['<div><small>Asking price</small><b>'+slRand(x.salePriceCents)+'</b></div>'];
+    if(x.monthlyIncomeCents) facts.push('<div><small>Earns a month (before SimonStays commission)</small><b>'+slRand(x.monthlyIncomeCents)+'</b></div>');
+    if(slYield(x)) facts.push('<div><small>Gross yield a year</small><b>'+slYield(x)+'</b></div>');
+    if(slFacts(x)) facts.push('<div><small>Size</small><b>'+esc(slFacts(x))+'</b></div>');
+    host.innerHTML='<div class="overlay"><div class="sheet" style="max-width:820px"><div class="sheet-head"><h2>'+esc(x.name)+'</h2><button class="x">&times;</button></div><div class="sheet-body">'+
+      (x.photos&&x.photos.length?galleryHtml(x.photos.map(function(pid){ return {id:pid}; })):'')+
+      (x.address?'<div class="sub" style="color:var(--muted)">'+esc(x.address)+'</div>':'')+
+      '<div class="ts-prices">'+facts.join('')+'</div>'+
+      '<div class="ts-contact" id="slContact"></div>'+
+      (x.description?'<div class="ts-sec"><h3>The place</h3><p>'+esc(x.description)+'</p></div>':'')+
+      '<p class="note small" style="margin-top:14px">The monthly figure is what the seller says it can earn as a short stay, before SimonStays commission. It isn’t a guarantee.</p>'+
+    '</div></div></div>';
+    host.firstChild.onclick=function(e){ if(e.target===host.firstChild) host.innerHTML=''; };
+    host.querySelector('.x').onclick=function(){ host.innerHTML=''; };
+    bindGalleries(host);
+    slContactStart(x);
+  }
+  function slContactStart(x){
+    var box=$('#slContact'); if(!box) return;
+    box.innerHTML='<div class="who">Interested in buying?</div><textarea id="slMsg" placeholder="Optional: questions, when you could view it, how you’d pay…"></textarea><button class="cta-btn" id="slGo">I’m interested</button><p class="note small" style="margin:8px 0 0">SimonStays will contact you about this place.</p>';
+    $('#slGo').onclick=function(){ slEnquire(x); };
+  }
+  async function slEnquire(x, phone){
+    var msg=(($('#slMsg')||{}).value||'').trim();
+    if(!GTOKEN){ AFTER_AUTH=function(){ openSell(x.id); }; openAuth('login', null, 'Sign in or create an account so SimonStays can contact you about this place.'); return; }
+    var box=$('#slContact'); if(!box) return;
+    if(msg) box.dataset.msg=msg; msg=msg||box.dataset.msg||'';
+    var btn=$('#slGo'); if(btn) btn.disabled=true;
+    try{
+      var r=await fetch(API+'/public/sells/'+encodeURIComponent(x.id)+'/enquire',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({message:msg,phone:phone||''})});
+      if(r.status===401){ clearSession(); return slEnquire(x, phone); }
+      var d=await r.json();
+      if(!r.ok) throw new Error(d.message||'Could not send that.');
+      if(d.status==='need_phone'){
+        box.innerHTML='<div class="who">Your phone number</div><p class="note small" style="margin:0">So SimonStays can call you about this place.</p><div class="frm"><input id="slPhone" placeholder="e.g. 072 123 4567" autocomplete="tel" /></div><button class="cta-btn" id="slPhoneGo">Send</button>';
+        box.dataset.msg=msg;
+        $('#slPhoneGo').onclick=function(){ var v=($('#slPhone').value||'').trim(); if(v.replace(/\D/g,'').length<9){ $('#slPhone').focus(); return; } slEnquire(x, v); };
+        return;
+      }
+      box.innerHTML='<div class="who">Thank you</div><p class="note" style="margin:0">SimonStays has your details and will contact you about '+esc(x.name)+'.</p>';
+    }catch(e){ if(btn) btn.disabled=false; box.insertAdjacentHTML('beforeend','<div class="msg err">'+esc(e.message)+'</div>'); }
+  }
+
   // ---- Every screen has an address: / · /stays/:property/:unit · /trips · /messages ----
   function setPath(p){ if(location.pathname!==p){ try{ history.pushState({ss:1},'',p); }catch(e){} if(window.ssTrack) ssTrack('pageview'); } }
   // Closing any screen (it empties #detail) puts the address back to the search page.
-  new MutationObserver(function(){ var home=document.body.classList.contains('ts-mode')?'/township':'/'; if(!$('#detail').children.length && !document.body.classList.contains('tab-on') && location.pathname!==home && !/^\/(stay|book)$/.test(location.pathname)){ try{ history.pushState({ss:1},'',home); }catch(e){} } })
+  new MutationObserver(function(){ var home=sectionHome(); if(!$('#detail').children.length && !document.body.classList.contains('tab-on') && location.pathname!==home && !/^\/(stay|book)$/.test(location.pathname)){ try{ history.pushState({ss:1},'',home); }catch(e){} } })
     .observe($('#detail'),{childList:true});
   function routeFromPath(){
     var path=location.pathname, m;
     if(!(path==='/trips'||/^\/trips\//.test(path)||path==='/messages')) leaveTabPage();
-    setSection(/^\/township(\/|$)/.test(path)?'township':'stays');
+    setSection(/^\/township(\/|$)/.test(path)?'township':/^\/sells(\/|$)/.test(path)?'sells':'stays');
     if((m=/^\/township\/([^/]+)$/.exec(path))) openTownship(decodeURIComponent(m[1]));
+    else if((m=/^\/sells\/([^/]+)$/.exec(path))) openSell(decodeURIComponent(m[1]));
     else if((m=/^\/stays\/([^/]+)(?:\/([^/]+))?$/.exec(path))) openUnit({ propertyId:decodeURIComponent(m[1]), unitId:m[2]?decodeURIComponent(m[2]):null });
     else if(path==='/trips'||/^\/trips\//.test(path)) openTrips();
     else if(path==='/messages') openInbox();

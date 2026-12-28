@@ -128,6 +128,11 @@ async function shopPage(html, { path, propertyId, unitId }) {
     const desc = 'Rooms and homes to rent by the week or the month, straight from the owner.';
     return { status: 200, html: html.replace(/<title>[^<]*<\/title>/, () => head({ title, desc, path: t ? `/township/${encodeURIComponent(t.id)}` : '/township' })) };
   }
+  if (!s && path.startsWith('/sells')) {
+    const title = 'SimonSells: short-stay apartments for sale, with what they earn | SimonStays';
+    const desc = 'Buy a short-stay apartment that already earns. See the asking price and what it can earn a month.';
+    return { status: 200, html: html.replace(/<title>[^<]*<\/title>/, () => head({ title, desc, path: '/sells' })) };
+  }
   if (!s) return { html, status: propertyId && !(await prisma.property.count({ where: { id: String(propertyId) } })) ? 404 : 200 };
   return { status: 200, html: html.replace(/<title>[^<]*<\/title>/, () => s.head).replace('<footer class="site-foot">', () => `${s.body}${FOLLOW}\n<footer class="site-foot">`) };
 }
