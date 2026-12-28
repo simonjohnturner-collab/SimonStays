@@ -96,6 +96,16 @@ router.post('/simon', async (req, res, next) => {
     }
     const lc = String((b.lang && b.lang.code) || '').toLowerCase();
     const lang = LANG_NAMES[lc] ? { code: lc, name: LANG_NAMES[lc] } : null;
+    // On SimonSells, Todd sells property (utils/toddSales.js), not stays.
+    if (b.mode === 'sales') {
+      try {
+        const r = await require('../utils/toddSales').chat({ message, history: Array.isArray(b.history) ? b.history : [], lang, key: sessionId || req.guestId || req.ip });
+        return res.json({ message: r.message, recommendations: [], webPlaces: [], saleListings: r.saleListings, waiting: null });
+      } catch (e) {
+        console.error('[todd-sales] chat failed:', e.status || '', e.message);
+        return res.status(502).json({ error: 'failed', message: 'Todd couldn’t answer just now. Please try again.' });
+      }
+    }
     let reply;
     try {
       reply = await simon.chat({ message, history: Array.isArray(b.history) ? b.history : [], focusUnitId: b.focusUnitId ? String(b.focusUnitId) : null, lang, key: sessionId || req.guestId || req.ip });

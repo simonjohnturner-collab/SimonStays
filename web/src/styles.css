@@ -396,7 +396,11 @@ td.cell.stay.has-today { box-shadow: inset 0 0 0 2px #9fc5e8, inset 0 4px 0 #e0a
 .listings-index-item { text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
 .listings-index-item:hover { border-color: var(--brand, #1a7a3a); }
 .listings-index-item.active { border-color: var(--brand, #1a7a3a); background: #eef6f0; }
-.listings-index-item .li-name { font-weight: 600; font-size: 14px; }
+.listings-index-item .li-name { font-weight: 600; font-size: 14px; color: var(--ink); }
+.listings-index-item .li-units { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.listings-index-item .li-units button { padding: 2px 9px; font-size: 12px; font-weight: 600; border-radius: 999px; background: #fff; color: var(--green-d, #14622f); border: 1px solid #bfe0c9; }
+.listings-index-item .li-units button:hover { background: #e3f1e7; }
+.listing-unit { scroll-margin-top: 12px; }
 .listings-index-item .li-sub { font-size: 11.5px; color: var(--muted); }
 .listings-detail { flex: 1 1 auto; min-width: 0; }
 @media (max-width: 720px) {

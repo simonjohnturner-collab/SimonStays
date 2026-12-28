@@ -220,7 +220,7 @@ export default function ListingsView({ onClose }) {
       backupPower: u.backupPower || '', backupWater: u.backupWater || '',
       parkingBays: u.parkingBays ?? null, parkingNotes: u.parkingNotes || '',
       // SimonSells (the asking price is set on the Pricing tab)
-      forSale: !!u.forSale, saleMonthlyIncomeCents: u.saleMonthlyIncomeCents ?? null,
+      forSale: !!u.forSale, saleMonthlyIncomeCents: u.saleMonthlyIncomeCents ?? null, saleNotes: u.saleNotes || '',
     });
     if (!quiet) flash('Saved.');
   }
@@ -237,6 +237,11 @@ export default function ListingsView({ onClose }) {
   // Auto-save a single record when a field loses focus, so nothing is lost.
   async function autoSaveProp(p) { try { await saveProp(p, true); setDirty(false); flash('Saved.'); } catch (e) { setMsg(e.message); } }
   async function autoSaveUnit(u) { try { await saveUnit(u, true); setDirty(false); flash('Saved.'); } catch (e) { setMsg(e.message); } }
+  // Sidebar unit links: open the property and scroll to that unit.
+  function goToUnit(pid, uid) {
+    setSelectedId(pid);
+    setTimeout(() => { const n = document.getElementById(`unit-${uid}`); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+  }
   function flash(t) { setMsg(t); setTimeout(() => setMsg(''), 1500); }
 
   // Calendar/channel sync (moved here from the old unit panel).
@@ -470,10 +475,18 @@ The description, map pin, details, house rules, policies, photos, house document
           <aside className="listings-index">
             <div className="listings-index-head">Properties</div>
             {properties.filter((p) => p.kind !== 'township').map((p) => (
-              <button key={p.id} className={`listings-index-item ${p.id === selectedId ? 'active' : ''}`} onClick={() => setSelectedId(p.id)}>
+              <div key={p.id} role="button" tabIndex={0} className={`listings-index-item ${p.id === selectedId ? 'active' : ''}`}
+                onClick={() => setSelectedId(p.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedId(p.id); } }}>
                 <span className="li-name">{p.name || 'Untitled property'}</span>
                 <span className="li-sub">{p.units.length} unit{p.units.length === 1 ? '' : 's'}{p.photos.length ? ` · ${p.photos.length} photo${p.photos.length === 1 ? '' : 's'}` : ''}</span>
-              </button>
+                {p.units.length > 1 && (
+                  <span className="li-units">
+                    {p.units.map((u) => (
+                      <button key={u.id} type="button" title={`Go to unit ${u.name}`} onClick={(e) => { e.stopPropagation(); goToUnit(p.id, u.id); }}>{u.name}</button>
+                    ))}
+                  </span>
+                )}
+              </div>
             ))}
             <button className="li-add" onClick={() => addProperty()}>➕ Add a property</button>
             <div className="listings-index-head" style={{ marginTop: 14 }}>Township Stays</div>
@@ -601,7 +614,7 @@ The description, map pin, details, house rules, policies, photos, house document
                     <button className="mini" onClick={() => addUnit(p.id)}>➕ Add unit</button>
                   </div>
                   {p.units.map((u) => (
-                    <div key={u.id} className="listing-unit">
+                    <div key={u.id} id={`unit-${u.id}`} className="listing-unit">
                       <div className="listing-head">
                         <input className="listing-name sm" value={u.name} onChange={(e) => editUnit(p.id, u.id, { name: e.target.value })} />
                         <label className="cap">Sleeps
@@ -709,6 +722,11 @@ function SellSection({ p, u, editUnit, autoSaveUnit }) {
         <label className="attr wide">Expected monthly rental <span className="muted small">— rental income before SimonStays commission (R)</span>
           <RandInput cents={u.saleMonthlyIncomeCents ?? null} placeholder="e.g. 18000"
             onChange={(c) => editUnit(p.id, u.id, { saleMonthlyIncomeCents: c })} onBlur={() => autoSaveUnit(u)} />
+        </label>
+        <label className="attr wide">Sales notes <span className="muted small">— shown to buyers on the listing</span>
+          <textarea className="listing-desc" rows={4} maxLength={4000} value={u.saleNotes || ''}
+            placeholder={'e.g. Sold fully furnished and booked through to March\nLevies R2 100 a month, rates R650\nSecure complex with backup power and a pool\nViewings any weekday'}
+            onChange={(e) => editUnit(p.id, u.id, { saleNotes: e.target.value })} onBlur={() => autoSaveUnit(u)} />
         </label>
         <div className={`sell-status ${live ? 'live' : ''}`}>
           {live ? <>✅ Live on SimonSells · asking R{Math.round(u.salePriceCents / 100).toLocaleString('en-ZA')}</>

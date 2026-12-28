@@ -521,6 +521,8 @@
   body.ts-mode #township{ display:block; }
   #sells{ display:none; }
   body.sl-mode #sells{ display:block; }
+  body.sl-mode #modeTabs, body.sl-mode #simonFront, body.sl-mode #aiPromo, body.sl-mode .agent-pop{ display:none !important; }
+  #slTodd{ margin:4px 0 16px; }
   body.sl-mode .search-bar, body.sl-mode .promos, body.sl-mode .toolbar, body.sl-mode #results, body.sl-mode #map, body.sl-mode .host-cta{ display:none !important; }
   .sl-banner{ background:linear-gradient(135deg,#7a4d0b,#a86b12); }
   .sl-banner p{ color:#f6e7cc; }
@@ -528,6 +530,19 @@
   .sl-price{ margin-top:8px; font-weight:800; font-size:17px; }
   .sl-earn{ margin-top:4px; font-size:13px; color:var(--green-d); font-weight:600; }
   .sl-earn small{ color:var(--muted); font-weight:400; }
+  /* The listing's figures: labels on one line at the top, values lined up underneath */
+  .sl-facts{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:12px 0; }
+  .sl-facts > div{ display:flex; flex-direction:column; gap:4px; border:1px solid var(--line); border-radius:12px; padding:12px 14px; min-height:88px; }
+  .sl-facts small{ color:var(--muted); font-size:12px; line-height:1.3; }
+  .sl-facts b{ font-size:20px; line-height:1.2; letter-spacing:-.2px; }
+  .sl-facts b.sm{ font-size:16px; font-weight:700; }
+  .sl-facts em{ font-style:normal; color:var(--muted); font-size:11.5px; margin-top:auto; }
+  .sl-notes{ margin:14px 0; padding:16px; border:1px solid #cfe6d6; background:#f3faf5; border-radius:12px; }
+  .sl-notes h3{ margin:0 0 8px; font-size:17px; }
+  .sl-notes .sl-nt{ margin:0 0 14px; white-space:pre-wrap; line-height:1.55; color:#374151; }
+  .sl-notes textarea{ width:100%; min-height:64px; margin:0 0 8px; }
+  .sl-notes .who{ font-size:16px; font-weight:700; margin-bottom:6px; }
+  .sl-notes .cta-btn{ margin-top:0; }
   body.ts-mode .search-bar, body.ts-mode .promos, body.ts-mode .toolbar, body.ts-mode #results, body.ts-mode #map, body.ts-mode .host-cta{ display:none !important; }
   .ts-banner{ margin:16px 0; padding:18px 20px; border-radius:16px; background:linear-gradient(135deg,#14622f,#1a7a3a); color:#fff; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
   .ts-banner h2{ margin:0 0 4px; font-size:20px; color:#fff; }
@@ -684,6 +699,7 @@
       <div><h2>Selling a short-stay apartment?</h2><p>List it on SimonSells. Buyers see your asking price and the expected monthly rental.</p></div>
       <a href="/hosting/?signup">Register as a host</a>
     </div>
+    <section class="simon" id="slTodd" hidden aria-label="Ask Todd about buying or selling"></section>
     <div class="ts-intro"><h1 id="slTitle">SimonSells</h1><p>Short-stay apartments for sale, with their expected monthly rental.</p></div>
     <div class="ts-find"><input id="slQ" placeholder="Search by area or building" /></div>
     <div class="count" id="slCount"></div>
@@ -1250,7 +1266,7 @@
   // Browsing without the chat open: Todd says hello once per visit.
   function toddPop(){
     var seen=null; try{ seen=sessionStorage.getItem('ss_todd_hi'); }catch(e){}
-    if(seen||!SIMON.on||simonLoad().length||!$('#simonFront').hidden||$('#detail').children.length||document.body.classList.contains('tab-on')||document.querySelector('.agent-pop')) return;
+    if(seen||!SIMON.on||document.body.classList.contains('sl-mode')||simonLoad().length||!$('#simonFront').hidden||$('#detail').children.length||document.body.classList.contains('tab-on')||document.querySelector('.agent-pop')) return;
     try{ sessionStorage.setItem('ss_todd_hi','1'); }catch(e){}
     var t=document.createElement('div'); t.innerHTML=agentHi('todd','Hi, I’m Todd. Tell me your dates and what you’re after, and I’ll find you a place while you put the kettle on.','Chat to Todd','toddGo');
     var pop=t.firstChild; pop.classList.add('agent-pop'); pop.setAttribute('role','complementary'); pop.setAttribute('aria-label','Todd says hello');
@@ -1283,6 +1299,12 @@
     } else if(r.fromNightlyCents!=null){ price='From <b>'+simonMoney(r.fromNightlyCents)+'</b> a night · choose your dates'; }
     return '<div class="sm-card" data-i="'+i+'"><div class="sm-ph" style="'+img+'"><span class="sm-rank">'+(i===0?'⭐ Top pick':'#'+(i+1))+'</span></div><div class="sm-tx"><b>'+esc(r.title)+'</b>'+(meta?'<div class="sm-meta">'+esc(meta)+'</div>':'')+(r.highlight?'<div class="sm-hl">'+esc(r.highlight)+'</div>':'')+(price?'<div class="sm-price">'+price+'</div>':'')+'<button type="button">View &amp; book</button></div></div>';
   }
+  function simonSaleCard(r,i){
+    var img=r.coverPhotoId?('background-image:url('+API+'/photos/'+r.coverPhotoId+'?w=480)'):'';
+    var meta=[r.area, r.bedrooms!=null?(r.bedrooms+' bed'):null, r.bathrooms!=null?(r.bathrooms+' bath'):null].filter(Boolean).join(' · ');
+    return '<div class="sm-card" data-i="'+i+'"><div class="sm-ph" style="'+img+'"><span class="sm-rank">'+(i===0?'⭐ Top pick':'#'+(i+1))+'</span></div><div class="sm-tx"><b>'+esc(r.title)+'</b>'+(meta?'<div class="sm-meta">'+esc(meta)+'</div>':'')+
+      '<div class="sm-price"><b>'+simonMoney(r.salePriceCents)+'</b> asking'+(r.monthlyIncomeCents?'<br>Expected monthly rental '+simonMoney(r.monthlyIncomeCents)+(r.yieldPct?' · '+r.yieldPct+'% a year':''):'')+'</div><button type="button">View</button></div></div>';
+  }
   function simonOpenRec(r){
     if(r.checkIn&&r.checkOut){ $('#ci').value=r.checkIn; $('#co').value=r.checkOut; }
     if(window.ssTrack) ssTrack('simon_open',{unitId:r.unitId,propertyId:r.propertyId,label:r.title});
@@ -1297,14 +1319,14 @@
   // Mount the chat in root. opts.focus = { unitId, name } when opened from a stay.
   function simonChat(root, opts){
     opts=opts||{};
-    var K=opts.key||SIMON.key, C=opts.concierge||null, WHO=C?'jeeves':'todd', NAME=AGENTS[WHO].name;
-    var CHIPS=C?['Where can we eat tonight?','What is there to do nearby?','How far is the nearest pharmacy?','I need a ride']:opts.focus?['Is there backup power?','Is it safe at night?','What’s nearby?','Is there parking?']
+    var K=opts.key||SIMON.key, C=opts.concierge||null, S=!!opts.sales, WHO=C?'jeeves':'todd', NAME=AGENTS[WHO].name;
+    var CHIPS=S?['What gives the best return?','What’s selling in Sandton?','How would SimonStays run it for me?','I want to sell my apartment']:C?['Where can we eat tonight?','What is there to do nearby?','How far is the nearest pharmacy?','I need a ride']:opts.focus?['Is there backup power?','Is it safe at night?','What’s nearby?','Is there parking?']
       :[];
     var rec=null, listening=false, base='';
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     function draw(){
       var t=simonLoad(K);
-      var intro=C?('Good day'+(C.guest?', '+C.guest:'')+'. I’m Jeeves, your AI butler for '+C.name+'. '+agentLine('jeeves')+'\n\nPlaces to eat, things to do, or something you need in the apartment: just say the word. Anything I can’t arrange myself goes straight to your host. What may I do for you?'):opts.focus?('Hi, I’m Todd, SimonStays’ AI head of sales. '+agentLine('todd')+'\n\nWhat would you like to know about '+opts.focus.name+'? I can also check what else is free for your dates.')
+      var intro=S?'Hi, I’m Todd 👋 SimonStays’ AI head of sales. Every apartment here is already set up as a short stay, so you can see what it should rent for before you buy, and we can run it for you from day one: guests, cleaning, pricing and repairs, with you collecting the income.\n\nAre you buying to invest, buying to live in, or selling? Tell me your budget and the area you like, and I’ll show you what fits and how the market there is doing.':C?('Good day'+(C.guest?', '+C.guest:'')+'. I’m Jeeves, your AI butler for '+C.name+'. '+agentLine('jeeves')+'\n\nPlaces to eat, things to do, or something you need in the apartment: just say the word. Anything I can’t arrange myself goes straight to your host. What may I do for you?'):opts.focus?('Hi, I’m Todd, SimonStays’ AI head of sales. '+agentLine('todd')+'\n\nWhat would you like to know about '+opts.focus.name+'? I can also check what else is free for your dates.')
         :'Hi, I’m Todd 👋 SimonStays’ AI head of sales. '+agentLine('todd')+'\n\nSo, what are we after? Give me dates, how many people, your budget and any must-haves, like backup power or a ground floor. Type it, or tap the microphone and just say it.';
       var FACE=agentImg(WHO);
       var bubbles='<div class="sb-row">'+FACE+'<div class="sb si">'+esc(intro)+'</div></div>'+t.map(function(m,mi){
@@ -1314,13 +1336,14 @@
         return (m.host?'':'<div class="sb-row">'+FACE)+'<div class="'+cls+'">'+(m.host?'<b>💬 Your host replied:</b>\n':'')+esc(shown)+
           (m.offer&&/^https?:\/\//.test(m.offer.link)?'<a class="sm-offer" href="'+esc(m.offer.link)+'">✅ Accept offer'+(m.offer.cents?' · '+simonMoney(m.offer.cents):'')+'</a>':'')+(m.waiting?'\n<span class="note">⏳ Passed to your host. Their reply will appear here.</span>':'')+'</div>'+(m.host?'':'</div>')+
           ((m.recs&&m.recs.length)?'<div class="sm-cards" data-m="'+mi+'">'+m.recs.map(simonCard).join('')+'</div>':'')+
+          ((m.sales&&m.sales.length)?'<div class="sm-cards sm-sale" data-m="'+mi+'">'+m.sales.map(simonSaleCard).join('')+'</div>':'')+
           ((m.web&&m.web.length)?'<div class="sm-web"><div class="sm-web-k">'+(C?'📍 Suggestions nearby':'🌐 Found on the web · not SimonStays listings')+'</div>'+m.web.map(simonWebCard).join('')+'</div>':'');
-      }).join('')+(SIMON.busy?'<div class="sb-row">'+FACE+'<div class="sb si wait"><span class="dots"><span></span><span></span><span></span></span> '+(C?'Jeeves is seeing to it…':'Todd is checking the calendars…')+'</div></div>':'');
+      }).join('')+(SIMON.busy?'<div class="sb-row">'+FACE+'<div class="sb si wait"><span class="dots"><span></span><span></span><span></span></span> '+(C?'Jeeves is seeing to it…':S?'Todd is looking into it…':'Todd is checking the calendars…')+'</div></div>':'');
       var keep=root.querySelector('#'+root.id+'Txt'), typed=keep?keep.value:'';
-      root.innerHTML=(opts.focus?'':'<div class="simon-head"><span class="simon-av">'+FACE+'</span><div><b>'+NAME+'</b><span>'+(C?'Your AI concierge &amp; butler · '+esc(C.name):'AI head of sales · checks live availability and prices')+'</span></div>'+(t.length?'<button type="button" class="simon-reset">Start over</button>':'')+'</div>')+
+      root.innerHTML=(opts.focus?'':'<div class="simon-head"><span class="simon-av">'+FACE+'</span><div><b>'+NAME+'</b><span>'+(C?'Your AI concierge &amp; butler · '+esc(C.name):S?'AI head of sales · property for sale and the market':'AI head of sales · checks live availability and prices')+'</span></div>'+(t.length?'<button type="button" class="simon-reset">Start over</button>':'')+'</div>')+
         '<div class="simon-thread">'+bubbles+'</div>'+
         (t.length||!CHIPS.length?'':'<div class="simon-chips">'+CHIPS.map(function(c){ return '<button type="button" data-q="'+esc(c)+'">'+esc(c)+'</button>'; }).join('')+'</div>')+
-        '<div class="simon-input"><textarea id="'+root.id+'Txt" rows="1" maxlength="1500" placeholder="'+(opts.focus?'Ask about this stay…':(C?'Ask Jeeves for anything…':'Tell Todd what you need…'))+'"></textarea>'+
+        '<div class="simon-input"><textarea id="'+root.id+'Txt" rows="1" maxlength="1500" placeholder="'+(opts.focus?'Ask about this stay…':(C?'Ask Jeeves for anything…':S?'Ask Todd about buying or selling…':'Tell Todd what you need…'))+'"></textarea>'+
         '<button type="button" class="simon-mic'+(listening?' on':'')+'" aria-label="Talk instead of typing" title="Talk instead of typing">'+(listening?STOP_SVG:MIC_SVG)+'</button>'+
         '<button type="button" class="simon-go"'+(SIMON.busy?' disabled':'')+' aria-label="Go" title="Go"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor"/></svg></button></div>'+
         '<div class="simon-note"></div>';
@@ -1334,8 +1357,8 @@
       var rs=root.querySelector('.simon-reset'); if(rs) rs.onclick=function(){ simonSave([],K); simonRedrawAll(); };
       root.querySelectorAll('.simon-chips button').forEach(function(b){ b.onclick=function(){ send(b.getAttribute('data-q')); }; });
       root.querySelectorAll('.sm-cards').forEach(function(box){
-        var m=t[+box.getAttribute('data-m')];
-        box.querySelectorAll('.sm-card').forEach(function(c){ c.onclick=function(){ simonOpenRec(m.recs[+c.getAttribute('data-i')]); }; });
+        var m=t[+box.getAttribute('data-m')], sale=box.classList.contains('sm-sale');
+        box.querySelectorAll('.sm-card').forEach(function(c){ c.onclick=function(){ if(sale) openSell(m.sales[+c.getAttribute('data-i')].unitId); else simonOpenRec(m.recs[+c.getAttribute('data-i')]); }; });
       });
     }
     function note(text,warn){ var n=root.querySelector('.simon-note'); if(n){ n.textContent=text||''; n.className='simon-note'+(warn?' warn':''); } }
@@ -1362,6 +1385,7 @@
       text=String(text||'').trim(); if(!text||SIMON.busy) return;
       var t=simonLoad(K);
       var history=t.map(function(m){ return { role:m.role, text:m.text+((m.recs&&m.recs.length)?('\n(Recommended: '+m.recs.map(function(r){ return r.title+(r.checkIn?(' '+r.checkIn+' to '+r.checkOut):''); }).join('; ')+')'):'')
+        +((m.sales&&m.sales.length)?('\n(Showed: '+m.sales.map(function(r){ return r.title; }).join('; ')+')'):'')
         +((m.web&&m.web.length)?('\n(Found on the web: '+m.web.map(function(w,i){ return (i+1)+'. '+[w.name,w.area,w.website,w.email&&('email '+w.email),w.phone&&('phone '+w.phone),w.price].filter(Boolean).join(' | '); }).join('; ')+')'):'') }; });
       t.push({ role:'user', text:text }); simonSave(t,K);
       var x=root.querySelector('textarea'); if(x) x.value='';
@@ -1370,13 +1394,13 @@
       var reply=null, err=null;
       try{
         var r=await fetch(API+(C?'/public/ask/concierge':'/public/ask/simon'),{ method:'POST', headers:Object.assign({'Content-Type':'application/json'},authHeaders()),
-          body:JSON.stringify({ bookingId:C?C.bookingId:undefined, message:text, history:history, sessionId:askSession(), focusUnitId:opts.focus?opts.focus.unitId:null, lang:(window.SS_LANG&&window.SS_LANG())||null }) });
+          body:JSON.stringify({ bookingId:C?C.bookingId:undefined, message:text, history:history, sessionId:askSession(), mode:S?'sales':undefined, focusUnitId:opts.focus?opts.focus.unitId:null, lang:(window.SS_LANG&&window.SS_LANG())||null }) });
         var d=await r.json().catch(function(){ return {}; });
         if(r.ok) reply=d; else err=d.message||NAME+' couldn’t answer just now. Please try again.';
       }catch(e){ err=NAME+' couldn’t answer just now. Check your connection and try again.'; }
       SIMON.busy=false;
       t=simonLoad(K);
-      if(reply){ t.push({ role:'assistant', text:reply.message, recs:reply.recommendations||[], web:reply.webPlaces||[], waiting:reply.waiting||null }); simonSave(t,K); }
+      if(reply){ t.push({ role:'assistant', text:reply.message, recs:reply.recommendations||[], sales:reply.saleListings||[], web:reply.webPlaces||[], waiting:reply.waiting||null }); simonSave(t,K); }
       else { t.pop(); simonSave(t,K); }
       simonRedrawAll();
       if(err){ var y=root.querySelector('textarea'); if(y) y.value=text; note(err,true); }
@@ -2997,6 +3021,7 @@
     $('#sectStays').classList.toggle('on', !t && !sl); $('#sectSells').classList.toggle('on', sl); $('#sectTownship').classList.toggle('on', t);
     if(t && !TS_LIST) loadTownship();
     if(sl && !SL_LIST) loadSells();
+    if(sl && SIMON.ready) SIMON.ready.then(function(){ var box=$('#slTodd'); if(SIMON.on && box && !box.firstChild){ box.hidden=false; simonChat(box,{ sales:true, key:'ss_todd_sales' }); } });
   }
   // The address of the section showing: /, /sells or /township.
   function sectionHome(){ var b=document.body.classList; return b.contains('ts-mode')?'/township':b.contains('sl-mode')?'/sells':'/'; }
@@ -3150,14 +3175,14 @@
       host.querySelector('.x').onclick=function(){ host.innerHTML=''; }; return; }
     if(window.ssTrack) ssTrack('view_listing',{propertyId:x.propertyId,unitId:x.id,label:'SimonSells · '+x.name});
     var facts=['<div><small>Asking price</small><b>'+slRand(x.salePriceCents)+'</b></div>'];
-    if(x.monthlyIncomeCents) facts.push('<div><small>Expected monthly rental (before SimonStays commission)</small><b>'+slRand(x.monthlyIncomeCents)+'</b></div>');
-    if(slYield(x)) facts.push('<div><small>Gross yield a year</small><b>'+slYield(x)+'</b></div>');
-    if(slFacts(x)) facts.push('<div><small>Size</small><b>'+esc(slFacts(x))+'</b></div>');
+    if(x.monthlyIncomeCents) facts.push('<div><small>Expected monthly rental</small><b>'+slRand(x.monthlyIncomeCents)+'</b><em>before SimonStays commission</em></div>');
+    if(slYield(x)) facts.push('<div><small>Gross yield a year</small><b>'+slYield(x)+'</b><em>12 months’ rental ÷ price</em></div>');
+    if(slFacts(x)) facts.push('<div><small>Size</small><b class="sm">'+esc(slFacts(x))+'</b></div>');
     host.innerHTML='<div class="overlay"><div class="sheet" style="max-width:820px"><div class="sheet-head"><h2>'+esc(x.name)+'</h2><button class="x">&times;</button></div><div class="sheet-body">'+
       (x.photos&&x.photos.length?galleryHtml(x.photos.map(function(pid){ return {id:pid}; })):'')+
       (x.address?'<div class="sub" style="color:var(--muted)">'+esc(x.address)+'</div>':'')+
-      '<div class="ts-prices">'+facts.join('')+'</div>'+
-      '<div class="ts-contact" id="slContact"></div>'+
+      '<div class="sl-facts">'+facts.join('')+'</div>'+
+      '<div class="sl-notes"><h3>Sales notes</h3>'+(x.saleNotes?'<p class="sl-nt">'+esc(x.saleNotes)+'</p>':'')+'<div id="slContact"></div></div>'+
       (x.description?'<div class="ts-sec"><h3>The place</h3><p>'+esc(x.description)+'</p></div>':'')+
       '<p class="note small" style="margin-top:14px">The expected monthly rental is the seller’s estimate as a short stay, before SimonStays commission. It isn’t a guarantee.</p>'+
     '</div></div></div>';
@@ -3168,7 +3193,7 @@
   }
   function slContactStart(x){
     var box=$('#slContact'); if(!box) return;
-    box.innerHTML='<div class="who">Interested in buying?</div><textarea id="slMsg" placeholder="Optional: questions, when you could view it, how you’d pay…"></textarea><button class="cta-btn" id="slGo">I’m interested</button><p class="note small" style="margin:8px 0 0">SimonStays will contact you about this place.</p>';
+    box.innerHTML='<textarea id="slMsg" placeholder="Optional: questions, when you could view it, how you’d pay…"></textarea><button class="cta-btn" id="slGo">I’m interested</button><p class="note small" style="margin:8px 0 0">SimonStays will contact you about this place.</p>';
     $('#slGo').onclick=function(){ slEnquire(x); };
   }
   async function slEnquire(x, phone){

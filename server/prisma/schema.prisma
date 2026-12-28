@@ -574,6 +574,7 @@ model Unit {
   saleCommissionAgreedAt DateTime? // no longer used (a 5% sales commission agreement, dropped 2026-12-28)
   salePriceCents         Int? // asking price (set on the Pricing tab)
   saleMonthlyIncomeCents Int? // what a buyer/investor can earn a month, before SimonStays commission
+  saleNotes              String? // the host's sales notes, shown to buyers on the listing
   saleEnquiries          SaleEnquiry[]
 
   @@index([propertyId])

@@ -13,7 +13,7 @@ const LIVE = { forSale: true, salePriceCents: { gt: 0 }, property: { kind: 'stay
 const PHOTOS = { select: { id: true }, orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }] };
 const SELECT = {
   id: true, name: true, propertyId: true, bedrooms: true, bathrooms: true, capacity: true, description: true,
-  salePriceCents: true, saleMonthlyIncomeCents: true, photos: PHOTOS,
+  salePriceCents: true, saleMonthlyIncomeCents: true, saleNotes: true, photos: PHOTOS,
   property: { select: { name: true, address: true, description: true, photos: PHOTOS, host: { select: { name: true } } } },
 };
 
@@ -25,7 +25,7 @@ function shape(u, full) {
     salePriceCents: u.salePriceCents, monthlyIncomeCents: u.saleMonthlyIncomeCents || null,
     coverPhotoId: photos[0] || null,
   };
-  if (full) Object.assign(out, { photos, description: [u.description, u.property.description].filter((x) => x && x.trim()).join('\n\n') });
+  if (full) Object.assign(out, { photos, saleNotes: u.saleNotes || '', description: [u.description, u.property.description].filter((x) => x && x.trim()).join('\n\n') });
   return out;
 }
 

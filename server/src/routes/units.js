@@ -108,6 +108,7 @@ router.patch('/:id', requireOwnedUnit, async (req, res) => {
   if ('forSale' in b) data.forSale = !!b.forSale;
   const cents = (v) => (v === '' || v == null || !(Number(v) > 0) ? null : Math.round(Number(v)));
   if ('salePriceCents' in b) data.salePriceCents = cents(b.salePriceCents);
+  if ('saleNotes' in b) data.saleNotes = String(b.saleNotes || '').trim().slice(0, 4000) || null;
   if ('saleMonthlyIncomeCents' in b) data.saleMonthlyIncomeCents = cents(b.saleMonthlyIncomeCents);
   if ('lockBattery' in b) data.lockBattery = (b.lockBattery === '' || b.lockBattery == null) ? null : Number(b.lockBattery);
   if ('pricingGroupId' in b) {
