@@ -1,7 +1,6 @@
 // SimonSells (/sells): units their hosts have put up for sale. A unit is live once
-// the host has switched "For sale" on, agreed to SimonStays' 5% sales commission
-// and set an asking price (Pricing tab). Buyers' enquiries come to SimonStays,
-// who earn the commission, not straight to the host.
+// the host has switched "For sale" on and set an asking price (Pricing tab).
+// Buyers' enquiries come to SimonStays, not straight to the host.
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { authGuest, ADMIN_EMAIL } = require('../middleware/auth');
@@ -10,7 +9,7 @@ const { sendMail } = require('../utils/mailer');
 const router = express.Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-const LIVE = { forSale: true, saleCommissionAgreedAt: { not: null }, salePriceCents: { gt: 0 }, property: { kind: 'stay' } };
+const LIVE = { forSale: true, salePriceCents: { gt: 0 }, property: { kind: 'stay' } };
 const PHOTOS = { select: { id: true }, orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }] };
 const SELECT = {
   id: true, name: true, propertyId: true, bedrooms: true, bathrooms: true, capacity: true, description: true,

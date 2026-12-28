@@ -104,9 +104,8 @@ router.patch('/:id', requireOwnedUnit, async (req, res) => {
     .forEach((k) => { if (k in b) data[k] = b[k] === '' ? null : b[k]; });
   if ('parkingBays' in b) data.parkingBays = (b.parkingBays === '' || b.parkingBays == null) ? null : Number(b.parkingBays);
   if ('minNights' in b) data.minNights = (b.minNights === '' || b.minNights == null) ? null : Math.max(0, Number(b.minNights));
-  // SimonSells: for sale, the 5% commission agreement (needed to go live), price and monthly earnings.
+  // SimonSells: for sale, asking price and monthly earnings.
   if ('forSale' in b) data.forSale = !!b.forSale;
-  if ('saleCommissionAgreed' in b) data.saleCommissionAgreedAt = b.saleCommissionAgreed ? (req.unit.saleCommissionAgreedAt || new Date()) : null;
   const cents = (v) => (v === '' || v == null || !(Number(v) > 0) ? null : Math.round(Number(v)));
   if ('salePriceCents' in b) data.salePriceCents = cents(b.salePriceCents);
   if ('saleMonthlyIncomeCents' in b) data.saleMonthlyIncomeCents = cents(b.saleMonthlyIncomeCents);

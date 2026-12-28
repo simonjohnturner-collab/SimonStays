@@ -571,7 +571,7 @@ model Unit {
   pricingGroup    PricingGroup?       @relation(fields: [pricingGroupId], references: [id], onDelete: SetNull)
   // ---- SimonSells: this unit for sale on /sells ----
   forSale                Boolean       @default(false)
-  saleCommissionAgreedAt DateTime? // when the host agreed to SimonStays' 5% sales commission (needed to go live)
+  saleCommissionAgreedAt DateTime? // no longer used (a 5% sales commission agreement, dropped 2026-12-28)
   salePriceCents         Int? // asking price (set on the Pricing tab)
   saleMonthlyIncomeCents Int? // what a buyer/investor can earn a month, before SimonStays commission
   saleEnquiries          SaleEnquiry[]
@@ -1426,7 +1426,7 @@ model WebReferral {
   @@index([sessionId])
 }
 
-// A buyer's interest in a unit on SimonSells. Goes to SimonStays (who earn the 5%), not the host.
+// A buyer's interest in a unit on SimonSells. Goes to SimonStays, not the host.
 model SaleEnquiry {
   id             String   @id @default(uuid())
   unitId         String

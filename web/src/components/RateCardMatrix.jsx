@@ -63,7 +63,7 @@ function toPayload(name, v) {
 }
 
 // SimonSells asking price, per unit. Saved when the box is left. A unit shows on
-// /sells once it's also switched to "for sale" with the 5% commission agreed (Listings).
+// /sells once it's also switched to "for sale" (Listings).
 function SalePrices({ properties, onSaved }) {
   const [text, setText] = useState({}); // unitId -> what's typed
   const [state, setState] = useState({}); // unitId -> 'saving' | 'saved' | error text
@@ -83,13 +83,12 @@ function SalePrices({ properties, onSaved }) {
     if (st === 'saving') return <span className="sp-tag">Saving…</span>;
     if (st && st !== 'saved') return <span className="sp-tag" style={{ color: '#b42318' }}>{st}</span>;
     if (!u.forSale) return <span className="sp-tag">not for sale</span>;
-    if (!u.saleCommissionAgreedAt) return <span className="sp-tag">for sale · 5% not agreed yet</span>;
     return u.salePriceCents ? <span className="sp-tag live">live on SimonSells{st === 'saved' ? ' ✓' : ''}</span> : <span className="sp-tag">for sale · add a price</span>;
   };
   return (
     <section className="assign-section sale-prices">
       <h4>Sales price (SimonSells)</h4>
-      <p className="muted small" style={{ marginTop: 0 }}>The asking price for a unit you’re selling. Switch the unit to “for sale” and agree to the 5% commission on the Listings tab.</p>
+      <p className="muted small" style={{ marginTop: 0 }}>The asking price for a unit you’re selling. Switch the unit to “for sale” on the Listings tab.</p>
       <div className="assign-grid">
         {properties.map((p) => p.units.length > 0 && (
           <div key={p.id} className="assign-prop">

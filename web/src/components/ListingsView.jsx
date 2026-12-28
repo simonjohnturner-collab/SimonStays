@@ -220,7 +220,7 @@ export default function ListingsView({ onClose }) {
       backupPower: u.backupPower || '', backupWater: u.backupWater || '',
       parkingBays: u.parkingBays ?? null, parkingNotes: u.parkingNotes || '',
       // SimonSells (the asking price is set on the Pricing tab)
-      forSale: !!u.forSale, saleCommissionAgreed: !!u.saleCommissionAgreedAt, saleMonthlyIncomeCents: u.saleMonthlyIncomeCents ?? null,
+      forSale: !!u.forSale, saleMonthlyIncomeCents: u.saleMonthlyIncomeCents ?? null,
     });
     if (!quiet) flash('Saved.');
   }
@@ -692,13 +692,12 @@ The description, map pin, details, house rules, policies, photos, house document
   );
 }
 
-// SimonSells: put this unit up for sale. It goes live on /sells once it's switched on,
-// the host has agreed to SimonStays' 5% sales commission and an asking price is set
-// on the Pricing tab.
+// SimonSells: put this unit up for sale. It goes live on /sells once it's switched on
+// and an asking price is set on the Pricing tab.
 function SellSection({ p, u, editUnit, autoSaveUnit }) {
   const set = (patch) => { const nu = { ...u, ...patch }; editUnit(p.id, u.id, patch); autoSaveUnit(nu); };
-  const agreed = !!u.saleCommissionAgreedAt, priced = (u.salePriceCents || 0) > 0;
-  const live = !!u.forSale && agreed && priced;
+  const priced = (u.salePriceCents || 0) > 0;
+  const live = !!u.forSale && priced;
   return (
     <div className="sell-box">
       <div className="attr-subhead">SimonSells <span className="muted small">— sell this unit on simonstays.co.za/sells</span></div>
@@ -707,17 +706,13 @@ function SellSection({ p, u, editUnit, autoSaveUnit }) {
         <b>This unit is for sale</b>
       </label>
       {u.forSale && (<>
-        <label className={`sell-row sell-agree ${agreed ? 'ok' : ''}`}>
-          <input type="checkbox" checked={agreed} onChange={(e) => set({ saleCommissionAgreedAt: e.target.checked ? new Date().toISOString() : null })} />
-          <span>Please confirm that you agree to SimonStays taking <b>5% sales commission</b> on the sale of this unit.</span>
-        </label>
         <label className="attr wide">What a buyer can earn per month <span className="muted small">— rental income before SimonStays commission (R)</span>
           <RandInput cents={u.saleMonthlyIncomeCents ?? null} placeholder="e.g. 18000"
             onChange={(c) => editUnit(p.id, u.id, { saleMonthlyIncomeCents: c })} onBlur={() => autoSaveUnit(u)} />
         </label>
         <div className={`sell-status ${live ? 'live' : ''}`}>
           {live ? <>✅ Live on SimonSells · asking R{Math.round(u.salePriceCents / 100).toLocaleString('en-ZA')}</>
-            : <>Not live yet: {[!agreed && 'tick the 5% commission agreement', !priced && <span key="p">set the sales price on the <a href="#" onClick={(e) => { e.preventDefault(); navigate('/listings/pricing'); }}>Pricing tab</a></span>].filter(Boolean).reduce((a, x, i) => (i ? [...a, ' and ', x] : [x]), [])}.</>}
+            : <>Not live yet: set the sales price on the <a href="#" onClick={(e) => { e.preventDefault(); navigate('/listings/pricing'); }}>Pricing tab</a>.</>}
         </div>
       </>)}
     </div>

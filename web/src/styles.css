@@ -2053,8 +2053,6 @@ td.cell.psel { background: #e3f3e8; box-shadow: inset 0 0 0 2px var(--green); }
 .sell-toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
 .sell-toggle:checked { background: #1a7a3a; }
 .sell-toggle:checked::after { left: 18px; }
-.sell-agree { padding: 8px 10px; border-radius: 8px; background: #fff3d6; border: 1px solid #f0d48a; }
-.sell-agree.ok { background: #eef8f1; border-color: #bfe0c9; }
 .sell-status { font-size: 13px; color: #8a5a00; margin-top: 6px; }
 .sell-status.live { color: #1a7a3a; font-weight: 600; }
 .sale-prices { margin-top: 18px; }
