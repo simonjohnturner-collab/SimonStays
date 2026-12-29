@@ -102,6 +102,7 @@ async function applyNotices(data, { properties, notice, today, db = prisma, sour
       const key = crypto.createHash('sha1').update([p.id, n.key ? String(n.key) : clip(n.areas, 300).toLowerCase(), start || ''].join('|')).digest('hex').slice(0, 20);
       wanted.set(key, {
         property: p, title: clip(n.title, 120), areas: clip(n.areas, 300),
+        kind: n.kind || (source.from === FROM ? 'water' : null), start, end, forGuests: clip(n.for_guests, 600),
         text: `${source.prefix}${clip(n.for_guests, 600)}`,
         // No end date: keep it a couple of days, and the next notice renews or ends it.
         until: end || addDays(today, source.from === FROM ? 2 : 1),
@@ -135,7 +136,35 @@ async function applyNotices(data, { properties, notice, today, db = prisma, sour
     await db.agentHandoff.update({ where: { id: h.id }, data: { endedAt: new Date() } });
     ended.push(h);
   }
+  if (added.length) await warnGuests(added, today, db).catch((e) => console.error('[outages] guest warning failed', e.message));
   return { added, updated, ended };
+}
+
+// A new water outage: tell the guests staying through it, kindly, to keep the taps closed
+// (an open tap floods the apartment when the water comes back, and the guest is liable).
+// Once per outage note; goes into their booking's Messages, and by email where we have one.
+const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
+async function warnGuests(added, today, db = prisma) {
+  const day = (iso) => new Date(`${iso}T12:00:00Z`);
+  for (const w of added) {
+    if (w.kind !== 'water' || !w.property.unitIds || !w.property.unitIds.length) continue;
+    const from = w.start && w.start > today ? w.start : today, to = w.end && w.end > from ? w.end : from;
+    const stays = await db.booking.findMany({
+      where: { unitId: { in: w.property.unitIds }, status: 'confirmed', dayUse: false, checkIn: { lte: day(to) }, checkOut: { gte: day(from) } },
+      include: { unit: { select: { backupWater: true, property: { select: { backupWater: true } } } } },
+    });
+    for (const b of stays) {
+      const backup = (b.unit && (b.unit.backupWater || (b.unit.property && b.unit.property.backupWater))) || '';
+      const body = [
+        `Hello${firstName(b.guestName) ? ` ${firstName(b.guestName)}` : ''}, a quick heads-up from Jeeves, your SimonStays concierge. ${w.forGuests}`,
+        backup && !/^no\b/i.test(backup) ? `The building has backup water${backup.replace(/^yes[\s,.:;\u2013\u2014-]*/i, '') ? ` (${backup.replace(/^yes[\s,.:;\u2013\u2014-]*/i, '')})` : ''}, but it won't last forever, so please use it sparingly.` : null,
+        'While the water is off, please make sure every tap in the apartment is fully closed, including any you may have opened to check. When the supply comes back on, an open tap can flood the apartment very quickly, and guests are responsible for any damage this causes. A quick check now saves everyone a lot of trouble.',
+        'If you need anything, I\'m here day and night at simonstays.co.za/jeeves.',
+      ].filter(Boolean).join('\n\n');
+      const sent = await require('./messaging').sendHostMessage(b.id, body).catch((e) => ({ ok: false, reason: e.message }));
+      if (!sent.ok) console.error('[outages] warning not sent', b.id, sent.reason || '');
+    }
+  }
 }
 
 function tellHost({ added, updated, ended }, notice, { quiet = false, prefix = 'Johannesburg Water notice: ', from = "Johannesburg Water's notice" } = {}) {
