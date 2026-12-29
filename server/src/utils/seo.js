@@ -70,7 +70,7 @@ function head({ title, desc, path, image, data = [] }) {
     image ? `<meta property="og:image" content="${esc(`${SITE()}/photos/${image}?w=1200`)}"><meta name="twitter:card" content="summary_large_image">` : '',
     v ? `<meta name="google-site-verification" content="${esc(v)}">` : '', ...data.map(ld)].filter(Boolean).join('\n');
 }
-const CSS = '<style>.seo{max-width:1120px;margin:34px auto 0;padding:0 18px;color:#374151;font-size:15px;line-height:1.55}.seo h1,.seo h2{color:#1f2430;font-size:22px;margin:0 0 8px;letter-spacing:-.3px}.seo h3{color:#1f2430;font-size:16px;margin:16px 0 4px}.seo ul{margin:6px 0;padding-left:20px}.seo li{margin:3px 0}</style>';
+const CSS = '<style>.seo{max-width:1120px;margin:34px auto 0;padding:0 18px;color:#374151;font-size:15px;line-height:1.55}.seo h1,.seo h2{color:#1f2430;font-size:22px;margin:0 0 8px;letter-spacing:-.3px}.seo h3{color:#1f2430;font-size:16px;margin:16px 0 4px}.seo ul{margin:6px 0;padding-left:20px}.seo li{margin:3px 0}.seo-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;font-size:14px;color:#6b7280}.seo-row h1,.seo-row h2{font-size:14px;font-weight:600;color:#6b7280;margin:0;letter-spacing:0}.seo-row a{color:#1a7a3a}.seo details{font-size:14px}.seo summary{cursor:pointer;color:#1a7a3a;list-style:none;display:inline}.seo summary::-webkit-details-marker{display:none}.seo summary::after{content:" \25BE"}.seo details[open] summary::after{content:" \25B4"}.seo details[open]{flex-basis:100%}.seo-more{margin-top:8px;color:#374151}.seo-more h2{font-size:15px;color:#1f2430;margin:12px 0 4px}</style>';
 // Moving around inside the page: this text belongs to the address it was opened at.
 const FOLLOW = "<script>(function(){var s=document.querySelector('.seo'),h=location.pathname,p=history.pushState;function f(){s.hidden=location.pathname!==h;}history.pushState=function(){p.apply(history,arguments);f();};addEventListener('popstate',f);})();</script>";
 const facts = (r) => [r.u.capacity && `sleeps ${r.u.capacity}`, r.u.bathrooms && `${r.u.bathrooms} bathroom${r.u.bathrooms === 1 ? '' : 's'}`, r.from && `from ${rand(r.from)} a night`].filter(Boolean).join(', ');
@@ -85,9 +85,13 @@ function homeOf(rows) {
     { '@context': 'https://schema.org', '@type': 'Organization', name: 'SimonStays', url: `${SITE()}/`, logo: `${SITE()}/favicon.svg`, email: 'support@simonstays.co.za' },
   ];
   const other = rows.filter((r) => !r.area);
-  const body = `${CSS}<section class="seo"><h1>Short-stay apartments in ${esc(where)}</h1><p>SimonStays has self-catering apartments for a night, a week or longer, booked directly with the host. Every listing shows live availability and the full price before you pay.</p>`
-    + areas.map((a) => `<h3><a href="/areas/${a.slug}">Places to stay in ${esc(a.name)}</a></h3><ul>${a.rows.map(link).join('')}</ul>`).join('')
-    + (other.length ? `<h3>More places to stay</h3><ul>${other.map(link).join('')}</ul>` : '') + '</section>';
+  // One tidy line: the heading, a link per suburb, and every listing folded away under
+  // "All places" (search engines still read folded text and follow its links).
+  const body = `${CSS}<section class="seo"><div class="seo-row"><h1>Short-stay apartments in ${esc(where)}</h1>`
+    + areas.map((a) => `<a href="/areas/${a.slug}">Stays in ${esc(a.name)}</a>`).join('')
+    + `<details><summary>All places</summary><div class="seo-more"><p>SimonStays has self-catering apartments for a night, a week or longer, booked directly with the host. Every listing shows live availability and the full price before you pay.</p>`
+    + areas.map((a) => `<h2><a href="/areas/${a.slug}">Places to stay in ${esc(a.name)}</a></h2><ul>${a.rows.map(link).join('')}</ul>`).join('')
+    + (other.length ? `<h2>More places to stay</h2><ul>${other.map(link).join('')}</ul>` : '') + '</div></details></div></section>';
   return { head: head({ title, desc, path: '/', image: rows[0] && rows[0].photos[0] && rows[0].photos[0].id, data }), body };
 }
 
@@ -110,9 +114,10 @@ function stayOf(rows, propertyId, unitId) {
       ...(r.area ? { address: { '@type': 'PostalAddress', addressLocality: r.area, addressCountry: 'ZA' } } : {}) },
     crumbs([['SimonStays', '/'], ...(r.area ? [[r.area, `/areas/${slug(r.area)}`]] : []), [r.name, r.path]]),
   ];
-  const body = `${CSS}<section class="seo"><h1>${esc(r.title)}</h1><p>${esc(facts(r))}</p>${text.map((t) => `<p>${esc(t).replace(/\n+/g, '<br>')}</p>`).join('')}`
-    + (amen.length ? `<h3>About this stay</h3><ul>${amen.map(([k, v]) => `<li>${esc(k)}: ${esc(v)}</li>`).join('')}</ul>` : '')
-    + (near.length ? `<h3>More places to stay${r.area ? ` in ${esc(r.area)}` : ''}</h3><ul>${near.map(link).join('')}</ul>` : '') + '</section>';
+  // The heading on one line, the rest folded away under "About this stay".
+  const body = `${CSS}<section class="seo"><div class="seo-row"><h1>${esc(r.title)}</h1>${r.area ? `<a href="/areas/${slug(r.area)}">More stays in ${esc(r.area)}</a>` : ''}<details><summary>About this stay</summary><div class="seo-more"><p>${esc(facts(r))}</p>${text.map((t) => `<p>${esc(t).replace(/\n+/g, '<br>')}</p>`).join('')}`
+    + (amen.length ? `<ul>${amen.map(([k, v]) => `<li>${esc(k)}: ${esc(v)}</li>`).join('')}</ul>` : '')
+    + (near.length ? `<h2>More places to stay${r.area ? ` in ${esc(r.area)}` : ''}</h2><ul>${near.map(link).join('')}</ul>` : '') + '</div></details></div></section>';
   return { head: head({ title: `${r.title} | SimonStays`, desc, path: r.path, image: r.photos[0] && r.photos[0].id, data }), body };
 }
 
