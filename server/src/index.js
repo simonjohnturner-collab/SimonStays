@@ -401,6 +401,13 @@ if (require.main === module) {
   };
   setTimeout(waterCheck, 120 * 1000);
   cron.schedule('20 6-21 * * *', waterCheck, { timezone: 'Africa/Johannesburg' });
+  // EskomSePush (esp.info): power and water outages by suburb, hourly 06:40-21:40 (utils/espOutages.js).
+  const espCheck = async () => {
+    try { const r = await require('./utils/espOutages').run(); if (!r.skipped || r.skipped === 'no_located_properties') console.log('[esp]', JSON.stringify(r)); }
+    catch (e) { console.error('[esp] check failed', e.message); }
+  };
+  setTimeout(espCheck, 180 * 1000);
+  cron.schedule('40 6-21 * * *', espCheck, { timezone: 'Africa/Johannesburg' });
 
   // Nikki's daily briefing to the founder, by email at 07:00 SAST. Every 10 minutes
   // until noon, so a restart or a failed send only delays it; sent once a day.

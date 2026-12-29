@@ -87,7 +87,8 @@ async function readNotice(pdf, properties, today) {
 }
 
 // Turn what Claude read into notes for Jeeves. Exported for tests.
-async function applyNotices(data, { properties, notice, today, db = prisma }) {
+// source: { from, prefix } so other feeds (utils/espOutages) share this.
+async function applyNotices(data, { properties, notice, today, db = prisma, source = { from: FROM, prefix: 'Johannesburg Water notice: ' } }) {
   const byId = new Map(properties.map((p) => [p.id, p]));
   const wanted = new Map(); // key -> { property, text, until, title, areas }
   for (const n of (data && Array.isArray(data.notices) ? data.notices : [])) {
@@ -98,16 +99,16 @@ async function applyNotices(data, { properties, notice, today, db = prisma }) {
     for (const id of new Set(n.property_ids || [])) {
       const p = byId.get(id);
       if (!p) continue;
-      const key = crypto.createHash('sha1').update([p.id, clip(n.areas, 300).toLowerCase(), start || ''].join('|')).digest('hex').slice(0, 20);
+      const key = crypto.createHash('sha1').update([p.id, n.key ? String(n.key) : clip(n.areas, 300).toLowerCase(), start || ''].join('|')).digest('hex').slice(0, 20);
       wanted.set(key, {
         property: p, title: clip(n.title, 120), areas: clip(n.areas, 300),
-        text: `Johannesburg Water notice: ${clip(n.for_guests, 600)}`,
+        text: `${source.prefix}${clip(n.for_guests, 600)}`,
         // No end date: keep it a couple of days, and the next notice renews or ends it.
-        until: end || addDays(today, 2),
+        until: end || addDays(today, source.from === FROM ? 2 : 1),
       });
     }
   }
-  const live = await db.agentHandoff.findMany({ where: { fromAgent: FROM, kind: 'note', endedAt: null } });
+  const live = await db.agentHandoff.findMany({ where: { fromAgent: source.from, kind: 'note', endedAt: null } });
   const added = [], updated = [], ended = [];
   for (const [key, w] of wanted) {
     const was = live.find((h) => h.detail && h.detail.key === key);
@@ -120,9 +121,9 @@ async function applyNotices(data, { properties, notice, today, db = prisma }) {
     }
     await db.agentHandoff.create({
       data: {
-        hostId: w.property.hostId, fromAgent: FROM, toAgent: 'jeeves', kind: 'note', status: 'done',
-        title: `Water: ${w.title}`, lines: [w.title, w.areas], place: w.property.name, note: w.text, until: w.until,
-        detail: { key, unitIds: w.property.unitIds, propertyId: w.property.id, source: 'joburg_water', notice: notice.url },
+        hostId: w.property.hostId, fromAgent: source.from, toAgent: 'jeeves', kind: 'note', status: 'done',
+        title: source.from === FROM ? `Water: ${w.title}` : w.title, lines: [w.title, w.areas], place: w.property.name, note: w.text, until: w.until,
+        detail: { key, unitIds: w.property.unitIds, propertyId: w.property.id, source: source.from, notice: notice.url },
         approvedAt: new Date(), doneAt: new Date(),
       },
     });
@@ -137,17 +138,18 @@ async function applyNotices(data, { properties, notice, today, db = prisma }) {
   return { added, updated, ended };
 }
 
-function tellHost({ added, updated, ended }, notice) {
+function tellHost({ added, updated, ended }, notice, { quiet = false, prefix = 'Johannesburg Water notice: ', from = "Johannesburg Water's notice" } = {}) {
+  if (quiet) { updated = []; ended = []; } // a busy feed: only new outages are emailed
   if (!added.length && !ended.length && !updated.length) return;
   const { ADMIN_EMAIL } = require('../middleware/auth');
-  const lines = [`Jeeves read Johannesburg Water's notice (${notice.name}):`, ''];
-  for (const w of added) lines.push(`NEW · ${w.property.name}: ${w.text.replace(/^Johannesburg Water notice: /, '')} (until ${w.until})`);
-  for (const w of updated) lines.push(`CHANGED · ${w.property.name}: ${w.text.replace(/^Johannesburg Water notice: /, '')} (until ${w.until})`);
+  const lines = [`Jeeves read ${from} (${notice.name}):`, ''];
+  for (const w of added) lines.push(`NEW · ${w.property.name}: ${w.text.slice(prefix.length)} (until ${w.until})`);
+  for (const w of updated) lines.push(`CHANGED · ${w.property.name}: ${w.text.slice(prefix.length)} (until ${w.until})`);
   for (const h of ended) lines.push(`OVER · ${h.place || 'a property'}: no longer on the notice, so Jeeves has stopped mentioning it.`);
   lines.push('', `Notice: ${notice.url}`, 'Jeeves tells guests who ask. To stop a note, tell Becca, or end it under the AI team notes.');
   require('./mailer').sendMail({
     to: ADMIN_EMAIL,
-    subject: added.length ? `Water outage: Jeeves will tell guests at ${[...new Set(added.map((w) => w.property.name))].join(', ')}` : 'Water notices updated for Jeeves',
+    subject: added.length ? `${from === "Johannesburg Water's notice" ? 'Water outage' : 'Outage'}: Jeeves will tell guests at ${[...new Set(added.map((w) => w.property.name))].join(', ')}` : 'Water notices updated for Jeeves',
     text: lines.join('\n'),
   }).catch((e) => console.error('[joburg-water] email failed', e.message));
 }
@@ -179,4 +181,4 @@ async function run({ force = false } = {}) {
   return { notice: notice.name, items: (data.notices || []).length, added: res.added.length, updated: res.updated.length, ended: res.ended.length };
 }
 
-module.exports = { run, latestNotice, readNotice, applyNotices, SYSTEM };
+module.exports = { run, latestNotice, readNotice, applyNotices, tellHost, SYSTEM, todaySAST, addDays };
