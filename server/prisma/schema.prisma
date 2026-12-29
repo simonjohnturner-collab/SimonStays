@@ -749,6 +749,7 @@ model Booking {
   // Guestbook: the guest's own details form (/guestbook), mainly for Airbnb guests.
   guestNotes           String? // the guest's special instructions, from the guestbook
   arrivalTime          String? // "HH:MM" the guest expects to arrive (guestbook, or the host); times the security notice
+  departureTime        String? // "HH:MM" the guest expects to leave on check-out day (told to Jeeves, or the host): early check-in for the next guest
   guestCount           Int? // how many people are staying (website booking, guestbook, or the host)
   securityNotifiedAt   DateTime? // when the building's guard was WhatsApped about this arrival (or it was given up)
   securityNoticeStatus String? // 'sent' | 'too_late' | 'failed: …'

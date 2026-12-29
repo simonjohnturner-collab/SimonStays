@@ -82,7 +82,7 @@ router.get('/', async (req, res, next) => {
       nights: shownNights(b), dayUse: !!b.dayUse,
       amountCents: booker ? amountOf(b) : null,
       canRequest: booker && b.status === 'confirmed' && INVOICEABLE_SOURCES.includes(b.source),
-      earlyCheckIn: !!b.earlyCheckIn,
+      earlyCheckIn: !!b.earlyCheckIn, lateCheckOut: !!b.lateCheckOut,
       refundDueCents: booker ? b.refundDueCents : null, refundedAt: booker ? b.refundedAt : null,
       messages: seen.map((m) => msgOut(m, b, acct)),
       unread: seen.filter((m) => m.sender === 'host' && !m.readAt).length,
@@ -195,56 +195,65 @@ router.get('/:bookingId/change-quote', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// Early check-in, done by the guest: free when no one checks out of the unit that day,
-// at the rate card's fee, on a change invoice they pay at once. The booking is marked
-// early check-in when it's paid (utils/changes applyChange).
+// Early check-in and late checkout, done by the guest. With no one else leaving (early)
+// or arriving (late) that day they pay the rate card's fee on a change invoice at once,
+// and the booking is marked when it's paid (utils/changes applyChange). With a turnover
+// that day they aren't charged: Jeeves finds out the other guest's time and decides
+// (utils/turnover, 4 hours for the clean).
 const todaySAST = () => new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
-async function earlyCheck(b) {
+const EXTRA = {
+  early: { flag: 'earlyCheckIn', label: 'Early check-in', fee: 'earlyCheckInCents', day: (b) => iso(b.checkIn) },
+  late: { flag: 'lateCheckOut', label: 'Late checkout', fee: 'lateCheckOutCents', day: (b) => iso(shownCheckOut(b)) },
+};
+async function extraCheck(b, kind) {
+  const x = EXTRA[kind];
   if (changes.changeBlock(b)) return { error: 'not_changeable', status: 409, message: 'This booking can\'t be changed here. Please message your host.' };
-  if (b.earlyCheckIn) return { error: 'already', status: 409, message: 'Early check-in is already on your booking.' };
-  if (todaySAST() > iso(b.checkIn)) return { error: 'started', status: 409, message: 'Your stay has already started.' };
-  // Someone leaving this unit on the arrival day: the host has to decide.
-  const leaving = await prisma.booking.findFirst({
-    where: { unitId: b.unitId, id: { not: b.id }, checkOut: b.checkIn, OR: [{ status: 'confirmed' }, { status: 'pending', paymentStatus: 'paid' }] },
-    select: { id: true },
-  });
-  if (leaving) return { error: 'turnover', status: 409, message: 'Another guest checks out of this apartment that morning, so early check-in depends on them. Please message your host below and they\'ll let you know.' };
-  const g = await prisma.pricingGroup.findFirst({ where: { units: { some: { id: b.unitId } } }, select: { earlyCheckInCents: true } });
-  return { cents: (g && g.earlyCheckInCents) || 0 };
+  if (b[x.flag]) return { error: 'already', status: 409, message: `${x.label} is already on your booking.` };
+  if (todaySAST() > x.day(b)) return { error: 'past', status: 409, message: kind === 'early' ? 'Your stay has already started.' : 'Your check-out day has passed.' };
+  const t = await require('../utils/turnover').forBooking(b);
+  if (t[kind].turnover) return { error: 'turnover', status: 409, turnover: true, message: require('../utils/turnover').WARN[kind] };
+  const g = await prisma.pricingGroup.findFirst({ where: { units: { some: { id: b.unitId } } }, select: { [x.fee]: true } });
+  return { cents: (g && g[x.fee]) || 0, times: t };
 }
 
-// GET /public/account/messages/:bookingId/early — can they have it, and the fee.
-router.get('/:bookingId/early', async (req, res, next) => {
+// GET /public/account/messages/:bookingId/early|late — can they have it, and the fee.
+router.get('/:bookingId/:kind(early|late)', async (req, res, next) => {
   try {
     const acct = await accountOf(req, res); if (!acct) return;
     const b = await ownedBooking(req, res, acct, { bookerOnly: true }); if (!b) return;
-    const r = await earlyCheck(b);
-    if (r.error) return res.json({ available: false, reason: r.message });
-    res.json({ available: true, cents: r.cents, checkIn: iso(b.checkIn), usualTime: b.unit.checkInTime || b.unit.property.checkInTime || null });
+    const kind = req.params.kind, r = await extraCheck(b, kind);
+    if (r.error) return res.json({ available: false, turnover: !!r.turnover, reason: r.message, day: EXTRA[kind].day(b) });
+    res.json({ available: true, cents: r.cents, day: EXTRA[kind].day(b), usualTime: kind === 'early' ? r.times.checkInTime : r.times.checkOutTime, lateUntil: kind === 'late' ? r.times.late.until : null });
   } catch (e) { next(e); }
 });
 
-// POST /public/account/messages/:bookingId/early { arrival? } — add it: the invoice to pay
+// POST /public/account/messages/:bookingId/early|late { time? } — add it: the invoice to pay
 // (or, with no fee, straight onto the booking).
-router.post('/:bookingId/early', async (req, res, next) => {
+router.post('/:bookingId/:kind(early|late)', async (req, res, next) => {
   try {
     const acct = await accountOf(req, res); if (!acct) return;
     const b = await ownedBooking(req, res, acct, { bookerOnly: true }); if (!b) return;
-    const r = await earlyCheck(b);
-    if (r.error) return res.status(r.status).json({ error: r.error, message: r.message });
+    const kind = req.params.kind, x = EXTRA[kind], r = await extraCheck(b, kind);
+    if (r.error) return res.status(r.status).json({ error: r.error, turnover: !!r.turnover, message: r.message });
     const open = await prisma.priceOffer.findFirst({ where: { bookingId: b.id, kind: 'change', status: 'open', expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } });
     if (open) {
-      const mine = (Array.isArray(open.lines) ? open.lines : []).some((l) => l && l.applies === 'earlyCheckIn');
+      const mine = (Array.isArray(open.lines) ? open.lines : []).some((l) => l && l.applies === x.flag);
       if (mine) return res.json({ token: open.token, cents: open.totalCents });
       return res.status(409).json({ error: 'open_invoice', message: 'There\'s already an invoice waiting on this booking. Please pay it or message your host first.' });
     }
-    const arrival = /^\d{1,2}:\d{2}$/.test(String((req.body || {}).arrival || '')) ? req.body.arrival : null;
+    const time = /^\d{1,2}:\d{2}$/.test(String((req.body || {}).time || (req.body || {}).arrival || '')) ? String(req.body.time || req.body.arrival) : null;
+    const when = time ? (kind === 'early' ? ` (arriving about ${time})` : ` (leaving about ${time})`) : '';
     const sent = await changes.sendChange(b, {
-      lines: [{ kind: 'charge', description: 'Early check-in', applies: 'earlyCheckIn', amountCents: r.cents }],
-      note: r.cents > 0 ? `Early check-in, as you asked${arrival ? ` (arriving about ${arrival})` : ''}. Your booking updates as soon as this is paid.` : '',
+      lines: [{ kind: 'charge', description: x.label, applies: x.flag, amountCents: r.cents }],
+      note: r.cents > 0 ? `${x.label}, as you asked${when}.${kind === 'late' ? ` Late checkout is by ${r.times.late.until}.` : ''} Your booking updates as soon as this is paid.` : '',
     });
     if (sent.error) return res.status(sent.status || 400).json({ error: sent.error, message: sent.message });
-    if (arrival) await prisma.booking.update({ where: { id: b.id }, data: { comments: `${b.comments || ''} · Early check-in: arriving about ${arrival}` } }).catch(() => {});
+    if (time) {
+      await prisma.booking.update({
+        where: { id: b.id },
+        data: kind === 'early' ? { arrivalTime: time.padStart(5, '0'), comments: `${b.comments || ''} · Early check-in: arriving about ${time}` } : { departureTime: time.padStart(5, '0') },
+      }).catch(() => {});
+    }
     res.json({ token: sent.applied ? null : sent.offer.token, cents: r.cents, applied: !!sent.applied });
   } catch (e) { next(e); }
 });

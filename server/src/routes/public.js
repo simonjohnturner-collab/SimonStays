@@ -316,10 +316,14 @@ router.post('/quote', optionalGuest, async (req, res, next) => {
     if (!unit) return res.status(404).json({ error: 'not_found' });
     if (!unit.pricingGroup) return res.status(400).json({ error: 'no_pricing', message: 'This unit has no online pricing — please call to book.' });
     const overrides = await require('../utils/nightPrices').overridesFor(unit.id, iso(checkIn), iso(checkOut));
-    const q = await shopQuote(unit.id, unit.pricingGroup, { checkIn: iso(checkIn), checkOut: iso(checkOut), cleans: 1, overrides, earlyCheckIn: !!earlyCheckIn, lateCheckOut: !!lateCheckOut });
+    // Another guest leaving (early) or arriving (late) that day: not sold here; Jeeves decides after booking.
+    const busy = await require('../utils/turnover').forDates(unit.id, iso(checkIn), iso(checkOut)).catch(() => null);
+    const tb = { early: !!(busy && busy.early.turnover), late: !!(busy && busy.late.turnover) };
+    const q = await shopQuote(unit.id, unit.pricingGroup, { checkIn: iso(checkIn), checkOut: iso(checkOut), cleans: 1, overrides, earlyCheckIn: !!earlyCheckIn && !tb.early, lateCheckOut: !!lateCheckOut && !tb.late });
     if (!q) return res.status(400).json({ error: 'invalid_dates' });
     // Due the 5% welcome discount: taken off. Not yet: q.welcome says what's needed.
     await welcomeForQuote(q, req.guestId || null);
+    q.turnover = { early: tb.early ? require('../utils/turnover').WARN.early : null, late: tb.late ? require('../utils/turnover').WARN.late : null };
     res.json({ quote: q, minNights: unit.minNights || 0 });
   } catch (e) { next(e); }
 });
@@ -347,6 +351,12 @@ router.post('/book', optionalGuest, async (req, res, next) => {
     }
 
     const bookOverrides = await require('../utils/nightPrices').overridesFor(unit.id, iso(b.checkIn), iso(b.checkOut));
+    // Early/late on a turnover day: not charged or promised; noted so Jeeves can sort it out.
+    const busyDay = await require('../utils/turnover').forDates(unit.id, iso(b.checkIn), iso(b.checkOut)).catch(() => null);
+    const askedFor = [];
+    if (b.earlyCheckIn && busyDay && busyDay.early.turnover) { b.earlyCheckIn = false; askedFor.push('early check-in'); }
+    if (b.lateCheckOut && busyDay && busyDay.late.turnover) { b.lateCheckOut = false; askedFor.push('late checkout'); }
+    if (askedFor.length) b.message = `${b.message ? `${b.message} · ` : ''}Asked for ${askedFor.join(' and ')} on a turnover day (not charged): Jeeves to check the times`;
     const q = await shopQuote(unit.id, unit.pricingGroup, { checkIn: iso(b.checkIn), checkOut: iso(b.checkOut), cleans: 1, overrides: bookOverrides, earlyCheckIn: !!b.earlyCheckIn, lateCheckOut: !!b.lateCheckOut });
     // 5% off a fully signed-up guest's first SimonStays booking (SimonStays bears it).
     if (q) await welcomeForQuote(q, req.guestId || null);

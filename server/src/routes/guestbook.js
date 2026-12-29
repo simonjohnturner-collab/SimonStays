@@ -47,7 +47,7 @@ function overLimit(key, max, windowMs = 60 * 60 * 1000) {
 }
 const tooMany = (res) => res.status(429).json({ error: 'too_many', message: 'Too many tries. Please wait a little and try again.' });
 
-const BOOKING_INCLUDE = { unit: { include: { pricingGroup: true, property: { select: { id: true, name: true, hostId: true, checkInTime: true } } } } };
+const BOOKING_INCLUDE = { unit: { include: { pricingGroup: true, property: { select: { id: true, name: true, hostId: true, checkInTime: true, checkOutTime: true } } } } };
 
 // The guest's expected arrival ("HH:MM") and party size, from the Details tab.
 // They time the WhatsApp to the building's security (utils/securityNotices).
@@ -101,6 +101,19 @@ function instayOf(b) {
 const requestedOf = (b) => (Array.isArray(b.requestedCleans) ? b.requestedCleans.filter((d) => typeof d === 'string') : []);
 
 // What the guest sees of a booking: its dates, place and what can be added.
+// Early check-in / late checkout with another guest leaving or arriving that day: not
+// sold here. The guest is told why and asked to talk to Jeeves (utils/turnover).
+async function turnoverOf(b) {
+  try {
+    const t = await require('../utils/turnover').forBooking(b);
+    return { earlyCheckIn: t.early.turnover && !haveExtra(b, 'earlyCheckIn'), lateCheckOut: t.late.turnover && !haveExtra(b, 'lateCheckOut') };
+  } catch (e) { console.error('[guestbook] turnover check failed', e.message); return { earlyCheckIn: false, lateCheckOut: false }; }
+}
+async function stayWithTurnover(b, mine = false) {
+  const out = stayOut(b, mine), t = await turnoverOf(b), W = require('../utils/turnover').WARN;
+  out.extras = out.extras.map((x) => (t[x.key] ? { ...x, warn: x.key === 'earlyCheckIn' ? W.early : W.late } : x));
+  return out;
+}
 function stayOut(b, mine = false) {
   const out = {
     id: b.id, checkIn: iso(b.checkIn), checkOut: iso(shownCheckOut(b)),
@@ -152,7 +165,7 @@ router.post('/find', async (req, res, next) => {
         include: BOOKING_INCLUDE, take: MAX_RESULTS,
       });
       const acct = req.guestId ? { id: req.guestId } : null;
-      return res.json({ stays: rows.filter((b) => !lockedTo(b, acct)).map((b) => stayOut(b)) });
+      return res.json({ stays: await Promise.all(rows.filter((b) => !lockedTo(b, acct)).map((b) => stayWithTurnover(b))) });
     }
     if (norm(firstName).length < 2) return res.status(400).json({ error: 'name_required', message: 'Please enter your first name, or your booking code.' });
     const first = norm(firstName).split(' ')[0];
@@ -162,7 +175,8 @@ router.post('/find', async (req, res, next) => {
       include: BOOKING_INCLUDE, orderBy: { checkIn: 'asc' }, take: 200,
     });
     const acct = req.guestId ? { id: req.guestId } : null;
-    const stays = rows.filter((b) => nameMatches(b, first, surname) && !lockedTo(b, acct)).slice(0, MAX_RESULTS).map((b) => stayOut(b));
+    const found = rows.filter((b) => nameMatches(b, first, surname) && !lockedTo(b, acct)).slice(0, MAX_RESULTS);
+    const stays = await Promise.all(found.map((b) => stayWithTurnover(b)));
     res.json({ stays });
   } catch (e) { next(e); }
 });
@@ -177,7 +191,7 @@ router.get('/mine', async (req, res, next) => {
     if (acct.emailVerifiedAt) or.push({ guestEmail: { equals: acct.email, mode: 'insensitive' } });
     const rows = await prisma.booking.findMany({ where: { ...openWhere(), OR: or }, include: BOOKING_INCLUDE, orderBy: { checkIn: 'asc' }, take: 10 });
     const name = String(acct.name || '').trim().split(/\s+/);
-    res.json({ stays: rows.map((b) => stayOut(b, true)), account: { firstName: name[0] || '', surname: name.slice(1).join(' '), email: acct.email, phone: acct.phone || '' } });
+    res.json({ stays: await Promise.all(rows.map((b) => stayWithTurnover(b, true))), account: { firstName: name[0] || '', surname: name.slice(1).join(' '), email: acct.email, phone: acct.phone || '' } });
   } catch (e) { next(e); }
 });
 
@@ -289,7 +303,11 @@ router.post('/:id', async (req, res, next) => {
     if (lockedTo(b, acct)) return res.status(409).json({ error: 'already_done', message: 'This stay’s guestbook is already filled in. Sign in with the account that did it to change it.' });
 
     // Extras and cleans, and what they cost: only what isn't already on the booking.
-    const want = body.extras || {};
+    const want = { ...(body.extras || {}) };
+    // Not sold with another guest leaving or arriving that day: Jeeves decides those.
+    const busy = await turnoverOf(b);
+    const heldBack = [];
+    for (const k of ['earlyCheckIn', 'lateCheckOut']) if (busy[k] && want[k]) { want[k] = false; heldBack.push(k); }
     const picked = extrasOf(b).filter((x) => want[x.key]);
     const offer = instayOf(b);
     const paidCleans = new Set(paidCleansOf(b));
@@ -369,6 +387,7 @@ router.post('/:id', async (req, res, next) => {
       `Phone: ${phone}`,
       `Email: ${email}`,
       picked.length ? `Extras: ${picked.map((x) => `${x.label}${x.cents ? ` (${fmtR(x.cents)})` : ''}`).join(', ')}` : 'Extras: none',
+      heldBack.length ? `Asked for ${heldBack.map((k) => (k === 'earlyCheckIn' ? 'early check-in (a guest checks out that day)' : 'late checkout (a guest checks in that day)')).join(' and ')}: not charged; Jeeves will check the times (4 hours to clean).` : null,
       cleans.length ? `Mid-stay cleans: ${cleans.map((d) => fmtDay(`${d}T12:00:00Z`)).join(', ')}${offer.cents ? ` (${fmtR(offer.cents)} each)` : ''}` : null,
       charge > 0 ? `To pay: ${fmtR(charge)}, by ${PAY_LABEL[payMethod]}${payMethod === 'eft' ? ` (reference ${payRef(b)})` : ''}.` : null,
       notes ? `Special instructions: ${notes}` : null,
@@ -380,11 +399,12 @@ router.post('/:id', async (req, res, next) => {
       `📒 Guestbook: ${firstName} ${surname} (${airbnb ? 'Airbnb' : 'SimonStays'}), ${place}, ${fmtDay(b.checkIn)} → ${fmtDay(shownCheckOut(b))}`,
       charge > 0 ? `💰 ${fmtR(charge)} for extras${chargedCleans ? ` (incl. ${chargedCleans} mid-stay clean${chargedCleans > 1 ? 's' : ''})` : ''}: ${todo[payMethod]}.` : null,
       notes ? `📝 ${notes.slice(0, 300)}` : null,
+      heldBack.length ? `⏰ Wants ${heldBack.map((k) => (k === 'earlyCheckIn' ? 'early check-in' : 'late checkout')).join(' and ')} on a turnover day: not charged, sent to Jeeves.` : null,
       verified ? null : '⚠️ Not verified (phone didn’t match Airbnb’s). Link their account from the booking once you’re sure it’s them.',
     ].filter(Boolean).join('\n'));
 
     res.json({
-      ok: true, verified, chargeCents: charge, payMethod: charge > 0 ? payMethod : null, channel: airbnb ? 'airbnb' : 'simonstays',
+      ok: true, heldBack, verified, chargeCents: charge, payMethod: charge > 0 ? payMethod : null, channel: airbnb ? 'airbnb' : 'simonstays',
       payment, payError, eft, reference: charge > 0 ? payRef(b) : null,
       token, account: token ? { id: acct.id, email: acct.email, name: acct.name, phone: acct.phone, emailVerified: false } : undefined,
     });

@@ -117,7 +117,76 @@ function cleanPlace(x) {
   return { name: clip(x && x.name, 120), kind: clip(x && x.kind, 60), area: clip(x && x.area, 100), website: cleanUrl(x && x.website), phone: clip(String((x && x.phone) || '').replace(/[^\d+ ()-]/g, ''), 30), why: clip(x && x.why, 220) };
 }
 
+// ---- Early check-in and late checkout (utils/turnover: 4 hours between guests) ----
+const EXTRA = {
+  early: { flag: 'earlyCheckIn', label: 'Early check-in', fee: 'earlyCheckInCents' },
+  late: { flag: 'lateCheckOut', label: 'Late checkout', fee: 'lateCheckOutCents' },
+};
+const kindOf = (input) => (input && input.kind === 'late' ? 'late' : 'early');
+async function feeOf(trip, kind) {
+  const g = await prisma.pricingGroup.findFirst({ where: { units: { some: { id: trip.unitId } } }, select: { [EXTRA[kind].fee]: true } });
+  return (g && g[EXTRA[kind].fee]) || 0;
+}
+async function toolEarlyLateCheck(trip, input) {
+  const kind = kindOf(input);
+  if (trip.demo) return { kind, demo: true, note: 'This is a host\'s test trip: explain how it would work, without sending anything.' };
+  if (trip[EXTRA[kind].flag]) return { kind, already_on_booking: true };
+  const t = await require('./turnover').forBooking(trip);
+  const x = t[kind], fee = await feeOf(trip, kind);
+  return {
+    kind, possible: x.possible,
+    other_guest_that_day: x.turnover,
+    other_guest_time: x.otherTime || null, // when they leave (early) or arrive (late), if known
+    ...(kind === 'early' ? { earliest_check_in: x.from, usual_check_in: t.checkInTime } : { latest_check_out: x.until, usual_check_out: t.checkOutTime }),
+    fee: fee ? `R${Math.round(fee / 100)}` : 'no charge',
+    airbnb_booking: trip.source === 'airbnb' || !require('./offers').INVOICEABLE_SOURCES.includes(trip.source),
+  };
+}
+async function toolOfferEarlyLate(trip, input) {
+  const kind = kindOf(input), x = EXTRA[kind];
+  if (trip.demo) return { error: 'Test trip: nothing can be sent.' };
+  if (trip[x.flag]) return { ok: true, already_on_booking: true };
+  const t = (await require('./turnover').forBooking(trip))[kind];
+  if (t.possible !== 'yes') return { error: t.possible === 'ask' ? 'Not known yet whether it fits: find out the other guest\'s time first (pass it to the host).' : 'It doesn\'t fit the 4-hour turnaround.' };
+  const changes = require('./changes');
+  if (changes.changeBlock(trip)) return { error: 'This booking can\'t be invoiced here (an Airbnb booking): pass it to the host, saying it fits, so they send a payment request in Airbnb.' };
+  const open = await prisma.priceOffer.findFirst({ where: { bookingId: trip.id, kind: 'change', status: 'open', expiresAt: { gt: new Date() } } });
+  if (open && !(Array.isArray(open.lines) ? open.lines : []).some((l) => l && l.applies === x.flag)) return { error: 'Another invoice is waiting on this booking: ask them to pay it first, or pass it to the host.' };
+  if (open) return { ok: true, invoice_already_in_messages: true };
+  const cents = await feeOf(trip, kind);
+  const time = /^\d{1,2}:\d{2}$/.test(String((input && input.time) || '')) ? input.time : null;
+  const sent = await changes.sendChange(trip, {
+    lines: [{ kind: 'charge', description: x.label, applies: x.flag, amountCents: cents }],
+    note: cents > 0 ? `${x.label}${kind === 'early' ? (t.from ? ` from ${t.from}` : '') : ` until ${t.until}`}${time ? ` (${kind === 'early' ? 'arriving' : 'leaving'} about ${time})` : ''}, arranged by Jeeves. Your booking updates as soon as this is paid.` : '',
+  });
+  if (sent.error) return { error: sent.message || 'The invoice could not be sent.' };
+  if (time) await prisma.booking.update({ where: { id: trip.id }, data: kind === 'early' ? { arrivalTime: time.padStart(5, '0') } : { departureTime: time.padStart(5, '0') } }).catch(() => {});
+  return { ok: true, fee: cents ? `R${Math.round(cents / 100)}` : 'no charge', applied_now: !!sent.applied, invoice_in_messages: !sent.applied };
+}
+async function toolRecordDeparture(trip, input) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String((input && input.time) || '').trim());
+  if (!m || +m[1] > 23 || +m[2] > 59) return { error: 'Give the time as HH:MM.' };
+  if (trip.demo) return { ok: true, demo: true };
+  await prisma.booking.update({ where: { id: trip.id }, data: { departureTime: `${m[1].padStart(2, '0')}:${m[2]}` } });
+  return { ok: true };
+}
+
 const TOOLS = [
+  {
+    name: 'early_late_check', strict: true,
+    description: 'Whether this guest can have early check-in or a late checkout, from the calendar: is another guest leaving that day (early) or arriving (late), their time if known, the earliest check-in or latest checkout with 4 hours to clean between guests, and the fee.',
+    input_schema: { type: 'object', additionalProperties: false, properties: { kind: { type: 'string', enum: ['early', 'late'] } }, required: ['kind'] },
+  },
+  {
+    name: 'offer_early_late', strict: true,
+    description: 'Put early check-in or late checkout on the booking: sends the guest an invoice for the fee in their Messages (it goes on the booking once paid). Only when early_late_check says possible "yes" and the guest has said they want it at that price.',
+    input_schema: { type: 'object', additionalProperties: false, properties: { kind: { type: 'string', enum: ['early', 'late'] }, time: { type: 'string', description: 'HH:MM they expect to arrive (early) or leave (late), or ""' } }, required: ['kind', 'time'] },
+  },
+  {
+    name: 'record_departure_time', strict: true,
+    description: 'Save the time this guest says they will leave on their check-out day (HH:MM), so the next guest\'s early check-in can be worked out.',
+    input_schema: { type: 'object', additionalProperties: false, properties: { time: { type: 'string' } }, required: ['time'] },
+  },
   {
     name: 'find_nearby', strict: true,
     description: 'Search the web for restaurants, activities, shops and services near the guest\'s stay. Returns up to 4 places with website, phone and why they fit.',
@@ -159,7 +228,15 @@ You can help with:
 
 If a note gives a Johannesburg Water notice for their building and they ask about water, or report none or low pressure, tell them plainly what the notice says and when supply should be back. If they have no water at all, still pass it to the host. Don't raise an outage nobody asked about unless it starts during their stay and is useful to know (for example to store water).
 
-If they need something only the host can do or answer (a broken appliance, no water or electricity, an extra clean, towels, a hairdryer, a late check-out, a longer stay, a problem in the apartment), set needs_host to true, put a short note for the host in host_question, and tell them you've passed it to their host, who will get back to them here or by email. If the host's hours are given and they aren't available now, say plainly that a person will see it from 08:00, and do what you can meanwhile (for example the nearest 24-hour pharmacy, or what the facts say about the problem). Never promise someone will come before then. In an emergency (fire, break-in, medical), tell them first to call 112 from a mobile, or 10111 for the police, then pass it to the host.
+Early check-in and late checkout (the apartment needs 4 hours to be cleaned between guests):
+- When a guest asks for either, call early_late_check first and go by what it says. Never promise it before then.
+- possible "yes": tell them the time (earliest_check_in, or latest_check_out) and the fee, and ask if they'd like it. When they say yes, call offer_early_late (with their arrival or leaving time if they gave one) and tell them the invoice is in their Messages and it's confirmed once paid. For an Airbnb booking, pass it to the host instead (needs_host), saying it fits, so the host can send the payment request in Airbnb.
+- possible "ask": another guest checks out (early) or in (late) that day and we don't know when. Say that this makes it unlikely, that you'll find out what time they leave (or arrive) and come back to them. Set needs_host to true, with host_question like "Early check-in for [guest] on [date]: when does the guest leaving this unit that morning check out? With 4 hours to clean, they'd need to be out by [time]." (for late: when does the next guest arrive). Also give them the fallback below.
+- possible "no": say kindly that it isn't possible, because another guest leaves (or arrives) that day and the cleaners need the apartment to get it ready. Explain the fallback: they're welcome to drop off (or leave) their bags in the apartment, but must then leave so the cleaners can clean, which is in their own interest. Don't pass it to the host unless they insist.
+- Never say who the other guest is or anything else about them; just "another guest".
+- If this guest tells you what time they'll leave on their check-out day, save it with record_departure_time.
+
+If they need something only the host can do or answer (a broken appliance, no water or electricity, an extra clean, towels, a hairdryer, a longer stay, a problem in the apartment), set needs_host to true, put a short note for the host in host_question, and tell them you've passed it to their host, who will get back to them here or by email. If the host's hours are given and they aren't available now, say plainly that a person will see it from 08:00, and do what you can meanwhile (for example the nearest 24-hour pharmacy, or what the facts say about the problem). Never promise someone will come before then. In an emergency (fire, break-in, medical), tell them first to call 112 from a mobile, or 10111 for the police, then pass it to the host.
 
 Never share other guests' details or anything not in the facts. Keep "message" short (2 to 5 sentences), plain text, no markdown. South African English, Rands like R250. Reply in the guest's language.`;
 
@@ -201,6 +278,9 @@ It is now ${now.toISOString().slice(0, 10)} ${now.toISOString().slice(11, 16)}, 
       let out;
       try {
         out = b.name === 'find_nearby' ? await toolNearby(trip, b.input || {})
+          : b.name === 'early_late_check' ? await toolEarlyLateCheck(trip, b.input || {})
+          : b.name === 'offer_early_late' ? await toolOfferEarlyLate(trip, b.input || {})
+          : b.name === 'record_departure_time' ? await toolRecordDeparture(trip, b.input || {})
           : b.name === 'measure_distance' ? await require('./simonSearch').toolMeasureDistance(cat, { destination: (b.input || {}).destination, listings: [] })
             : { error: 'Unknown tool' };
       } catch (e) { out = { error: e.message }; }
