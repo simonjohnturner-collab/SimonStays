@@ -2561,7 +2561,7 @@
         '<div class="th-people" id="thPeople"></div>'+
         '<div class="bubbles">'+(t.messages.length?t.messages.map(function(m){ return '<div class="bub '+(m.sender==='guest'?'guest':'host')+'">'+linkify(esc(m.body))+(m.offer?invoiceCard(m.offer):'')+'<span class="when">'+(m.sender==='guest'?(m.mine?'You':esc(m.authorName||t.guestName||'Guest'))+' · ':'Host · ')+esc(fmtWhen(m.createdAt))+(m.mine?'<span class="ticks'+(m.readAt?' read':'')+'" title="'+(m.readAt?'Read by your host':'Delivered to your host')+'">✓✓</span>':'')+'</span></div>'; }).join(''):'<p class="note" style="text-align:center">No messages yet. Write to your host below.</p>')+'</div>'+
         (t.refundDueCents>0?'<div class="note" style="margin-top:10px">'+(t.refundedAt?'✅ Your refund of '+rand(t.refundDueCents)+' has been paid.':'Refund due to you: <b>'+rand(t.refundDueCents)+'</b>. Your host will pay it back and let you know.')+'</div>':'')+
-        (t.canRequest?'<div class="th-actions"><button class="th-act" data-act="dates">Change dates</button><button class="th-act" data-act="late">Late checkout</button><button class="th-act" data-act="clean">Extra clean</button><button class="th-act danger" data-act="cancel">Cancel booking</button></div><div id="actBox"></div>':'')+
+        (t.canRequest?'<div class="th-actions"><button class="th-act" data-act="dates">Change dates</button>'+(t.earlyCheckIn?'':'<button class="th-act" data-act="early">Early check-in</button>')+'<button class="th-act" data-act="late">Late checkout</button><button class="th-act" data-act="clean">Extra clean</button><button class="th-act danger" data-act="cancel">Cancel booking</button></div><div id="actBox"></div>':'')+
         (t.status==='pending'?'<div class="note" style="margin-top:10px">Paying by EFT? <a href="/proof/'+encodeURIComponent(t.bookingId)+'" target="_blank" rel="noopener"><b>📎 Send your proof of payment</b></a></div>':'')+
         '<div class="reply"><textarea id="replyTxt" rows="2" placeholder="Write a message…"></textarea><button id="replyBtn">Send</button></div><div id="rmsg"></div>';
       var bub=body.querySelector('.bubbles'); bub.scrollTop=bub.scrollHeight;
@@ -2640,6 +2640,29 @@
             }catch(e){}
           }
           dbox.querySelector('#actIn').onchange=priceDates; dbox.querySelector('#actOut').onchange=priceDates;
+        },
+        early:async function(){
+          var box=body.querySelector('#actBox');
+          box.innerHTML='<div class="act-box note">One moment…</div>';
+          var q;
+          try{ var r=await fetch(API+'/public/account/messages/'+encodeURIComponent(id)+'/early',{headers:authHeaders()}); if(!r.ok) throw new Error(); q=await r.json(); }
+          catch(e){ box.innerHTML='<div class="act-box msg err">Could not check early check-in. Please try again.</div>'; return; }
+          if(!q.available){ box.innerHTML='<div class="act-box note">'+esc(q.reason||'Early check-in isn’t available here. Please message your host below.')+'</div>'; return; }
+          box.innerHTML='<div class="act-box"><b>Add early check-in on '+esc(fmtShort(q.checkIn))+'?</b>'+
+            '<p class="note">No one checks out of this apartment that day, so you can come in early'+(q.usualTime?' (the usual check-in is '+esc(q.usualTime)+')':'')+'.'+(q.cents?' The fee is <b>'+rand(q.cents)+'</b>, paid now. Your booking updates as soon as it’s paid.':' There’s no charge.')+'</p>'+
+            '<div class="act-row"><label>Roughly what time will you arrive?<input type="time" id="actArr" value=""></label></div>'+
+            '<div id="actErr"></div><div class="act-row"><button class="th-act" id="actNo">Never mind</button><button id="actGo">'+(q.cents?'Add and pay '+rand(q.cents):'Add early check-in')+'</button></div></div>';
+          box.querySelector('#actNo').onclick=function(){ box.innerHTML=''; };
+          box.querySelector('#actGo').onclick=async function(){
+            this.disabled=true;
+            try{
+              var p=await fetch(API+'/public/account/messages/'+encodeURIComponent(id)+'/early',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({arrival:box.querySelector('#actArr').value||null})});
+              var d=await p.json().catch(function(){ return {}; });
+              if(!p.ok) throw new Error(d.message||'Could not add it. Please try again.');
+              if(d.token){ location.href='/invoice/'+encodeURIComponent(d.token); return; }
+              await load(); thread(id);
+            }catch(e){ this.disabled=false; box.querySelector('#actErr').innerHTML='<div class="msg err">'+esc(e.message)+'</div>'; }
+          };
         },
         late:function(){
           actForm('<b>Ask for a late checkout?</b><p class="note">Your host will reply here, with an invoice if there is a charge.</p>',function(){ return 'I would like a late checkout on '+t.checkOut+', please.'; });
