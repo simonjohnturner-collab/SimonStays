@@ -118,6 +118,11 @@ router.post('/simon', async (req, res, next) => {
       console.error('[simon-search] chat failed:', e.status || '', e.message);
       return res.status(502).json({ error: 'failed', message: 'Todd couldn’t answer just now. Please try again, or use the search.' });
     }
+    // A guest who has booked and needs help with the stay: Todd hands them to Jeeves.
+    if (reply.stayHelp) {
+      const handoff = await jeevesHandoff(req.guestId, message).catch((e) => { console.error('[todd->jeeves] handoff failed', e.message); return { signIn: !req.guestId }; });
+      return res.json({ message: reply.message, recommendations: [], webPlaces: [], waiting: null, handoff });
+    }
     let waiting = null;
     if (reply.needs_host) {
       const q = await simon.escalate({ reply, question: message, sessionId, guestAccountId: req.guestId || null, contact }).catch((e) => { console.error('[simon-search] escalate failed', e.message); return null; });
@@ -129,6 +134,27 @@ router.post('/simon', async (req, res, next) => {
     res.json({ message: reply.message, recommendations: reply.recommendations, webPlaces: reply.web_places || [], waiting });
   } catch (e) { next(e); }
 });
+
+// Todd -> Jeeves. Signed in with a stay: Jeeves answers the message straight away, on
+// that trip, and the page opens his chat. Not signed in (an Airbnb guest, say): the page
+// sends them to /jeeves, which finds their booking first and then asks Jeeves.
+async function jeevesHandoff(guestId, message) {
+  if (!guestId) return { signIn: true, message };
+  const concierge = require('../utils/concierge');
+  const stays = (await concierge.staysFor(guestId)).filter((x) => !x.demo);
+  if (!stays.length) return { signIn: true, message };
+  const today = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10); // SAST
+  const s = stays.find((x) => x.checkIn <= today) || stays[0]; // the stay they're on, else the next
+  const trip = await concierge.tripFor(guestId, s.id);
+  if (!trip) return { signIn: true, message };
+  const reply = await concierge.chat({ trip, message, history: [] });
+  let q = null;
+  if (reply.needs_host) q = await concierge.escalate({ trip, reply, question: message, guestId }).catch((e) => { console.error('[concierge] escalate failed', e.message); return null; });
+  return {
+    bookingId: s.id, name: s.name, message,
+    reply: { message: reply.message, webPlaces: reply.places || [], waiting: q && trip.known && !trip.demo ? q.id : null },
+  };
+}
 
 // POST /public/ask/concierge { bookingId, message, history } — Jeeves, for a signed-in
 // guest from booking to check-out (utils/concierge.js).

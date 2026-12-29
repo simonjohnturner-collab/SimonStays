@@ -1336,7 +1336,7 @@
         var cls='sb si'+(m.host?' host':'');
         var shown=m.offer?String(m.text).replace(m.offer.link,'').replace(/\s*accept and pay here:?\s*$/i,''):m.text;
         return (m.host?'':'<div class="sb-row">'+FACE)+'<div class="'+cls+'">'+(m.host?'<b>💬 Your host replied:</b>\n':'')+esc(shown)+
-          (m.offer&&/^https?:\/\//.test(m.offer.link)?'<a class="sm-offer" href="'+esc(m.offer.link)+'">✅ Accept offer'+(m.offer.cents?' · '+simonMoney(m.offer.cents):'')+'</a>':'')+(m.waiting?'\n<span class="note">⏳ Passed to your host. Their reply will appear here.</span>':'')+'</div>'+(m.host?'':'</div>')+
+          (m.offer&&/^https?:\/\//.test(m.offer.link)?'<a class="sm-offer" href="'+esc(m.offer.link)+'">✅ Accept offer'+(m.offer.cents?' · '+simonMoney(m.offer.cents):'')+'</a>':'')+(m.waiting?'\n<span class="note">⏳ Passed to your host. Their reply will appear here.</span>':'')+(m.jeeves?'<button type="button" class="sm-offer sm-jv" data-jv="'+esc(m.jeeves.bookingId||'')+'">🛎️ Continue with Jeeves</button>':'')+'</div>'+(m.host?'':'</div>')+
           ((m.recs&&m.recs.length)?'<div class="sm-cards" data-m="'+mi+'">'+m.recs.map(simonCard).join('')+'</div>':'')+
           ((m.sales&&m.sales.length)?'<div class="sm-cards sm-sale" data-m="'+mi+'">'+m.sales.map(simonSaleCard).join('')+'</div>':'')+
           ((m.web&&m.web.length)?'<div class="sm-web"><div class="sm-web-k">'+(C?'📍 Suggestions nearby':'🌐 Found on the web · not SimonStays listings')+'</div>'+m.web.map(simonWebCard).join('')+'</div>':'');
@@ -1357,6 +1357,7 @@
       root.querySelector('.simon-go').onclick=function(){ if(listening&&rec) rec.stop(); send(ta.value); };
       root.querySelector('.simon-mic').onclick=mic;
       var rs=root.querySelector('.simon-reset'); if(rs) rs.onclick=function(){ simonSave([],K); simonRedrawAll(); };
+      root.querySelectorAll('.sm-jv').forEach(function(b){ b.onclick=function(){ jeevesTakeOver(null, b.getAttribute('data-jv')); }; });
       root.querySelectorAll('.simon-chips button').forEach(function(b){ b.onclick=function(){ send(b.getAttribute('data-q')); }; });
       root.querySelectorAll('.sm-cards').forEach(function(box){
         var m=t[+box.getAttribute('data-m')], sale=box.classList.contains('sm-sale');
@@ -1402,11 +1403,13 @@
       }catch(e){ err=NAME+' couldn’t answer just now. Check your connection and try again.'; }
       SIMON.busy=false;
       t=simonLoad(K);
-      if(reply){ t.push({ role:'assistant', text:reply.message+(reply.callback?'\n\n✅ Callback requested. SimonStays will phone you.':''), recs:reply.recommendations||[], sales:reply.saleListings||[], web:reply.webPlaces||[], waiting:reply.waiting||null }); simonSave(t,K); }
+      var hand=reply&&reply.handoff;
+      if(reply){ t.push({ role:'assistant', jeeves:hand?{ bookingId:hand.bookingId||'' }:null, text:reply.message+(reply.callback?'\n\n✅ Callback requested. SimonStays will phone you.':''), recs:reply.recommendations||[], sales:reply.saleListings||[], web:reply.webPlaces||[], waiting:reply.waiting||null }); simonSave(t,K); }
       else { t.pop(); simonSave(t,K); }
       simonRedrawAll();
       if(err){ var y=root.querySelector('textarea'); if(y) y.value=text; note(err,true); }
       if(reply&&reply.waiting){ if(C) jeevesPoll(K, C.bookingId, root); else simonPoll(); }
+      if(hand) setTimeout(function(){ jeevesTakeOver(hand); }, 1400);
     }
     SIMON.views.push({ root:root, draw:draw });
     draw();
@@ -1434,6 +1437,20 @@
     };
     root._poll=setInterval(check,25000); check();
   }
+  // Todd handed a booked guest to Jeeves. Signed in with a stay: Jeeves has already
+  // answered, so put that in his chat and open it. Otherwise Jeeves gets the message
+  // once /jeeves has found their booking.
+  function jeevesTakeOver(hand, bookingId){
+    if(hand&&hand.bookingId&&hand.reply){
+      var K2='ss_conc_'+hand.bookingId, t2=simonLoad(K2);
+      t2.push({ role:'user', text:hand.message });
+      t2.push({ role:'assistant', text:hand.reply.message, recs:[], sales:[], web:hand.reply.webPlaces||[], waiting:hand.reply.waiting||null });
+      simonSave(t2,K2);
+      openJeeves(hand.bookingId); return;
+    }
+    if(hand&&hand.message){ try{ sessionStorage.setItem('ss_jv_pending', hand.message); }catch(e){} }
+    openJeeves(bookingId||undefined);
+  }
   // Jeeves on his own page (/jeeves): the link Airbnb guests are given. Not signed in, or
   // no stay yet: the guestbook, which signs them in and brings them back here.
   async function openJeeves(pick){
@@ -1457,7 +1474,9 @@
     host.innerHTML=''; host.appendChild(overlay);
     overlay.querySelector('.x').onclick=function(){ host.innerHTML=''; };
     var sel=overlay.querySelector('#jvStay'); if(sel) sel.onchange=function(){ openJeeves(sel.value); };
-    simonChat(overlay.querySelector('#jvChat'), { key:'ss_conc_'+s.id, concierge:{ bookingId:s.id, name:s.name, guest:GUEST&&GUEST.name?String(GUEST.name).split(' ')[0]:'' } });
+    var pend=null; try{ pend=sessionStorage.getItem('ss_jv_pending'); sessionStorage.removeItem('ss_jv_pending'); }catch(e){}
+    var jv=simonChat(overlay.querySelector('#jvChat'), { key:'ss_conc_'+s.id, concierge:{ bookingId:s.id, name:s.name, guest:GUEST&&GUEST.name?String(GUEST.name).split(' ')[0]:'' } });
+    if(pend) jv.send(pend); // what they told Todd, now for Jeeves
   }
 
   // The host's replies to questions Todd passed on.

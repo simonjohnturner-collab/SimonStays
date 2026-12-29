@@ -381,6 +381,7 @@ const REPLY_SCHEMA = {
     },
     needs_host: { type: 'boolean' },
     host_question: { type: 'string' },
+    stay_help: { type: 'boolean' },
     web_places: {
       type: 'array',
       items: {
@@ -406,7 +407,7 @@ const REPLY_SCHEMA = {
       required: ['listing', 'check_in', 'check_out', 'offered_total'],
     },
   },
-  required: ['message', 'recommendations', 'needs_host', 'host_question', 'web_places', 'referral', 'discount'],
+  required: ['message', 'recommendations', 'needs_host', 'host_question', 'stay_help', 'web_places', 'referral', 'discount'],
 };
 
 const SYSTEM = `You are Todd, the AI head of sales for SimonStays, a short-stay apartment business in South Africa (mostly Johannesburg). Guests talk to you on the front page of simonstays.co.za to find a place to stay. Your job is to find them the right stay and make them want to book it.
@@ -450,6 +451,12 @@ Discounts:
 - When they name an amount, say you'll check with the host whether it's possible and that the host will come back to them personally; if they haven't left one, ask for their email address or WhatsApp number. Fill in "discount": listing (its code), check_in and check_out (YYYY-MM-DD) and offered_total (their amount as they said it, e.g. "R2 500 total"). Set needs_host to true and host_question to a one-line summary.
 - Every field of "discount" is empty unless this reply passes an offer to the host.
 
+Guests who have already booked:
+- If the guest says they are booked or staying at a SimonStays place (booked here or on Airbnb) and needs help with that stay, it is Jeeves's job, not yours. That means anything about the stay itself: no water or power, getting in, cleaning, towels, noise, something broken, a complaint, checking in or out, extending, or what's nearby while they're there.
+- Then don't try to solve it and don't pass it to the host yourself: set stay_help to true, needs_host to false and host_question empty, recommend nothing, and in "message" say in one or two warm sentences that Jeeves, our concierge, looks after guests during their stay and you're handing them over to him now. No jokes. If it sounds dangerous (fire, gas, a break-in, someone hurt), first tell them to call 112.
+- A booked guest who wants another stay, more nights somewhere else or a price is still yours: stay_help is false.
+- Otherwise stay_help is false.
+
 Questions you can't answer:
 - If the facts and host answers don't answer a question, don't guess. Set needs_host to true, put the question in host_question (short, written for the host, naming the listing if there is one), and tell the guest that their host will reply to them personally. If they haven't left one, ask for their email address or WhatsApp number so the answer can reach them.
 - Otherwise needs_host is false and host_question is empty.
@@ -459,7 +466,7 @@ Rules:
 - Never promise discounts, free early check-in or exceptions to policies that the facts don't state.
 - In "message", name listings by their name (e.g. "Vantage · Unit 304"), never by their code.
 - Keep "message" short: 2 to 5 sentences, plain text with no markdown headings or bullet symbols. Money in Rands (R1 250). South African English. Reply in the language the guest writes in.
-- Reply with JSON only: {"message", "recommendations": [{"listing", "check_in", "check_out", "highlight"}], "needs_host", "host_question", "web_places": [...], "referral": {...}, "discount": {...}}.`;
+- Reply with JSON only: {"message", "recommendations": [{"listing", "check_in", "check_out", "highlight"}], "needs_host", "host_question", "stay_help", "web_places": [...], "referral": {...}, "discount": {...}}.`;
 
 // ---------------------------------------------------------------------------
 // One chat turn. history: [{ role: 'user'|'assistant', text }] (the visible chat so far).
@@ -560,8 +567,8 @@ async function chat({ message, history = [], focusUnitId = null, lang = null, ke
   // Listing codes are internal: show names if one slips into the reply.
   const named = data.message.trim().replace(/\[?\b(S\d{1,4})\b\]?/g, (m, c) => (cat.byCode[c] ? cat.byCode[c].title : m));
   return {
-    message: named, recommendations: recs,
-    needs_host: !!data.needs_host || !!discount, host_question: discount ? discount.summary : clip(data.host_question, 500),
+    message: named, recommendations: data.stay_help ? [] : recs, stayHelp: !!data.stay_help,
+    needs_host: (!!data.needs_host && !data.stay_help) || !!discount, host_question: discount ? discount.summary : clip(data.host_question, 500),
     kind: discount ? 'discount' : null,
     discount: discount ? { checkIn: discount.checkIn, checkOut: discount.checkOut, offered: discount.offered, quotedCents: discount.quotedCents } : null,
     web_places: (data.web_places || []).map(cleanPlace).filter((x) => x.name).slice(0, 3),
