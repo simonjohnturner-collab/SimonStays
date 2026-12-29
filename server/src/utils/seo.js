@@ -62,8 +62,10 @@ async function sitemap() {
 }
 
 // ---- Page heads and text ----
+// Google Search Console ownership (URL-prefix property https://simonstays.co.za, HTML tag). Not a secret.
+const GOOGLE_VERIFY = 'PmSiVi8vpYB-OM09N_OlJ_ub1g0VML5Lhiyw_mX7zBc';
 function head({ title, desc, path, image, data = [] }) {
-  const url = SITE() + path, v = String(process.env.GOOGLE_SITE_VERIFICATION || '').trim();
+  const url = SITE() + path, v = String(process.env.GOOGLE_SITE_VERIFICATION || GOOGLE_VERIFY).trim();
   return [`<title>${esc(title)}</title>`, `<meta name="description" content="${esc(desc)}">`, `<link rel="canonical" href="${esc(url)}">`,
     '<meta property="og:type" content="website"><meta property="og:site_name" content="SimonStays">',
     `<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}">`,
