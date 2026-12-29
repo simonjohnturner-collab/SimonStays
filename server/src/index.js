@@ -393,6 +393,15 @@ if (require.main === module) {
     catch (e) { console.error('[township] daily failed', e.message); }
   }, { timezone: 'Africa/Johannesburg' });
 
+  // Joburg Water's daily notice: hourly 06:20-21:20 SAST, and 2 minutes after start-up.
+  // Only a new notice is read (utils/joburgWater.js); matches become notes for Jeeves.
+  const waterCheck = async () => {
+    try { const r = await require('./utils/joburgWater').run(); if (!r.skipped || r.skipped === 'stale_notice') console.log('[joburg-water]', JSON.stringify(r)); }
+    catch (e) { console.error('[joburg-water] check failed', e.message); }
+  };
+  setTimeout(waterCheck, 120 * 1000);
+  cron.schedule('20 6-21 * * *', waterCheck, { timezone: 'Africa/Johannesburg' });
+
   // Nikki's daily briefing to the founder, by email at 07:00 SAST. Every 10 minutes
   // until noon, so a restart or a failed send only delays it; sent once a day.
   cron.schedule('*/10 7-11 * * *', async () => {
