@@ -26,7 +26,27 @@ router.get('/day', async (req, res, next) => {
     const list = await jobs.jobsForDay(date, { hostId: req.hostId });
     // The host's "Try as cleaner": the same report, saving and sending nothing.
     list.forEach((j) => { j.practiceLink = jobs.practiceLink(j.key); });
+    // The known issues each cleaner will see at the top of her report, so Simon can
+    // close what's already fixed before she gets there.
+    const { openIssues } = require('../utils/unitIssues');
+    const byUnit = {};
+    for (const j of list) {
+      if (!j.unitId) { j.issues = []; continue; }
+      if (!byUnit[j.unitId]) byUnit[j.unitId] = openIssues({ hostId: req.hostId, unitId: j.unitId }).catch(() => []);
+      j.issues = await byUnit[j.unitId];
+    }
     res.json({ date, today: jobs.todaySAST(), jobs: list });
+  } catch (e) { next(e); }
+});
+
+// POST /cleaners/issues/fixed { unitId, id } — Simon closes a known issue from the
+// Cleaning tab (it's already been fixed), so the cleaner isn't asked about it.
+router.post('/issues/fixed', async (req, res, next) => {
+  try {
+    const unitId = String((req.body && req.body.unitId) || ''), id = String((req.body && req.body.id) || '');
+    const r = await require('../utils/unitIssues').markFixed({ hostId: req.hostId, unitId }, id, 'Marked fixed by the host on the Cleaning tab');
+    if (!r.ok) return res.status(409).json({ error: r.error, message: 'That issue is already closed.' });
+    res.json({ ok: true, id, result: r.result });
   } catch (e) { next(e); }
 });
 

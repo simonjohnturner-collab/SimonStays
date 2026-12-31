@@ -24,47 +24,7 @@ async function jobOf(req) {
 }
 const PRACTICE_ID = () => 'practice-' + require('crypto').randomBytes(6).toString('hex');
 
-// Open issues in this unit, for the top of the cleaner's report: guests' damage
-// reports (and issues logged through the helper) not yet resolved, plus repairs
-// still open from earlier cleaners' reports. So she knows what to look at, and
-// what's already reported and waiting for a repair.
-async function openIssues(j) {
-  if (!j.unitId) return [];
-  const prisma = require('../lib/prisma');
-  const { OPEN } = require('../utils/repairs');
-  const since = new Date(Date.now() - 120 * 864e5);
-  const [subs, repairs] = await Promise.all([
-    prisma.formSubmission.findMany({
-      where: { hostId: j.hostId, unitId: j.unitId, type: 'damage', status: { notIn: ['resolved', 'incomplete'] }, createdAt: { gt: since } },
-      orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, createdAt: true, answers: true },
-    }),
-    prisma.repairJob.findMany({
-      where: { hostId: j.hostId, unitId: j.unitId, status: { in: OPEN }, createdAt: { gt: since } },
-      orderBy: { createdAt: 'desc' }, take: 20,
-      select: { issue: true, detail: true, source: true, submissionId: true, status: true, scheduledFor: true, providerName: true, trade: true, createdAt: true },
-    }),
-  ]);
-  const repairNote = (r) => r.status === 'scheduled' && r.scheduledFor
-    ? `${r.providerName || r.trade} booked for ${new Date(r.scheduledFor).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'Africa/Johannesburg' })}`
-    : r.status === 'sent' ? `${r.providerName || r.trade} asked to fix it` : 'Waiting for a repair';
-  const out = [];
-  for (const s of subs) {
-    const a = s.answers || {};
-    const list = Array.isArray(a.issues) ? a.issues : [];
-    const linked = repairs.filter((r) => r.submissionId === s.id);
-    list.forEach((i) => {
-      if (!i || i.resolvedAt || !String(i.description || '').trim()) return;
-      out.push({ text: String(i.description).trim().slice(0, 300), by: a._fromHelper ? 'cleaner' : 'guest', date: s.createdAt, repair: linked.length ? repairNote(linked[0]) : null });
-    });
-  }
-  const seen = new Set(subs.map((s) => s.id));
-  for (const r of repairs) {
-    if (r.submissionId && seen.has(r.submissionId)) continue;
-    if (r.source === 'damage' && r.submissionId) continue; // its report was resolved
-    out.push({ text: r.issue + (r.detail ? ': ' + r.detail.slice(0, 200) : ''), by: r.source === 'clean' ? 'cleaner' : 'guest', date: r.createdAt, repair: repairNote(r) });
-  }
-  return out.slice(0, 12);
-}
+const { openIssues } = require('../utils/unitIssues');
 
 router.get('/job/:token', async (req, res, next) => {
   try {
@@ -100,6 +60,25 @@ router.get('/job/:token', async (req, res, next) => {
       today: jobs.todaySAST(), dayLink: j.cleaner ? jobs.dayLink(j.hostId, j.cleaner, j.date) : null,
       neuralVoice: require('../utils/tts').enabled(),
     });
+  } catch (e) { next(e); }
+});
+
+// POST /job/:token/issue-fixed { id } — the cleaner says one of the unit's known
+// issues is fixed. It's closed (with its repair job), and the host is told.
+router.post('/job/:token/issue-fixed', async (req, res, next) => {
+  try {
+    const found = await jobOf(req);
+    if (!found) return invalid(res);
+    const j = found.job;
+    const id = String((req.body && req.body.id) || '');
+    if (found.practice) return res.json({ ok: true, practice: true, id });
+    const who = j.cleaner || 'The cleaner';
+    const r = await require('../utils/unitIssues').markFixed(j, id, `${who} said it's fixed at the clean on ${j.date}`);
+    if (!r.ok) return res.status(409).json({ error: r.error, message: 'That issue is already closed.' });
+    require('../utils/payments').alertHost({ hostId: j.hostId },
+      `✅ ${who} marked an issue fixed at ${j.place}: "${r.issue.text}". It's closed on SimonStays. If it isn't really fixed, reopen it from the report or ask Becca.${/let them know/.test(r.result || '') ? ' ' + r.result.replace(/^Done:[^.]*\.\s*/, '') : ''}`).catch(() => {});
+    console.log(`[cleanerJob] ${who} marked ${id} fixed at ${j.place}`);
+    res.json({ ok: true, id });
   } catch (e) { next(e); }
 });
 

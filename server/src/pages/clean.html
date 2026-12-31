@@ -114,6 +114,9 @@
   .issues ul { margin:0; padding-left:18px; }
   .issues li { font-size:14px; color:#1f2937; margin:4px 0; }
   .issues .im { display:block; font-size:12px; color:#6b7280; }
+  .issues .ifix { margin-top:4px; font-size:13px; padding:4px 10px; border-radius:8px; border:1px solid #16a34a; background:#fff; color:#15803d; font-weight:600; }
+  .issues li.fixed { color:#6b7280; text-decoration:line-through; }
+  .issues .idone { display:block; font-size:12px; color:#15803d; text-decoration:none; font-weight:600; }
   .jobcard .arrive { display:block; width:100%; margin-top:14px; padding:16px; font:inherit; font-size:18px; font-weight:800; color:#fff; background:#1a7a3a; border:0; border-radius:12px; cursor:pointer; }
   .jobcard .arrive:disabled { opacity:.6; }
   .jobcard .arrived { margin-top:10px; color:#1a7a3a; font-weight:700; }
@@ -988,6 +991,23 @@ body.vw-on{padding-bottom:300px}
       var li = el('li', null, i.text);
       var when = new Date(i.date).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'Africa/Johannesburg' });
       li.appendChild(el('span', 'im', (i.by === 'guest' ? 'Reported by a guest' : i.by === 'cleaner' ? 'Reported at a clean' : 'Reported') + ' · ' + when + (i.repair ? ' · ' + i.repair : '')));
+      // Through her job link the cleaner can close an issue that's already been fixed.
+      if (JOB && i.id) {
+        var fb = el('button', 'ifix', '✓ This is fixed'); fb.type = 'button';
+        fb.onclick = function () {
+          if (!confirm('Is this fixed now? It will be closed and SimonStays will be told.')) return;
+          fb.disabled = true;
+          fetch('/public/cleaning/job/' + encodeURIComponent(JOB) + '/issue-fixed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: i.id }) })
+            .then(function (r) { return r.json().then(function (d) { if (!r.ok && r.status !== 409) throw new Error(); return d; }); })
+            .then(function (d) {
+              li.classList.add('fixed'); fb.remove();
+              li.appendChild(el('span', 'idone', d.practice ? '✓ Marked fixed (practice: nothing saved)' : '✓ Marked fixed. Thank you!'));
+              if (JOB_CTX && JOB_CTX.issues && !d.practice) JOB_CTX.issues = JOB_CTX.issues.filter(function (x) { return x.id !== i.id; });
+            })
+            .catch(function () { fb.disabled = false; alert('That didn’t go through. Please check your signal and try again.'); });
+        };
+        li.appendChild(fb);
+      }
       ul.appendChild(li);
     });
     box.appendChild(ul);

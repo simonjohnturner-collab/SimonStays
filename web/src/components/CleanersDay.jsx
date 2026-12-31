@@ -57,6 +57,16 @@ export default function CleanersDay({ onClose, onOpenUnit, onOpenJob, onOpenRepo
     } finally { setSending(null); }
   };
 
+  // Close a known issue that's already fixed, before the cleaner is asked about it.
+  const [fixing, setFixing] = useState(null); // issue id
+  const markFixed = async (j, i) => {
+    if (!window.confirm(`Mark this fixed and close it?\n\n"${i.text}"\n\n${j.cleaner || 'The cleaner'} won't be asked about it.`)) return;
+    setFixing(i.id);
+    try { const r = await api.markIssueFixed(j.unitId, i.id); if (r && /let them know/.test(r.result || '')) window.alert(r.result); setReload((n) => n + 1); }
+    catch (e) { if (e.status === 409) setReload((n) => n + 1); else setErr('Could not close the issue: ' + ((e.data && e.data.message) || e.message)); }
+    finally { setFixing(null); }
+  };
+
   const changeCleaner = async (j, name) => {
     setBusy(j.key);
     try { await api.setJobCleaner(j.key, name); setReload((n) => n + 1); }
@@ -134,6 +144,19 @@ export default function CleanersDay({ onClose, onOpenUnit, onOpenJob, onOpenRepo
                     {sending === j.key ? 'Sending…' : `📲 Send WhatsApp now`}
                   </button>
                   {sentNote[j.key] && <span className={`small ${sentNote[j.key].ok ? 'cd-wa ok' : 'cd-wa bad'}`}>{sentNote[j.key].text}</span>}
+                </div>
+              )}
+              {!j.reportDone && j.issues && j.issues.length > 0 && (
+                <div className="cd-issues">
+                  <b className="small">⚠️ Known issues {j.cleaner ? `${j.cleaner} will see` : 'the cleaner will see'} ({j.issues.length})</b>
+                  {j.issues.map((i) => (
+                    <div key={i.id} className="cd-issue small">
+                      <span>{i.text}<span className="muted"> · {i.by === 'guest' ? 'guest' : 'clean'} {new Date(i.date).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'Africa/Johannesburg' })}{i.repair ? ` · ${i.repair}` : ''}</span></span>
+                      <button type="button" className="mini" disabled={fixing === i.id} onClick={(e) => { e.stopPropagation(); markFixed(j, i); }}>
+                        {fixing === i.id ? 'Closing…' : '✓ Fixed'}
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
               {j.practiceLink && (

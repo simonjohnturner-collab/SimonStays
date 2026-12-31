@@ -333,4 +333,4 @@ async function approve(hostId, id, { maxAge = 7 * DAY } = {}) {
 
 const decline = async (hostId, id) => (await prisma.agentHandoff.updateMany({ where: { id: String(id || ''), hostId, status: 'proposed' }, data: { status: 'declined' } })).count > 0;
 
-module.exports = { damageRecords, desk, prepare, approve, decline, notesFor, activeNotes, noteUnits, noteLine, NAMES, ACTIONS };
+module.exports = { markFixed, damageRecords, desk, prepare, approve, decline, notesFor, activeNotes, noteUnits, noteLine, NAMES, ACTIONS };
