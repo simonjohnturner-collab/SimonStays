@@ -108,6 +108,12 @@
   .jobcard h2 { font-size:20px; margin:8px 0 2px; }
   .jobcard .jt { font-size:16px; font-weight:700; margin:2px 0 6px; }
   .jobcard .jn { font-size:14px; color:#4b5563; margin:2px 0; }
+  .issues { margin:10px 0 6px; padding:10px 12px; border-radius:10px; background:#fff7ed; border:1px solid #fdba74; }
+  .issues h3 { margin:0 0 4px; font-size:15px; color:#9a3412; }
+  .issues .ih { font-size:13px; color:#7c2d12; margin:0 0 6px; }
+  .issues ul { margin:0; padding-left:18px; }
+  .issues li { font-size:14px; color:#1f2937; margin:4px 0; }
+  .issues .im { display:block; font-size:12px; color:#6b7280; }
   .jobcard .arrive { display:block; width:100%; margin-top:14px; padding:16px; font:inherit; font-size:18px; font-weight:800; color:#fff; background:#1a7a3a; border:0; border-radius:12px; cursor:pointer; }
   .jobcard .arrive:disabled { opacity:.6; }
   .jobcard .arrived { margin-top:10px; color:#1a7a3a; font-weight:700; }
@@ -218,6 +224,7 @@ body.vw-on{padding-bottom:300px}
         <button type="button" id="saveall">Save &amp; finish later</button>
       </div>
 
+      <div id="unitissues"></div>
       <div id="fields"></div>
 
       <div id="todo" class="todo-box" style="display:none"></div>
@@ -970,8 +977,30 @@ body.vw-on{padding-bottom:300px}
     refreshPills();
   }
 
+  // Issues already reported in a unit, at the top of the report: what to check.
+  function issuesBox(iss) {
+    if (!iss || !iss.length) return null;
+    var box = el('div', 'issues');
+    box.appendChild(el('h3', null, '⚠️ Known issues in this unit (' + iss.length + ')'));
+    box.appendChild(el('div', 'ih', 'Please check these while you clean. In your report, say if each one is still there, fixed or worse, and add a photo.'));
+    var ul = el('ul');
+    iss.forEach(function (i) {
+      var li = el('li', null, i.text);
+      var when = new Date(i.date).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'Africa/Johannesburg' });
+      li.appendChild(el('span', 'im', (i.by === 'guest' ? 'Reported by a guest' : i.by === 'cleaner' ? 'Reported at a clean' : 'Reported') + ' · ' + when + (i.repair ? ' · ' + i.repair : '')));
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    return box;
+  }
   function loadForm(unitId) {
     SUBID = null; // new unit → new submission
+    var ui = document.getElementById('unitissues'); ui.innerHTML = '';
+    // Through a cleaner's job link the issues are already on the job card.
+    if (!JOB) fetch('/public/forms/open-issues?unitId=' + encodeURIComponent(unitId)).then(function (r) { return r.json(); }).then(function (d) {
+      var b = issuesBox((d.issues || []).map(function (x) { return { text: x.summary, date: x.date }; }).filter(function (x) { return x.text !== '(no description)'; }));
+      if (b) ui.appendChild(b);
+    }).catch(function () {});
     document.getElementById('fields').innerHTML = '<p class="section-intro">Loading the form for this unit…</p>';
     fetch('/public/forms/clean-for-unit/' + unitId).then(function (r) { return r.json(); }).then(function (d) {
       TEMPLATE = d.template; UNIT = d.unit;
@@ -1036,6 +1065,9 @@ body.vw-on{padding-bottom:300px}
     card.appendChild(el('div', 'jt', 'Start at ' + j.time + (j.date !== JOB_CTX.today ? ' · ' + new Date(j.date + 'T12:00:00Z').toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : '')));
     if (j.guestName) card.appendChild(el('div', 'jn', '👤 Guest: ' + j.guestName));
     (j.notes || []).forEach(function (n) { card.appendChild(el('div', 'jn', '📋 ' + n)); });
+    // Issues already reported in this unit (guests' damage reports, earlier cleans).
+    var box = issuesBox(JOB_CTX.issues);
+    if (box) card.appendChild(box);
     var form = document.getElementById('form');
     if (j.arrivedAt) {
       card.appendChild(el('div', 'arrived', '✓ You arrived at ' + hm(j.arrivedAt) + '. Fill in the report as you go.'));

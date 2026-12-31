@@ -24,6 +24,48 @@ async function jobOf(req) {
 }
 const PRACTICE_ID = () => 'practice-' + require('crypto').randomBytes(6).toString('hex');
 
+// Open issues in this unit, for the top of the cleaner's report: guests' damage
+// reports (and issues logged through the helper) not yet resolved, plus repairs
+// still open from earlier cleaners' reports. So she knows what to look at, and
+// what's already reported and waiting for a repair.
+async function openIssues(j) {
+  if (!j.unitId) return [];
+  const prisma = require('../lib/prisma');
+  const { OPEN } = require('../utils/repairs');
+  const since = new Date(Date.now() - 120 * 864e5);
+  const [subs, repairs] = await Promise.all([
+    prisma.formSubmission.findMany({
+      where: { hostId: j.hostId, unitId: j.unitId, type: 'damage', status: { notIn: ['resolved', 'incomplete'] }, createdAt: { gt: since } },
+      orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, createdAt: true, answers: true },
+    }),
+    prisma.repairJob.findMany({
+      where: { hostId: j.hostId, unitId: j.unitId, status: { in: OPEN }, createdAt: { gt: since } },
+      orderBy: { createdAt: 'desc' }, take: 20,
+      select: { issue: true, detail: true, source: true, submissionId: true, status: true, scheduledFor: true, providerName: true, trade: true, createdAt: true },
+    }),
+  ]);
+  const repairNote = (r) => r.status === 'scheduled' && r.scheduledFor
+    ? `${r.providerName || r.trade} booked for ${new Date(r.scheduledFor).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'Africa/Johannesburg' })}`
+    : r.status === 'sent' ? `${r.providerName || r.trade} asked to fix it` : 'Waiting for a repair';
+  const out = [];
+  for (const s of subs) {
+    const a = s.answers || {};
+    const list = Array.isArray(a.issues) ? a.issues : [];
+    const linked = repairs.filter((r) => r.submissionId === s.id);
+    list.forEach((i) => {
+      if (!i || i.resolvedAt || !String(i.description || '').trim()) return;
+      out.push({ text: String(i.description).trim().slice(0, 300), by: a._fromHelper ? 'cleaner' : 'guest', date: s.createdAt, repair: linked.length ? repairNote(linked[0]) : null });
+    });
+  }
+  const seen = new Set(subs.map((s) => s.id));
+  for (const r of repairs) {
+    if (r.submissionId && seen.has(r.submissionId)) continue;
+    if (r.source === 'damage' && r.submissionId) continue; // its report was resolved
+    out.push({ text: r.issue + (r.detail ? ': ' + r.detail.slice(0, 200) : ''), by: r.source === 'clean' ? 'cleaner' : 'guest', date: r.createdAt, repair: repairNote(r) });
+  }
+  return out.slice(0, 12);
+}
+
 router.get('/job/:token', async (req, res, next) => {
   try {
     const found = await jobOf(req);
@@ -32,8 +74,9 @@ router.get('/job/:token', async (req, res, next) => {
     if (found.practice) {
       res.set('Cache-Control', 'no-store');
       const day = await jobs.dayOf(found.job).catch(() => [j]);
+      const issues = await openIssues(j).catch(() => []);
       return res.json({
-        practice: true, job: view(j), hostId: j.hostId, propertyId: j.propertyId, unitId: j.unitId,
+        practice: true, job: view(j), issues, hostId: j.hostId, propertyId: j.propertyId, unitId: j.unitId,
         day: day.map((d) => ({ ...view({ ...d, arrivedAt: null, reportDone: false }), link: jobs.practiceLink(d.key), current: d.key === j.key })),
         lang: null, chat: [], arrival: { condition: null, guests: null }, followups: [], today: jobs.todaySAST(), dayLink: null,
         neuralVoice: require('../utils/tts').enabled(),
@@ -48,8 +91,9 @@ router.get('/job/:token', async (req, res, next) => {
     found.chat = row && Array.isArray(row.chat) ? row.chat.slice(-40).map((m) => ({ role: m.role, text: m.text })) : [];
     res.set('Cache-Control', 'no-store');
     const day = await jobs.dayOf(j).catch(() => [j]);
+    const issues = await openIssues(j).catch((e) => { console.error('[cleanerJob] open issues', e.message); return []; });
     res.json({
-      job: view(j), hostId: j.hostId, propertyId: j.propertyId, unitId: j.unitId,
+      job: view(j), issues, hostId: j.hostId, propertyId: j.propertyId, unitId: j.unitId,
       // All of this cleaner's cleans that day, in order: the tabs at the top of the report.
       day: day.map((d) => ({ ...view(d), link: d.link, current: d.key === j.key })),
       lang: found.lang || null, chat: found.chat, arrival: found.arrival, followups: found.followups,
