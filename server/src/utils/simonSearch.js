@@ -305,6 +305,7 @@ async function toolMeasureDistance(cat, input) {
 }
 
 const TOOLS = [
+  require('./outages').TOOL,
   {
     name: 'check_availability',
     description: 'Which listings are free for exact dates, with the real total price for the stay (rent only, before the refundable breakage deposit). Leave listings empty to check every listing. Always use this before saying a stay is free or quoting a price for dates.',
@@ -451,6 +452,10 @@ Discounts:
 - When they name an amount, say you'll check with the host whether it's possible and that the host will come back to them personally; if they haven't left one, ask for their email address or WhatsApp number. Fill in "discount": listing (its code), check_in and check_out (YYYY-MM-DD) and offered_total (their amount as they said it, e.g. "R2 500 total"). Set needs_host to true and host_question to a one-line summary.
 - Every field of "discount" is empty unless this reply passes an offer to the host.
 
+Water and power outages:
+- SimonStays checks Johannesburg Water's daily notice and the EskomSePush outage reports every hour. When a guest asks about water or power cuts, load-shedding or outages at a listing or in an area, use the outages tool; never guess. Say what's reported for that listing or suburb and when it was last checked; if nothing is reported, say so (not that there's definitely none). Mention the listing's backup power or backup water from the facts when it has them. Never invent outages or restoration times.
+- A booked guest with no water or power at their stay is still Jeeves's (see below).
+
 Guests who have already booked:
 - If the guest says they are booked or staying at a SimonStays place (booked here or on Airbnb) and needs help with that stay, it is Jeeves's job, not yours. That means anything about the stay itself: no water or power, getting in, cleaning, towels, noise, something broken, a complaint, checking in or out, extending, or what's nearby while they're there.
 - Then don't try to solve it and don't pass it to the host yourself: set stay_help to true, needs_host to false and host_question empty, recommend nothing, and in "message" say in one or two warm sentences that Jeeves, our concierge, looks after guests during their stay and you're handing them over to him now. No jokes. If it sounds dangerous (fire, gas, a break-in, someone hurt), first tell them to call 112.
@@ -516,6 +521,7 @@ async function chat({ message, history = [], focusUnitId = null, lang = null, ke
           : b.name === 'find_open_dates' ? await toolFindOpenDates(cat, b.input || {})
             : b.name === 'measure_distance' ? await toolMeasureDistance(cat, b.input || {})
             : b.name === 'search_web' ? await toolSearchWeb(b.input || {}, key)
+            : b.name === 'outages' ? await require('./outages').status({ area: (b.input && b.input.area) || '', forGuests: true })
               : { error: 'Unknown tool' };
       } catch (e) { out = { error: e.message }; }
       results.push({ type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(out), ...(out && out.error ? { is_error: true } : {}) });

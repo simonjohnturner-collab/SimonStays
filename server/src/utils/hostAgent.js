@@ -183,6 +183,7 @@ const TOOLS = [
     description: 'What the other agents have on their desks: guests\' questions Todd and Jeeves passed on that still need the host\'s answer (with question_id), the notes they are working with (note_id), and recent handoffs with their results.',
     input_schema: { type: 'object', additionalProperties: false, properties: {}, required: [] },
   },
+  require('./outages').TOOL,
 ];
 
 const TRI = { type: 'string', enum: ['', 'yes', 'no'] };
@@ -246,6 +247,10 @@ Bookings:
 - If something important is missing for a create (dates at least), ask for it instead of proposing.
 - action "none" when there's no booking change in this reply.
 
+Water and power outages:
+- SimonStays checks Johannesburg Water's daily notice and the EskomSePush outage reports every hour and matches them to the host's properties by address; Jeeves tells the guests staying there. For any question about water, power, load-shedding or outages (at a property or in a suburb like Sandton or Rosebank), use the outages tool first; never answer from memory.
+- Lead with anything affecting the host's properties (which property, what, until when, and that Jeeves is telling guests). Then what the notices say for the area asked about. Always say when the sources were last checked. If nothing is reported, say so plainly with the check time, not that there's definitely no outage. A property with no address can't be matched: say so if it's one of theirs.
+
 Cleaning:
 - Use cleaning_day (today unless they say another day) and cleaning_report for detail. Be specific: name each place and cleaner. Lead with what needs attention: cleaners late or not arrived, guests still there, issues and damage, unanswered follow-ups. If all is well, say so plainly.
 
@@ -304,6 +309,7 @@ async function chat({ hostId, message, history = [] }) {
               : b.name === 'cleaning_report' ? await toolCleaningReport(hostId, i)
                 : b.name === 'damage_records' ? await toolDamageRecords(hostId, ctx, i)
                   : b.name === 'team_desk' ? await handoffs.desk(hostId)
+                    : b.name === 'outages' ? await require('./outages').status({ hostId, area: (i && i.area) || '' })
                     : { error: 'Unknown tool' };
       } catch (e) { out = { error: e.message }; }
       results.push({ type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(out), ...(out && out.error ? { is_error: true } : {}) });

@@ -134,7 +134,10 @@ async function run({ force = false } = {}) {
   const located = [...bySlug.values()].flat();
   const hash = sha(pages.map((p) => p.slug + p.text.replace(/Updated \d{1,2}:\d{2}/g, '')).join('|') + located.map((p) => p.id + p.address).join('|'));
   const last = await prisma.platformSetting.findUnique({ where: { key: LAST_KEY } }).catch(() => null);
-  if (!force && last && last.value && last.value.hash === hash) return { skipped: 'unchanged' };
+  if (!force && last && last.value && last.value.hash === hash && Array.isArray(last.value.pages)) {
+    await prisma.platformSetting.update({ where: { key: LAST_KEY }, data: { value: { ...last.value, checkedAt: new Date().toISOString() } } }).catch(() => {});
+    return { skipped: 'unchanged' };
+  }
   const today = jw.todaySAST();
   const resp = await claude.create({
     model: claude.MODEL, max_tokens: 8000, thinking: { type: 'adaptive' },
@@ -152,7 +155,10 @@ async function run({ force = false } = {}) {
   for (const n of data.notices || []) n.key = `${n.kind}|${n.status}`;
   const notice = { url: SITE + pages[0].slug, name: `esp.info, ${pages.length} municipalit${pages.length === 1 ? 'y' : 'ies'}` };
   const res = await jw.applyNotices(data, { properties: located, notice, today, source: { from: FROM, prefix: PREFIX } });
-  await prisma.platformSetting.upsert({ where: { key: LAST_KEY }, create: { key: LAST_KEY, value: { hash, readAt: new Date().toISOString() } }, update: { value: { hash, readAt: new Date().toISOString() } } });
+  // The pages' text too, so Becca and Todd can answer about any suburb (utils/outages).
+  const at = new Date().toISOString();
+  const value = { hash, readAt: at, checkedAt: at, pages: pages.map((p) => ({ url: SITE + p.slug, text: p.text.slice(0, 14000) })) };
+  await prisma.platformSetting.upsert({ where: { key: LAST_KEY }, create: { key: LAST_KEY, value }, update: { value } });
   jw.tellHost(res, notice, { quiet: true, prefix: PREFIX, from: 'EskomSePush (esp.info)' });
   return { pages: pages.length, matched: (data.notices || []).length, added: res.added.length, updated: res.updated.length, ended: res.ended.length };
 }

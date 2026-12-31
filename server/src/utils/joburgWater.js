@@ -190,7 +190,11 @@ async function run({ force = false } = {}) {
   if (!notice) return { skipped: 'no_notice' };
   const today = todaySAST();
   const last = await prisma.platformSetting.findUnique({ where: { key: KEY } }).catch(() => null);
-  if (!force && last && last.value && last.value.id === notice.id) return { skipped: 'same_notice', notice: notice.name };
+  if (!force && last && last.value && last.value.id === notice.id && Array.isArray(last.value.list)) {
+    // Same notice: note the check, so the agents can say when it was last looked at.
+    await prisma.platformSetting.update({ where: { key: KEY }, data: { value: { ...last.value, checkedAt: new Date().toISOString() } } }).catch(() => {});
+    return { skipped: 'same_notice', notice: notice.name };
+  }
   if (notice.uploaded && notice.uploaded < addDays(today, -3)) return { skipped: 'stale_notice', notice: notice.name };
   const r = await fetch(notice.url, { headers: { 'User-Agent': 'SimonStays outage check (+https://simonstays.co.za)' }, signal: AbortSignal.timeout(60000) });
   if (!r.ok) throw new Error(`notice ${r.status}`);
@@ -201,11 +205,15 @@ async function run({ force = false } = {}) {
   const data = await readNotice(pdf, properties, today);
   if (!data) throw new Error('could not read the notice');
   const res = await applyNotices(data, { properties, notice, today });
-  await prisma.platformSetting.upsert({
-    where: { key: KEY },
-    create: { key: KEY, value: { id: notice.id, url: notice.url, readAt: new Date().toISOString(), items: (data.notices || []).length } },
-    update: { value: { id: notice.id, url: notice.url, readAt: new Date().toISOString(), items: (data.notices || []).length } },
-  });
+  // Everything in the notice (not only what touches our properties), so Becca and Todd
+  // can answer "any water problems in Sandton?" (utils/outages).
+  const at = new Date().toISOString();
+  const value = {
+    id: notice.id, url: notice.url, name: notice.name, noticeDate: data.notice_date || notice.uploaded || null, readAt: at, checkedAt: at,
+    items: (data.notices || []).length,
+    list: (data.notices || []).slice(0, 60).map((n) => ({ title: clip(n.title, 160), areas: clip(n.areas, 600), start: n.start || '', end: n.end || '', affects_supply: !!n.guests_affected, summary: clip(n.for_guests, 400) })),
+  };
+  await prisma.platformSetting.upsert({ where: { key: KEY }, create: { key: KEY, value }, update: { value } });
   tellHost(res, notice);
   return { notice: notice.name, items: (data.notices || []).length, added: res.added.length, updated: res.updated.length, ended: res.ended.length };
 }
