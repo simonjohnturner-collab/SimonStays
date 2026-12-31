@@ -409,7 +409,7 @@ if (require.main === module) {
   setTimeout(espCheck, 180 * 1000);
   cron.schedule('40 6-21 * * *', espCheck, { timezone: 'Africa/Johannesburg' });
 
-  // Nikki's daily briefing to the founder, by email at 07:00 SAST. Every 10 minutes
+  // Dario's daily briefing to the founder, by email at 07:00 SAST. Every 10 minutes
   // until noon, so a restart or a failed send only delays it; sent once a day.
   cron.schedule('*/10 7-11 * * *', async () => {
     try { const r = await require('./utils/nikki').runDaily(); if (!r.skipped) console.log('[nikki]', JSON.stringify(r)); }

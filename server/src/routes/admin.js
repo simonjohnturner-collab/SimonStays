@@ -14,7 +14,7 @@ const { noticeable } = require('../utils/messaging');
 const router = express.Router();
 router.use(authHost, requireAdmin);
 
-// POST /admin/briefing — Nikki's briefing now, to the admin's own address (utils/nikki.js).
+// POST /admin/briefing — Dario's briefing now, to the admin's own address (utils/nikki.js).
 router.post('/briefing', async (req, res, next) => {
   try {
     const r = await require('../utils/nikki').send();

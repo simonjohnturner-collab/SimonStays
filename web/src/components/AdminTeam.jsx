@@ -12,11 +12,11 @@ const SIMON = {
   id: 'simon', name: 'Simon', title: 'Founder · the human', does: 'Sets the direction, approves the big calls, and answers whatever the team can’t.',
 };
 const NIKKI = {
-  id: 'nikki', name: 'Nikki', title: 'CIO', status: PART,
+  id: 'nikki', name: 'Dario', title: 'CIO', status: PART,
   does: 'Oversees all the agents and works directly with Simon to keep the business running smoothly.',
   quote: 'I read everyone’s reports so you don’t have to. You’re welcome.',
   now: ['Emails Simon one briefing from the whole team at 07:00 every day', 'Lists what needs a decision, with links', 'Flags calendars, repairs and reminders that look stuck'],
-  next: ['A direct line to Simon for decisions and approvals', 'Following up on what she flagged the day before'],
+  next: ['A direct line to Simon for decisions and approvals', 'Following up on what was flagged the day before'],
 };
 const TEAMS = [
   {
@@ -77,7 +77,7 @@ function Briefing() {
     setState('busy');
     try { await api.adminBriefing(); setState('Sent. Check your inbox.'); } catch (e) { setState((e.data && e.data.message) || 'It didn’t send. Please try again.'); }
   };
-  return <p><button className="secondary" style={{ width: 'auto' }} disabled={state === 'busy'} onClick={go}>{state === 'busy' ? 'Nikki is writing…' : 'Email me a briefing now'}</button>{state && state !== 'busy' && <span className="small" style={{ marginLeft: 8 }}>{state}</span>}</p>;
+  return <p><button className="secondary" style={{ width: 'auto' }} disabled={state === 'busy'} onClick={go}>{state === 'busy' ? 'Dario is writing…' : 'Email me a briefing now'}</button>{state && state !== 'busy' && <span className="small" style={{ marginLeft: 8 }}>{state}</span>}</p>;
 }
 
 function Person({ p, wide, children }) {

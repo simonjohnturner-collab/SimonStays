@@ -1,4 +1,4 @@
-// Nikki, the CIO: one briefing a day to the founder (the admin account) by email,
+// Dario (id 'nikki'), the CIO: one briefing a day to the founder (the admin account) by email,
 // covering what needs a decision, today, how each agent did yesterday, and anything
 // that looks stuck. Every fact and figure comes from the database; Claude only
 // writes the opening lines from those same facts, and the email goes without them
@@ -144,9 +144,9 @@ async function gather(now = new Date()) {
   return f;
 }
 
-// ---- Nikki's opening: two or three sentences on what matters most ----
+// ---- Dario's opening: two or three sentences on what matters most ----
 const SCHEMA = { type: 'object', additionalProperties: false, properties: { opening: { type: 'string' }, quip: { type: 'string' } }, required: ['opening', 'quip'] };
-const SYSTEM = `You are Nikki, the AI chief information officer of SimonStays, a short-stay rental business in South Africa. Each morning you email Simon, the founder, a briefing. The full lists are printed below your opening, so don't repeat them.
+const SYSTEM = `You are Dario, the AI chief information officer of SimonStays, a short-stay rental business in South Africa. Each morning you email Simon, the founder, a briefing. The full lists are printed below your opening, so don't repeat them.
 
 - "opening": 2 or 3 short sentences. Say what to deal with first and why, and whether yesterday was good or quiet. Use only the FACTS given: never invent or recalculate a number, a name or a cause, and don't guess why something happened. If nothing needs Simon, say so.
 - "quip": one short, dry, good-natured sign-off line about running the team. If something serious is going on (an urgent repair, an unhappy guest, a system failure), make it a plain encouraging line, not a joke.
@@ -174,29 +174,29 @@ async function opening(f) {
 function compose(f, o) {
   const date = new Date(f.today + 'T12:00:00Z').toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const count = f.decisions.length;
-  const subject = `Nikki’s briefing, ${date}: ${count ? `${n(count, 'thing needs', 'things need')} you` : f.failed.length ? 'some checks failed' : 'nothing needs you'}`;
+  const subject = `Dario’s briefing, ${date}: ${count ? `${n(count, 'thing needs', 'things need')} you` : f.failed.length ? 'some checks failed' : 'nothing needs you'}`;
   const h2 = (t, c = '#1d2433') => `<h2 style="font-size:16px;margin:26px 0 8px;color:${c}">${esc(t)}</h2>`;
   const ul = (xs) => `<ul style="margin:4px 0 0;padding-left:20px;color:#4b5563;font-size:14px">${xs.map((x) => `<li style="margin:2px 0">${esc(x)}</li>`).join('')}</ul>`;
   const withMore = (d) => [...d.detail, ...(d.more ? [`and ${d.more} more`] : [])];
   const failed = f.failed.length ? `I couldn’t check: ${f.failed.join(', ')}. Treat those as unknown, not as fine.` : '';
   const none = f.failed.length ? 'Nothing in what I could check.' : 'Nothing. Enjoy your coffee.';
   const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;font-size:15px;line-height:1.5;color:#1d2433;max-width:640px;margin:0 auto">
-<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:14px;vertical-align:top"><img src="${SITE()}/agents/nikki.png" width="64" height="64" alt="Nikki" style="display:block;border-radius:32px"></td>
-<td><div style="font-size:19px;font-weight:700">Good morning, Simon</div><div style="font-size:13px;color:#6b7280">Nikki, your AI CIO · ${esc(date)}</div></td></tr></table>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:14px;vertical-align:top"><img src="${SITE()}/agents/nikki.png" width="64" height="64" alt="Dario" style="display:block;border-radius:32px"></td>
+<td><div style="font-size:19px;font-weight:700">Good morning, Simon</div><div style="font-size:13px;color:#6b7280">Dario, your AI CIO · ${esc(date)}</div></td></tr></table>
 <p style="margin:16px 0 0">${esc(o.opening)}</p>
 ${failed ? `<p style="margin:12px 0 0;color:#b3261e">${esc(failed)}</p>` : ''}
 ${h2('Needs you')}${count ? f.decisions.map((d) => `<div style="border-left:3px solid #1a7a3a;padding:4px 0 4px 12px;margin:0 0 12px"><b>${esc(d.text)}</b>${d.link ? ` <a href="${esc(d.link)}" style="color:#1a7a3a;font-weight:700;white-space:nowrap">Open</a>` : ''}${d.detail.length ? ul(withMore(d)) : ''}</div>`).join('') : `<p style="margin:0;color:#4b5563">${none}</p>`}
 ${f.stuck.length ? h2('Looks stuck', '#b3261e') + ul(f.stuck) : ''}
 ${f.day.length ? h2('Today') + f.day.map((d) => `<div style="margin:0 0 10px"><b>${esc(d.title)}</b>${d.lines.length ? ul(d.lines) : ''}</div>`).join('') : ''}
 ${f.agents.length ? h2('The team yesterday') + f.agents.map((a) => `<div style="margin:0 0 10px"><b>${esc(a.name)}</b> <span style="color:#6b7280;font-size:13px">${esc(a.role)}</span>${ul(a.lines)}</div>`).join('') : ''}
-<p style="margin:26px 0 0">${esc(o.quip)}<br><b>Nikki</b></p></div>`;
+<p style="margin:26px 0 0">${esc(o.quip)}<br><b>Dario</b></p></div>`;
   const bl = (xs) => xs.map((x) => `  - ${x}`);
   const text = ['Good morning, Simon', '', o.opening, ...(failed ? ['', failed] : []), '', 'NEEDS YOU',
     ...(count ? f.decisions.flatMap((d) => [`* ${d.text}${d.link ? `: ${d.link}` : ''}`, ...bl(withMore(d))]) : [none]),
     ...(f.stuck.length ? ['', 'LOOKS STUCK', ...bl(f.stuck)] : []),
     ...(f.day.length ? ['', 'TODAY', ...f.day.flatMap((d) => [d.title, ...bl(d.lines)])] : []),
     ...(f.agents.length ? ['', 'THE TEAM YESTERDAY', ...f.agents.flatMap((a) => [`${a.name} (${a.role})`, ...bl(a.lines)])] : []),
-    '', o.quip, 'Nikki'].join('\n');
+    '', o.quip, 'Dario'].join('\n');
   return { subject, html, text };
 }
 
