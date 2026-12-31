@@ -108,6 +108,12 @@
   .jobcard h2 { font-size:20px; margin:8px 0 2px; }
   .jobcard .jt { font-size:16px; font-weight:700; margin:2px 0 6px; }
   .jobcard .jn { font-size:14px; color:#4b5563; margin:2px 0; }
+  .outage { margin:10px 0 6px; padding:10px 12px; border-radius:10px; }
+  .outage.water { background:#eff6ff; border:1px solid #93c5fd; }
+  .outage.power { background:#fefce8; border:1px solid #facc15; }
+  .outage h3 { margin:0 0 4px; font-size:15px; color:#1f2937; }
+  .outage p { margin:2px 0; font-size:14px; color:#374151; }
+  .outage .im { display:block; font-size:12px; color:#6b7280; }
   .issues { margin:10px 0 6px; padding:10px 12px; border-radius:10px; background:#fff7ed; border:1px solid #fdba74; }
   .issues h3 { margin:0 0 4px; font-size:15px; color:#9a3412; }
   .issues .ih { font-size:13px; color:#7c2d12; margin:0 0 6px; }
@@ -980,6 +986,22 @@ body.vw-on{padding-bottom:300px}
     refreshPills();
   }
 
+  // A water or power outage reported at the unit (Johannesburg Water, EskomSePush).
+  function outageBox(list) {
+    if (!list || !list.length) return null;
+    var wrap = el('div');
+    list.forEach(function (o) {
+      var b = el('div', 'outage ' + (o.kind === 'water' ? 'water' : 'power'));
+      b.appendChild(el('h3', null, o.kind === 'water' ? '💧 Water outage reported here' : '⚡ Power outage reported here'));
+      b.appendChild(el('p', null, o.text || o.what));
+      b.appendChild(el('p', null, o.kind === 'water'
+        ? 'Water may be off or low while you clean. Keep all taps closed when you leave, so nothing floods when the water comes back.'
+        : 'Lights, plugs, the kettle and the washing machine may not work. Switch appliances off at the wall so nothing is damaged when the power comes back.'));
+      b.appendChild(el('span', 'im', 'From ' + o.source + (o.until ? ' · expected until ' + new Date(o.until + 'T12:00:00Z').toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '')));
+      wrap.appendChild(b);
+    });
+    return wrap;
+  }
   // Issues already reported in a unit, at the top of the report: what to check.
   function issuesBox(iss) {
     if (!iss || !iss.length) return null;
@@ -1019,6 +1041,8 @@ body.vw-on{padding-bottom:300px}
     // Through a cleaner's job link the issues are already on the job card.
     if (!JOB) fetch('/public/forms/open-issues?unitId=' + encodeURIComponent(unitId)).then(function (r) { return r.json(); }).then(function (d) {
       var b = issuesBox((d.issues || []).map(function (x) { return { text: x.summary, date: x.date }; }).filter(function (x) { return x.text !== '(no description)'; }));
+      var ob = outageBox(d.outages);
+      if (ob) ui.appendChild(ob);
       if (b) ui.appendChild(b);
     }).catch(function () {});
     document.getElementById('fields').innerHTML = '<p class="section-intro">Loading the form for this unit…</p>';
@@ -1086,6 +1110,8 @@ body.vw-on{padding-bottom:300px}
     if (j.guestName) card.appendChild(el('div', 'jn', '👤 Guest: ' + j.guestName));
     (j.notes || []).forEach(function (n) { card.appendChild(el('div', 'jn', '📋 ' + n)); });
     // Issues already reported in this unit (guests' damage reports, earlier cleans).
+    var ob = outageBox(JOB_CTX.outages);
+    if (ob) card.appendChild(ob);
     var box = issuesBox(JOB_CTX.issues);
     if (box) card.appendChild(box);
     var form = document.getElementById('form');

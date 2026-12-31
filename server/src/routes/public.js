@@ -818,7 +818,9 @@ router.get('/forms/open-issues', async (req, res, next) => {
         summary: desc || '(no description)',
       };
     });
-    res.json({ issues });
+    // Water or power outages at the unit (shown on the cleaner's form).
+    const outages = req.query.unitId ? ((await require('../utils/outages').forUnits([String(req.query.unitId)]).catch(() => ({})))[String(req.query.unitId)] || []) : [];
+    res.json({ issues, outages });
   } catch (e) { next(e); }
 });
 

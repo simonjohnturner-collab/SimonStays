@@ -35,6 +35,9 @@ router.get('/day', async (req, res, next) => {
       if (!byUnit[j.unitId]) byUnit[j.unitId] = openIssues({ hostId: req.hostId, unitId: j.unitId }).catch(() => []);
       j.issues = await byUnit[j.unitId];
     }
+    // Water or power outages at each unit that day.
+    const outs = await require('../utils/outages').forUnits(list.map((j) => j.unitId), date).catch(() => ({}));
+    list.forEach((j) => { j.outages = (j.unitId && outs[j.unitId]) || []; });
     res.json({ date, today: jobs.todaySAST(), jobs: list });
   } catch (e) { next(e); }
 });

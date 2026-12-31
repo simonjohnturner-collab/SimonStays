@@ -60,4 +60,28 @@ async function status({ hostId = null, area = '', forGuests = false } = {}, db =
   };
 }
 
-module.exports = { TOOL, status };
+// The outages at some units on a day, for the cleaners (their report and the host's
+// Cleaning tab): { unitId: [{ kind: 'water'|'power', source, what, text, until }] }.
+const kindOf = (h) => (h.detail && h.detail.kind) || (h.fromAgent === 'joburg_water' ? 'water'
+  : /water|tap|pressure|burst|reservoir/i.test(`${h.title} ${(h.lines || [])[0] || ''}`) ? 'water' : 'power');
+async function forUnits(unitIds, onDate = null, db = prisma) {
+  const ids = [...new Set((unitIds || []).filter(Boolean))], out = {};
+  if (!ids.length) return out;
+  const day = onDate || new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
+  const notes = await db.agentHandoff.findMany({
+    where: { kind: 'note', status: 'done', endedAt: null, fromAgent: { in: ['joburg_water', 'esp'] }, OR: [{ until: null }, { until: { gte: day } }] },
+    orderBy: { createdAt: 'asc' }, take: 200,
+  });
+  for (const h of notes) {
+    const on = h.detail && Array.isArray(h.detail.unitIds) ? h.detail.unitIds : [];
+    const item = {
+      kind: kindOf(h), source: h.fromAgent === 'esp' ? 'EskomSePush' : 'Johannesburg Water',
+      what: clip((h.lines || [])[0] || h.title, 160),
+      text: clip(String(h.note || '').replace(/^[^:]{0,40}:\s*/, ''), 400), until: h.until || null,
+    };
+    for (const u of ids) if (on.includes(u)) (out[u] = out[u] || []).push(item);
+  }
+  return out;
+}
+
+module.exports = { TOOL, status, forUnits };

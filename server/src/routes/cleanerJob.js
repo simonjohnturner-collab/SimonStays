@@ -25,6 +25,8 @@ async function jobOf(req) {
 const PRACTICE_ID = () => 'practice-' + require('crypto').randomBytes(6).toString('hex');
 
 const { openIssues } = require('../utils/unitIssues');
+// Water or power outages at this unit on the day of the clean (utils/outages).
+const outagesAt = (j) => (j.unitId ? require('../utils/outages').forUnits([j.unitId], j.date).then((m) => m[j.unitId] || []).catch(() => []) : Promise.resolve([]));
 
 router.get('/job/:token', async (req, res, next) => {
   try {
@@ -35,8 +37,9 @@ router.get('/job/:token', async (req, res, next) => {
       res.set('Cache-Control', 'no-store');
       const day = await jobs.dayOf(found.job).catch(() => [j]);
       const issues = await openIssues(j).catch(() => []);
+      const outages = await outagesAt(j);
       return res.json({
-        practice: true, job: view(j), issues, hostId: j.hostId, propertyId: j.propertyId, unitId: j.unitId,
+        practice: true, job: view(j), issues, outages, hostId: j.hostId, propertyId: j.propertyId, unitId: j.unitId,
         day: day.map((d) => ({ ...view({ ...d, arrivedAt: null, reportDone: false }), link: jobs.practiceLink(d.key), current: d.key === j.key })),
         lang: null, chat: [], arrival: { condition: null, guests: null }, followups: [], today: jobs.todaySAST(), dayLink: null,
         neuralVoice: require('../utils/tts').enabled(),
@@ -52,8 +55,9 @@ router.get('/job/:token', async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     const day = await jobs.dayOf(j).catch(() => [j]);
     const issues = await openIssues(j).catch((e) => { console.error('[cleanerJob] open issues', e.message); return []; });
+    const outages = await outagesAt(j);
     res.json({
-      job: view(j), issues, hostId: j.hostId, propertyId: j.propertyId, unitId: j.unitId,
+      job: view(j), issues, outages, hostId: j.hostId, propertyId: j.propertyId, unitId: j.unitId,
       // All of this cleaner's cleans that day, in order: the tabs at the top of the report.
       day: day.map((d) => ({ ...view(d), link: d.link, current: d.key === j.key })),
       lang: found.lang || null, chat: found.chat, arrival: found.arrival, followups: found.followups,

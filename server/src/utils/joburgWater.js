@@ -124,7 +124,7 @@ async function applyNotices(data, { properties, notice, today, db = prisma, sour
       data: {
         hostId: w.property.hostId, fromAgent: source.from, toAgent: 'jeeves', kind: 'note', status: 'done',
         title: source.from === FROM ? `Water: ${w.title}` : w.title, lines: [w.title, w.areas], place: w.property.name, note: w.text, until: w.until,
-        detail: { key, unitIds: w.property.unitIds, propertyId: w.property.id, source: source.from, notice: notice.url },
+        detail: { key, unitIds: w.property.unitIds, propertyId: w.property.id, source: source.from, kind: w.kind || null, notice: notice.url },
         approvedAt: new Date(), doneAt: new Date(),
       },
     });
