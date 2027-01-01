@@ -111,6 +111,38 @@ router.get('/host', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// GET /public/proof — real numbers and recent 5-star written reviews for /concierge.
+// Only what listings already show publicly (first names, review text). Kept an hour.
+let proofCache = null;
+router.get('/proof', async (req, res, next) => {
+  try {
+    if (proofCache && Date.now() - proofCache.at < 3600e3) return res.json(proofCache.value);
+    const now = new Date();
+    const [stays, nights, cleans, own, airbnb, props] = await Promise.all([
+      prisma.booking.count({ where: { status: 'confirmed', checkOut: { lt: now } } }),
+      prisma.booking.findMany({ where: { status: 'confirmed', checkOut: { lt: now } }, select: { checkIn: true, checkOut: true } }),
+      prisma.formSubmission.count({ where: { type: 'clean' } }),
+      prisma.rating.findMany({ where: { kind: 'host', average: { gte: 4.5 } }, select: { average: true, comment: true, createdAt: true, propertyId: true, booking: { select: { guestName: true } } }, orderBy: { createdAt: 'desc' }, take: 200 }),
+      prisma.channelReview.findMany({ select: { stars: true, comment: true, reviewedAt: true, guestFirstName: true, propertyId: true }, orderBy: { reviewedAt: 'desc' }, take: 300 }).catch(() => []),
+      prisma.property.findMany({ where: { kind: 'stay' }, select: { id: true, name: true } }),
+    ]);
+    const nameOf = Object.fromEntries(props.map((p) => [p.id, p.name]));
+    const allStars = [...own.map((r) => r.average), ...airbnb.map((r) => r.stars).filter((x) => x != null)];
+    const good = (c) => c && c.trim().length >= 40 && c.trim().length <= 420;
+    const reviews = [
+      ...own.filter((r) => good(r.comment)).map((r) => ({ stars: r.average, text: r.comment.trim(), name: String((r.booking && r.booking.guestName) || 'A guest').trim().split(/\s+/)[0], at: r.createdAt, where: nameOf[r.propertyId] || null, source: 'SimonStays' })),
+      ...airbnb.filter((r) => r.stars >= 5 && good(r.comment)).map((r) => ({ stars: r.stars, text: r.comment.trim(), name: r.guestFirstName || 'A guest', at: r.reviewedAt, where: nameOf[r.propertyId] || null, source: 'Airbnb' })),
+    ].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 6).map(({ at, ...r }) => r);
+    const value = {
+      stays, nights: nights.reduce((n, b) => n + Math.max(0, Math.round((b.checkOut - b.checkIn) / 864e5)), 0), cleans,
+      reviewCount: allStars.length, averageStars: allStars.length ? Math.round((allStars.reduce((a, b) => a + b, 0) / allStars.length) * 10) / 10 : null,
+      reviews,
+    };
+    proofCache = { at: Date.now(), value };
+    res.json(value);
+  } catch (e) { next(e); }
+});
+
 // GET /public/geocode?q= — turn a place name into lat/lng (OpenStreetMap
 // Nominatim), proxied server-side because the shopfront's CSP (connect-src
 // 'self') blocks calling Nominatim directly. Used for "within X km" search.

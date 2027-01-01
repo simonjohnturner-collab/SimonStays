@@ -219,4 +219,29 @@ router.get('/simon/answers', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// POST /public/ask/jeeves-demo { message, history } — the public Jeeves demo on
+// /concierge (a made-up apartment in Sandton). Paid Claude calls with web search, so
+// tightly limited: per IP, and for the whole site per day.
+let demoDay = { day: '', n: 0 };
+router.post('/jeeves-demo', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const message = String(b.message || '').trim();
+    if (!message) return res.status(400).json({ error: 'empty', message: 'Ask Jeeves something first.' });
+    if (message.length > 600) return res.status(400).json({ error: 'too_long', message: 'Please keep it under 600 characters.' });
+    const day = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
+    if (demoDay.day !== day) demoDay = { day, n: 0 };
+    if (overLimit('jd:' + req.ip, 12) || demoDay.n >= Number(process.env.JEEVES_DEMO_DAILY || 300)) {
+      return res.status(429).json({ error: 'rate_limited', message: 'Jeeves has had a busy day of demos. Sign up free to try him with your own place.' });
+    }
+    demoDay.n++;
+    let reply;
+    try { reply = await require('../utils/concierge').demoChat({ message, history: Array.isArray(b.history) ? b.history.slice(-10) : [] }); } catch (e) {
+      console.error('[jeeves-demo] failed:', e.status || '', e.message);
+      return res.status(502).json({ error: 'failed', message: 'Jeeves couldn’t answer just now. Please try again.' });
+    }
+    res.json({ message: reply.message, webPlaces: reply.places || [] });
+  } catch (e) { next(e); }
+});
+
 module.exports = router;

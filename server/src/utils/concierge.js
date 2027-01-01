@@ -258,11 +258,12 @@ If they need something only the host can do or answer (a broken appliance, no wa
 
 Never share other guests' details or anything not in the facts. Keep "message" short (2 to 5 sentences), plain text, no markdown. South African English, Rands like R250. Reply in the guest's language.`;
 
-async function chat({ trip, message, history = [] }) {
+async function chat({ trip, message, history = [], facts: givenFacts = null, note = '' }) {
   if (!claude.enabled()) return { message: 'Jeeves isn’t available right now. Please message your host.', places: [], needs_host: false, host_question: '' };
   const p = trip.unit.property, u = trip.unit;
   let facts = '';
-  try { facts = (await require('./askSimon').factsFor(p.id, u.id, 'jeeves')).text; } catch (e) { facts = `${p.name}, unit ${u.name}. ${p.address || ''}`; }
+  if (givenFacts) facts = givenFacts;
+  else try { facts = (await require('./askSimon').factsFor(p.id, u.id, 'jeeves')).text; } catch (e) { facts = `${p.name}, unit ${u.name}. ${p.address || ''}`; }
   const turns = [];
   for (const h of (history || []).slice(-12)) {
     const role = h && h.role === 'assistant' ? 'assistant' : 'user';
@@ -280,7 +281,7 @@ It is now ${now.toISOString().slice(0, 10)} ${now.toISOString().slice(11, 16)}, 
     model: claude.MODEL, max_tokens: 8000, thinking: { type: 'adaptive' },
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     tools: TOOLS,
-    system: [{ type: 'text', text: SYSTEM }, { type: 'text', text: `STAY FACTS:\n${facts}` }, { type: 'text', text: ctx }],
+    system: [{ type: 'text', text: SYSTEM }, { type: 'text', text: `STAY FACTS:\n${facts}` }, { type: 'text', text: ctx + (note ? `\n\n${note}` : '') }],
   };
   // measure_distance reuses the search page's tool, with this one stay as the only listing.
   const lat = p.latitude, lng = p.longitude;
@@ -328,5 +329,27 @@ async function escalate({ trip, reply, question, guestId }) {
   return q;
 }
 
+// The public demo on /concierge: Jeeves at a made-up sample apartment in Sandton, so
+// hosts can see what their guests get. No booking, no host, nothing sent or saved.
+const DEMO_FACTS = `The Sample Apartment, Unit 12 (a demo: not a real listing), Sandton, Johannesburg.
+2 bedrooms, 2 bathrooms, sleeps 4. Check-in from 14:00, check-out by 10:00.
+Backup power: an inverter runs the lights, Wi-Fi and TV during load-shedding. Backup water: a 2 500 L tank for the building.
+Parking: one covered bay in the basement. Access: a lockbox; the code comes from the host before check-in.
+Wi-Fi: fibre, 100 Mbps (the name and password are in the apartment). Security: 24-hour guard at the gate. Pool and gym in the complex.`;
+const DEMO_NOTE = 'THIS IS THE PUBLIC DEMO on the SimonStays website, for hosts seeing what their guests get. The Sample Apartment is not real: answer as if the visitor were staying there, with real restaurants, events and weather around Sandton. Never set needs_host (say that in a real stay you would pass it to the host). If they ask about booking, pricing or hosting, say SimonStays is free for hosts for now and they can sign up at simonstays.co.za/hosting. Never give out access codes.';
+function demoTrip() {
+  const today = todaySAST();
+  const plus = (n) => new Date(Date.parse(today + 'T12:00:00Z') + n * 864e5);
+  return {
+    id: 'demo-public', demo: true, known: false, unitId: null, guestName: null, checkIn: plus(0), checkOut: plus(3),
+    unit: { id: null, name: '12', checkOutTime: '10:00', backupPower: 'Inverter', backupWater: '2 500 L tank',
+      property: { id: 'demo-public', hostId: null, name: 'The Sample Apartment', address: 'Sandton, Johannesburg', latitude: -26.1076, longitude: 28.0567, checkOutTime: '10:00' } },
+  };
+}
+async function demoChat({ message, history }) {
+  const r = await chat({ trip: demoTrip(), message, history, facts: DEMO_FACTS, note: DEMO_NOTE });
+  return { ...r, needs_host: false, host_question: '' };
+}
+
 module.exports = {
-  findNearby, placeText, chat, escalate, tripFor, demoTripFor, staysFor, answersFor };
+  demoChat, findNearby, placeText, chat, escalate, tripFor, demoTripFor, staysFor, answersFor };

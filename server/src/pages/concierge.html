@@ -77,6 +77,47 @@
   .final{ background:var(--green); color:#fff; text-align:center; padding:48px 0; }
   .final p{ opacity:.9; } .final .btn{ background:#fff; color:var(--green); }
   footer{ padding:28px 0; color:var(--muted); font-size:14px; }
+  /* animated hero demo */
+  .chat{ min-height:360px; align-content:start; }
+  .chat .who{ display:flex; align-items:center; gap:8px; font-weight:700; font-size:14px; color:var(--muted); }
+  .chat .who img{ width:28px; height:28px; }
+  .b{ animation:pop .35s ease both; }
+  @keyframes pop{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
+  .mic{ display:flex; align-items:center; gap:10px; justify-self:end; background:#eef1f4; border-radius:14px; padding:10px 12px; font-size:15px; }
+  .mic i{ width:12px; height:12px; border-radius:50%; background:#e0565b; animation:pulse 1s infinite; flex:none; }
+  @keyframes pulse{ 50%{ transform:scale(1.5); opacity:.5; } }
+  .mini{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .mini div{ background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px; font-size:13px; }
+  .mini b{ display:block; }
+  .dots::after{ content:'…'; animation:blink 1s infinite; }
+  @keyframes blink{ 50%{ opacity:.2; } }
+  /* live demo */
+  .try{ display:grid; grid-template-columns:.9fr 1.1fr; gap:24px; align-items:start; }
+  .tbox{ background:#fff; border:1px solid var(--line); border-radius:18px; overflow:hidden; display:flex; flex-direction:column; height:520px; box-shadow:0 12px 36px rgba(0,0,0,.07); }
+  .thead{ display:flex; gap:10px; align-items:center; padding:12px 14px; border-bottom:1px solid var(--line); }
+  .thead img{ width:38px; height:38px; }
+  .thead span{ display:block; font-size:13px; color:var(--muted); }
+  .tlog{ flex:1; overflow-y:auto; padding:14px; display:grid; gap:10px; align-content:start; }
+  .tlog .b{ white-space:pre-wrap; }
+  .tchips{ display:flex; flex-wrap:wrap; gap:6px; padding:0 14px 10px; }
+  .tchips button{ border:1px solid var(--green); color:var(--green); background:#fff; border-radius:999px; padding:6px 12px; font-weight:600; cursor:pointer; font-size:14px; }
+  .tform{ display:flex; gap:8px; padding:10px; border-top:1px solid var(--line); }
+  .tform input{ flex:1; border:1px solid #cfd6d2; border-radius:10px; padding:11px 12px; font-size:16px; }
+  .tform button{ background:var(--green); color:#fff; border:0; border-radius:10px; padding:0 16px; font-weight:700; cursor:pointer; }
+  .place{ background:#fbfdfc; border:1px dashed #b9cbbf; border-radius:12px; padding:10px 12px; font-size:14px; }
+  .place .m{ color:var(--muted); font-size:13px; }
+  .place a{ font-weight:700; margin-right:12px; }
+  /* proof + referral */
+  .nums{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:18px; }
+  .num{ background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; text-align:center; }
+  .num b{ display:block; font-size:30px; color:var(--green); }
+  .num span{ color:var(--muted); font-size:14px; }
+  .quote{ background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; font-size:15px; }
+  .quote .st{ color:#e0a100; letter-spacing:1px; }
+  .quote .by{ color:var(--muted); font-size:13px; margin-top:8px; }
+  .refer{ background:#fff8d6; border:1px solid #f3dd7a; border-radius:16px; padding:22px; display:flex; gap:18px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .refer .big{ font-size:30px; font-weight:800; color:#8a5a00; }
+  @media (max-width: 860px){ .try,.nums{ grid-template-columns:1fr 1fr; } .try{ grid-template-columns:1fr; } .tbox{ height:480px; } }
   @media (max-width: 860px){ .hero-in,.grid,.steps,.faq{ grid-template-columns:1fr; } .team{ grid-template-columns:repeat(2,1fr); } .hide-sm{ display:none; } }
 </style>
 </head>
@@ -101,14 +142,14 @@
       <p class="lead">Jeeves looks after your guests from booking to check-out: where to eat, what’s on, the weather, water and power outages, and every question about your place. You keep selling on Airbnb and Booking.com. We add the smart concierge, and the team behind it.</p>
       <div class="ctas">
         <a class="btn" href="/hosting/?signup">Start free →</a>
-        <a class="btn alt" href="#how">How it works</a>
+        <a class="btn alt" href="#try">💬 Try Jeeves now</a>
       </div>
     </div>
-    <div class="chat" aria-label="An example chat with Jeeves">
+    <div class="chat" id="demo" aria-label="An example of Todd and Jeeves at work" aria-live="off">
+      <div class="muted" style="font-size:12px;color:var(--muted);justify-self:end">Example</div>
+      <div class="who"><img src="/agents/jeeves.svg" alt="" />Jeeves · AI concierge</div>
       <div class="b g">We’re in Sandton this weekend. Somewhere special for dinner on Saturday?</div>
       <div class="b j">Three favourites nearby, all well rated on Eat Out. The first is about 4 km away; I’d book ahead for a Saturday.<small>⭐ Ratings from Eat Out · links to the reviews</small></div>
-      <div class="b g">Will it rain? And is anything on?</div>
-      <div class="b j">Saturday looks dry, 27°C, with storms likely after 4pm on Sunday. There’s a comedy show at Montecasino on Saturday night, 10 km away: tickets on Computicket.<small>Forecast from yr.no · events within 50 km</small></div>
     </div>
   </div>
 </section>
@@ -125,6 +166,37 @@
       <div class="card"><h3>🏠 Your place, explained</h3><p>Wi-Fi, parking, backup power, check-out time: answered from your listing. Early check-in and late checkout, worked out from your calendar.</p></div>
       <div class="card"><h3>🙋 A person when it matters</h3><p>Anything only you can do goes straight to you, and Jeeves tells the guest when you’ll be back. You set your hours.</p></div>
     </div>
+  </div>
+</section>
+
+<section class="s" id="try" style="padding-top:0">
+  <div class="in try">
+    <div>
+      <div class="eyebrow">Try it now</div>
+      <h2>Chat to Jeeves as if you were staying with us</h2>
+      <p class="sub">This is the real Jeeves, looking after a sample two-bedroom apartment in Sandton. Ask him where to eat tonight, what’s on this weekend, whether it will rain, or what to do if the power goes. He searches live, so give him a few seconds.</p>
+      <p class="sub" style="font-size:14px">The apartment is made up; the restaurants, events and weather are real. Nothing you type goes to a host.</p>
+    </div>
+    <div class="tbox">
+      <div class="thead"><img src="/agents/jeeves.svg" alt="" /><div><b>Jeeves</b><span>AI concierge · The Sample Apartment, Sandton</span></div></div>
+      <div class="tlog" id="tlog"><div class="b j">Good day, and welcome to The Sample Apartment. I’m Jeeves, your AI concierge. Restaurants, events nearby, the weather, the Wi-Fi or what to do in a power cut: just ask.</div></div>
+      <div class="tchips" id="tchips">
+        <button type="button">Where should we eat tonight?</button>
+        <button type="button">What’s on this weekend?</button>
+        <button type="button">Will it rain tomorrow?</button>
+        <button type="button">The power’s off. What now?</button>
+      </div>
+      <form class="tform" id="tform"><input id="tin" maxlength="600" placeholder="Ask Jeeves…" autocomplete="off" /><button type="submit">Send</button></form>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="proof" hidden style="padding-top:0">
+  <div class="in">
+    <h2>Hosting, proven</h2>
+    <p class="sub">SimonStays runs Simon’s own apartments and houses every day. These are the real numbers, and what guests wrote.</p>
+    <div class="nums" id="nums"></div>
+    <div class="grid" id="quotes"></div>
   </div>
 </section>
 
@@ -184,6 +256,19 @@
   </div>
 </section>
 
+<section class="s" style="padding-top:0">
+  <div class="in">
+    <div class="refer">
+      <div>
+        <div class="eyebrow" style="color:#8a5a00">Know another host?</div>
+        <div class="big">Earn R1 000</div>
+        <p style="margin:6px 0 0;max-width:640px">Already hosting with SimonStays? Share your referral link from <b>Menu › Refer a host</b>. When the host you refer takes their first paid SimonStays booking, we pay you R1 000.</p>
+      </div>
+      <a class="btn" href="/hosting/">Get your referral link →</a>
+    </div>
+  </div>
+</section>
+
 <section class="final">
   <div class="in">
     <h2>Make every stay a five-star stay.</h2>
@@ -200,6 +285,99 @@
 </footer>
 
 <script src="/assets/track.js"></script>
+<script>
+  // The hero: Todd finding a stay by voice, then Jeeves at work, on a loop.
+  (function(){
+    var box=document.getElementById('demo');
+    if(!box || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    function esc(t){ return String(t).replace(/[&<>]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+    var WHO={ todd:'<div class="who"><img src="/agents/todd.svg" alt="">Todd · AI sales</div>', jeeves:'<div class="who"><img src="/agents/jeeves.svg" alt="">Jeeves · AI concierge</div>' };
+    var SCENES=[
+      { who:'todd', steps:[
+        ['mic','A 2-bedroom in Sandton with backup power, Friday to Monday, under R1 500 a night'],
+        ['j','Found 2 that fit, both free for your dates:'],
+        ['cards','<div><b>2-bed in Sandown</b>Example · inverter · free Fri to Mon</div><div><b>2-bed in Morningside</b>Example · solar · free Fri to Mon</div>'] ] },
+      { who:'jeeves', steps:[
+        ['g','Somewhere special for dinner on Saturday?'],
+        ['j','Three favourites nearby, well rated on Eat Out. The closest is 4 km away; book ahead for a Saturday.<small>⭐ Eat Out ratings · links to the reviews</small>'] ] },
+      { who:'jeeves', steps:[
+        ['g','Will it rain? And is anything on?'],
+        ['j','Saturday is dry and 27°C; storms are likely after 4pm on Sunday. There’s a comedy show at Montecasino on Saturday night, 10 km away.<small>Forecast from yr.no · events within 50 km · ticket links</small>'] ] },
+      { who:'jeeves', steps:[
+        ['j','💧 A heads-up: Johannesburg Water has planned maintenance in your area from 09:00 to 17:00 tomorrow. The building has a backup tank. Please keep the taps closed so nothing floods when it comes back.<small>Matched to the apartment’s street · sent before you ask</small>'] ] },
+    ];
+    var si=0;
+    function play(){
+      var sc=SCENES[si++ % SCENES.length], k=0;
+      box.innerHTML='<div style="font-size:12px;color:var(--muted);justify-self:end">Example</div>'+WHO[sc.who];
+      (function next(){
+        if(k>=sc.steps.length){ setTimeout(play, 3600); return; }
+        var st=sc.steps[k++], el=document.createElement('div');
+        if(st[0]==='mic'){
+          el.className='mic'; el.innerHTML='<i></i><span></span>'; box.appendChild(el);
+          var span=el.querySelector('span'), words=st[1].split(' '), w=0;
+          (function say(){ if(w<words.length){ span.textContent+=(w?' ':'')+words[w++]; setTimeout(say, 170); } else { el.querySelector('i').remove(); setTimeout(next, 700); } })();
+          return;
+        }
+        if(st[0]==='cards'){ el.className='mini'; el.innerHTML=st[1]; box.appendChild(el); setTimeout(next, 900); return; }
+        var wait=document.createElement('div'); wait.className='b j dots'; wait.textContent='Checking';
+        if(st[0]==='j'){ box.appendChild(wait); }
+        setTimeout(function(){ if(wait.parentNode) wait.remove(); el.className='b '+(st[0]==='g'?'g':'j'); el.innerHTML=st[1]; box.appendChild(el); setTimeout(next, st[0]==='g'?700:2400); }, st[0]==='j'?1100:300);
+      })();
+    }
+    setTimeout(play, 2500);
+  })();
+
+  // The live demo: the real Jeeves at a sample apartment (POST /public/ask/jeeves-demo).
+  (function(){
+    var log=document.getElementById('tlog'), form=document.getElementById('tform'), input=document.getElementById('tin'), chips=document.getElementById('tchips');
+    if(!log) return;
+    var history=[], busy=false;
+    function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+    function url(u){ return /^https?:\/\//i.test(u||'')?u:''; }
+    function add(cls, html){ var d=document.createElement('div'); d.className=cls; d.innerHTML=html; log.appendChild(d); log.scrollTop=log.scrollHeight; return d; }
+    async function ask(text){
+      text=String(text||'').trim(); if(!text||busy) return;
+      busy=true; chips.hidden=true; add('b g', esc(text)); input.value='';
+      var wait=add('b j dots', 'Jeeves is looking into it');
+      try{
+        var r=await fetch('/public/ask/jeeves-demo',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ message:text, history:history }) });
+        var d=await r.json(); wait.remove();
+        if(!r.ok){ add('b j', esc(d.message||'Jeeves couldn’t answer just now. Please try again.')); return; }
+        add('b j', esc(d.message));
+        (d.webPlaces||[]).forEach(function(p){
+          var site=url(p.website), rev=url(p.review);
+          add('place','<b>'+esc(p.name)+'</b>'+(p.kind||p.area?'<div class="m">'+esc([p.kind,p.area].filter(Boolean).join(' · '))+'</div>':'')+(p.rating?'<div class="m">⭐ '+esc(p.rating)+'</div>':'')+(p.why?'<div>'+esc(p.why)+'</div>':'')+
+            (site?'<a href="'+esc(site)+'" target="_blank" rel="noopener noreferrer nofollow">'+(/·/.test(p.kind||'')?'Details & tickets ↗':'Website ↗')+'</a>':'')+(rev?'<a href="'+esc(rev)+'" target="_blank" rel="noopener noreferrer nofollow">Eat Out review ↗</a>':''));
+        });
+        history.push({ role:'user', text:text }, { role:'assistant', text:d.message });
+        history=history.slice(-10);
+        if(window.ssTrack) ssTrack('jeeves_demo',{ label:text.slice(0,60) });
+      }catch(e){ wait.remove(); add('b j','Jeeves couldn’t answer just now. Please check your connection and try again.'); }
+      finally{ busy=false; }
+    }
+    form.addEventListener('submit', function(e){ e.preventDefault(); ask(input.value); });
+    chips.addEventListener('click', function(e){ if(e.target.tagName==='BUTTON') ask(e.target.textContent); });
+  })();
+
+  // Real numbers and reviews (GET /public/proof); the section stays hidden if there are none.
+  (async function(){
+    try{
+      var d=await (await fetch('/public/proof')).json();
+      var nums=[], q=document.getElementById('quotes');
+      function n(v,l){ if(v) nums.push('<div class="num"><b>'+v+'</b><span>'+l+'</span></div>'); }
+      n(d.stays && d.stays.toLocaleString('en-ZA'), 'guest stays hosted');
+      n(d.nights && d.nights.toLocaleString('en-ZA'), 'nights hosted');
+      n(d.cleans && d.cleans.toLocaleString('en-ZA'), 'cleans managed');
+      n(d.averageStars && d.reviewCount>=5 && (d.averageStars+'★'), 'average from '+d.reviewCount+' reviews');
+      if(!nums.length && !(d.reviews||[]).length) return;
+      document.getElementById('nums').innerHTML=nums.join('');
+      function esc(t){ return String(t==null?'':t).replace(/[&<>]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+      q.innerHTML=(d.reviews||[]).slice(0,6).map(function(r){ return '<div class="quote"><div class="st">'+'★★★★★'.slice(0,Math.round(r.stars||5))+'</div>“'+esc(r.text)+'”<div class="by">'+esc(r.name)+(r.where?', stayed at '+esc(r.where):'')+' · '+esc(r.source)+' review</div></div>'; }).join('');
+      document.getElementById('proof').hidden=false;
+    }catch(e){}
+  })();
+</script>
 <script>
   // A referral link (/concierge?ref=CODE): keep the code so the hosting sign-up credits the referrer.
   (function(){ try{
