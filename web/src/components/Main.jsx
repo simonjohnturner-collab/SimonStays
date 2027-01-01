@@ -253,7 +253,7 @@ export default function Main() {
 
   // ---- Which screen: every screen has its own address under /hosting ----
   const section = path === '/' ? 'today'
-    : path.startsWith('/calendar/cleaners') ? 'cleaning'
+    : path.startsWith('/calendar/cleaners') || path.startsWith('/reports') ? 'cleaning'
     : path.startsWith('/calendar') ? 'calendar'
     : path.startsWith('/listings') ? 'listings'
     : path.startsWith('/inbox') ? 'inbox'
@@ -261,6 +261,7 @@ export default function Main() {
 
   const LISTING_TABS = [['/listings', 'Listings'], ['/listings/pricing', 'Pricing'], ['/listings/bubbles', 'Pricing bubbles'], ['/listings/documents', 'House documents'], ['/listings/locks', 'Smart locks'], ['/listings/township', 'Township Stays']];
   const INSIGHT_TABS = [['/insights', 'Market watch'], ['/insights/traffic', 'Listing traffic']];
+  const CLEANING_TABS = [['/calendar/cleaners', 'Upcoming cleans'], ['/reports', 'Previous reports']];
   const MONEY_TABS = [['/money', 'Payouts'], ['/money/invoices', 'Invoices'], ['/money/billing', 'Billing details']];
   const tabs = (items, extra) => (
     <div className="section-tabs" role="tablist">
@@ -289,11 +290,11 @@ export default function Main() {
       onOpenReport={(id, day) => navigate(`/reports/${encodeURIComponent(id)}?from=cleaning${day ? `&date=${day}` : ''}`, { replace: true })} />;
   } else if (path === '/calendar/cleaners') {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(query.get('date') || '') ? query.get('date') : null;
-    screen = <CleanersDay key="cleaning" initialDate={day} onClose={toCalendar}
+    screen = <>{tabs(CLEANING_TABS)}<CleanersDay key="cleaning" initialDate={day} onClose={toCalendar}
       onDayChange={(d) => navigate(`/calendar/cleaners?date=${d}`, { replace: true })}
       onOpenUnit={(unitId) => navigate(`/calendar/unit/${unitId}`)}
       onOpenJob={(key) => navigate(`/calendar/cleaners/job/${encodeURIComponent(key)}`)}
-      onOpenReport={(id, d) => navigate(`/reports/${encodeURIComponent(id)}?from=cleaning&date=${d}`)} />;
+      onOpenReport={(id, d) => navigate(`/reports/${encodeURIComponent(id)}?from=cleaning&date=${d}`)} /></>;
   } else if (path === '/calendar' && isPhone && hasUnits) {
     // Phones: a list of listings with a mini month each (the board is too wide).
     screen = (
@@ -394,8 +395,8 @@ export default function Main() {
     // Opened from the Cleaning tab: the back button returns there, on the same day.
     const fromCleaning = query.get('from') === 'cleaning';
     const backDay = /^\d{4}-\d{2}-\d{2}$/.test(query.get('date') || '') ? query.get('date') : '';
-    screen = <FormsView key={id || 'list'} onClose={toCalendar} properties={properties} initialSubmissionId={id}
-      onBack={fromCleaning ? () => navigate(`/calendar/cleaners${backDay ? `?date=${backDay}` : ''}`) : null} />;
+    screen = <>{tabs(CLEANING_TABS)}<FormsView key={id || 'list'} onClose={toCalendar} properties={properties} initialSubmissionId={id}
+      onBack={fromCleaning ? () => navigate(`/calendar/cleaners${backDay ? `?date=${backDay}` : ''}`) : null} /></>;
   } else if (path === '/team') {
     screen = (
       <ServiceProvidersView

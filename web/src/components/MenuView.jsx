@@ -2,10 +2,10 @@ import { navigate } from '../router.js';
 
 // Hosting › Menu: everything that isn't Today, Calendar, Listings or Inbox,
 // grouped the way a host thinks about it. Replaces the old 16-item ☰ list.
+// Reports live under Cleaning › Previous reports.
 export default function MenuView({ isAdmin, onPropertiesAndUnits, onFindBooking, onSwitchToTravelling, onLogout }) {
   const groups = [
     { title: 'Run the place', items: [
-      { icon: '📋', label: 'Reports', hint: 'Cleans, repairs, damage and purchases', to: '/reports' },
       { icon: '🧰', label: 'Team', hint: 'Cleaners, contractors and what they earn per clean', to: '/team' },
       { icon: '📇', label: 'Guests', hint: 'Your guest contact book', to: '/guests' },
       { icon: '🤝', label: 'Refer a host', hint: 'Earn R1 000 when a host you refer takes their first booking', to: '/refer' },

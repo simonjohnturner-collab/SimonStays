@@ -45,7 +45,7 @@ const MUNI_SCHEMA = {
   properties: { matches: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { property_id: { type: 'string' }, page: { type: 'string' } }, required: ['property_id', 'page'] } } },
   required: ['matches'],
 };
-// The municipality page for each property, from its address (asked once per address).
+// The municipality page for each property, from its address and map pin (asked once per location).
 async function municipalityOf(properties) {
   const row = await prisma.platformSetting.findUnique({ where: { key: MUNI_KEY } }).catch(() => null);
   const known = (row && row.value) || {};
@@ -109,7 +109,7 @@ const SYSTEM = `You read outage reports from the EskomSePush website (esp.info) 
 You get each municipality's page text: outages "right now" (with "since" times and the suburbs affected) and planned outages "coming up". Ignore internet outages, and anything that says "No recent reports" or is over.
 
 For each power or water outage that affects one of the PROPERTIES:
-- Match strictly by location: a property is affected only if its own suburb, estate or street (from its address) is named in the outage's areas. Never assume a neighbouring suburb is affected: power cuts are very local. A property with no usable address is never matched.
+- Match strictly by location: a property is affected only if its own suburb, estate or street (from its address or map pin) is named in the outage's areas. Never assume a neighbouring suburb is affected: power cuts are very local. A property with no usable address or pin is never matched.
 - kind: power or water. status: off_now, or planned.
 - title: short, e.g. "Power off in Hyde Park".
 - areas: the areas listed. start and end: YYYY-MM-DD ("" if not given; an outage off now started on its "since" day).
@@ -120,7 +120,8 @@ Leave out outages that match no property, and planned outages more than 7 days a
 
 async function run({ force = false } = {}) {
   if (!claude.enabled()) return { skipped: 'no_ai' };
-  const properties = await prisma.property.findMany({ where: { kind: 'stay' }, select: { id: true, name: true, address: true, hostId: true, units: { select: { id: true } } } });
+  const properties = await prisma.property.findMany({ where: { kind: 'stay' }, select: { id: true, name: true, address: true, latitude: true, longitude: true, hostId: true, units: { select: { id: true } } } });
+  await require('./pinPlace').fill(properties); // the map pin counts as the address
   for (const p of properties) p.unitIds = p.units.map((u) => u.id);
   const muni = await municipalityOf(properties);
   const bySlug = new Map();

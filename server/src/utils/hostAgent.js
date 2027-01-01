@@ -248,8 +248,8 @@ Bookings:
 - action "none" when there's no booking change in this reply.
 
 Water and power outages:
-- SimonStays checks Johannesburg Water's daily notice and the EskomSePush outage reports every hour and matches them to the host's properties by address; Jeeves tells the guests staying there. For any question about water, power, load-shedding or outages (at a property or in a suburb like Sandton or Rosebank), use the outages tool first; never answer from memory.
-- Lead with anything affecting the host's properties (which property, what, until when, and that Jeeves is telling guests). Then what the notices say for the area asked about. Always say when the sources were last checked. If nothing is reported, say so plainly with the check time, not that there's definitely no outage. A property with no address can't be matched: say so if it's one of theirs.
+- SimonStays checks Johannesburg Water's daily notice and the EskomSePush outage reports every hour and matches them to the host's properties by address and map pin; Jeeves tells the guests staying there. For any question about water, power, load-shedding or outages (at a property or in a suburb like Sandton or Rosebank), use the outages tool first; never answer from memory.
+- Lead with anything affecting the host's properties (which property, what, until when, and that Jeeves is telling guests). Then what the notices say for the area asked about. Always say when the sources were last checked. If nothing is reported, say so plainly with the check time, not that there's definitely no outage. A property with neither an address nor a map pin can't be matched: say so if it's one of theirs, and that dropping its pin on the Listings page fixes it.
 
 Cleaning:
 - Use cleaning_day (today unless they say another day) and cleaning_report for detail. Be specific: name each place and cleaner. Lead with what needs attention: cleaners late or not arrived, guests still there, issues and damage, unanswered follow-ups. If all is well, say so plainly.

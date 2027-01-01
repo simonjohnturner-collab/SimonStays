@@ -33,12 +33,29 @@ const DEFAULT_CANCELLATION_POLICY =
 
 // A click-to-drop-a-pin map (Leaflet, loaded from CDN in index.html). You can
 // type an address to zoom the map there first, then click to drop the pin.
-// Reports the picked lat/lng back to the parent.
-function MapPicker({ lat, lng, onPick }) {
+// Reports the picked lat/lng back to the parent. The typed address is the
+// property's address (saved with the location); the pin is what outage checks
+// match on, so the street and suburb under it are shown.
+function MapPicker({ lat, lng, onPick, address, onAddress }) {
   const ref = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
-  const [addr, setAddr] = useState('');
+  const [ownAddr, setOwnAddr] = useState('');
+  const addr = onAddress ? (address || '') : ownAddr;
+  const setAddr = onAddress || setOwnAddr;
+  const [pinAt, setPinAt] = useState('');
+  useEffect(() => {
+    if (lat == null || lng == null) { setPinAt(''); return undefined; }
+    let live = true;
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}`, { headers: { Accept: 'application/json' } });
+        const d = await r.json();
+        if (live) setPinAt(d && d.display_name ? d.display_name.replace(/, South Africa$/, '') : '');
+      } catch { if (live) setPinAt(''); }
+    }, 400);
+    return () => { live = false; clearTimeout(t); };
+  }, [lat, lng]);
   const [searching, setSearching] = useState(false);
   const [note, setNote] = useState('');
 
@@ -83,11 +100,12 @@ function MapPicker({ lat, lng, onPick }) {
   return (
     <div className="map-wrap">
       <form className="map-search" onSubmit={search}>
-        <input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Type an address or place to zoom the map…" />
+        <input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder={onAddress ? 'Street address, suburb, city (saved with the location)' : 'Type an address or place to zoom the map…'} />
         <button type="submit" className="secondary" disabled={searching}>{searching ? 'Searching…' : '🔍 Find'}</button>
       </form>
       {note && <div className="muted small map-search-note">{note}</div>}
       <div className="map-pick" ref={ref} />
+      {pinAt && <div className="muted small map-search-note">📍 The pin is at: {pinAt}. Water and power outages are matched to this spot.</div>}
     </div>
   );
 }
@@ -439,7 +457,8 @@ The description, map pin, details, house rules, policies, photos, house document
 
         <div className="attr-section">
           <div className="attr-head">Location <span className="muted small">— optional; click the map to drop a pin</span></div>
-          <MapPicker lat={p.latitude} lng={p.longitude} onPick={(la, ln) => editProp(p.id, { latitude: la, longitude: ln })} />
+          <MapPicker lat={p.latitude} lng={p.longitude} onPick={(la, ln) => editProp(p.id, { latitude: la, longitude: ln })}
+            address={p.address} onAddress={(v) => editProp(p.id, { address: v })} />
           <div className="map-coords">
             {p.latitude != null && p.longitude != null
               ? <>📍 {p.latitude}, {p.longitude} <button className="mini" onClick={() => editProp(p.id, { latitude: null, longitude: null })}>Clear pin</button></>
@@ -553,8 +572,9 @@ The description, map pin, details, house rules, policies, photos, house document
                     onDelete={(id) => deletePhoto('property', p.id, null, id)} />
 
                   <div className="attr-section">
-                    <div className="attr-head">Location <span className="muted small">— click the map to drop a pin</span></div>
-                    <MapPicker lat={p.latitude} lng={p.longitude} onPick={(la, ln) => editProp(p.id, { latitude: la, longitude: ln })} />
+                    <div className="attr-head">Location <span className="muted small">— type the address, click 🔍 Find, then click the map to drop the pin</span></div>
+                    <MapPicker lat={p.latitude} lng={p.longitude} onPick={(la, ln) => editProp(p.id, { latitude: la, longitude: ln })}
+            address={p.address} onAddress={(v) => editProp(p.id, { address: v })} />
                     <div className="map-coords">
                       {p.latitude != null && p.longitude != null
                         ? <>📍 {p.latitude}, {p.longitude} <button className="mini" onClick={() => editProp(p.id, { latitude: null, longitude: null })}>Clear pin</button></>

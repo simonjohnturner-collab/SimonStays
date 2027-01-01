@@ -61,14 +61,14 @@ For every item in the notice (planned maintenance, unplanned outages, bursts, lo
 - areas: the suburbs, streets and regions affected, as the notice says.
 - start and end: YYYY-MM-DD dates from the notice; "" when it doesn't say. For "until further notice", end is "".
 - guests_affected: true if people there may be without water, have low pressure or intermittent supply, or should store water. False when the notice says supply carries on as normal (for example the reservoir is on bypass), or the item is already over.
-- property_ids: the ids of the PROPERTIES below that are in an affected area. Use the property's address and your knowledge of Johannesburg suburbs and Johannesburg Water's regions (A to G). If an item affects a whole region or a whole supply system, include every property in it. Only include a property when you're confident it's affected; a property with no usable address is never included. Leave the list empty when none are.
+- property_ids: the ids of the PROPERTIES below that are in an affected area. Use the property's address and map pin (the street and suburb it's in) and your knowledge of Johannesburg suburbs and Johannesburg Water's regions (A to G). If an item affects a whole region or a whole supply system, include every property in it. Only include a property when you're confident it's affected; a property with no usable address or pin is never included. Leave the list empty when none are.
 - for_guests: one or two plain sentences a concierge could tell a guest: what's happening, when it should be back, and any tip in the notice (water tankers, store water). No phone numbers except Johannesburg Water's own. "" when guests_affected is false.
 
 Leave out an item whose end date is before today. Don't invent anything the notice doesn't say. notice_date: the date the notice is for (YYYY-MM-DD).`;
 
 // Read one notice PDF and match it to the properties. Returns the parsed JSON.
 async function readNotice(pdf, properties, today) {
-  const list = properties.map((p) => `- id ${p.id}: ${p.name} · ${p.address ? p.address.replace(/\s+/g, ' ') : '(no address)'}`).join('\n');
+  const list = properties.map((p) => `- id ${p.id}: ${p.name} · ${p.address ? p.address.replace(/\s+/g, ' ') : '(no address or map pin)'}`).join('\n');
   const resp = await claude.create({
     model: claude.MODEL,
     max_tokens: 8000,
@@ -200,7 +200,8 @@ async function run({ force = false } = {}) {
   if (!r.ok) throw new Error(`notice ${r.status}`);
   const pdf = Buffer.from(await r.arrayBuffer());
   if (!pdf.length || pdf.length > MAX_PDF || pdf.subarray(0, 4).toString() !== '%PDF') throw new Error('not a usable PDF');
-  const properties = await prisma.property.findMany({ where: { kind: 'stay' }, select: { id: true, name: true, address: true, hostId: true, units: { select: { id: true } } } });
+  const properties = await prisma.property.findMany({ where: { kind: 'stay' }, select: { id: true, name: true, address: true, latitude: true, longitude: true, hostId: true, units: { select: { id: true } } } });
+  await require('./pinPlace').fill(properties); // the map pin counts as the address
   for (const p of properties) p.unitIds = p.units.map((u) => u.id); // a note covers this property's units only
   const data = await readNotice(pdf, properties, today);
   if (!data) throw new Error('could not read the notice');
