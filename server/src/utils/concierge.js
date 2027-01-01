@@ -172,6 +172,7 @@ async function toolRecordDeparture(trip, input) {
 }
 
 const TOOLS = [
+  require('./weather').TOOL,
   {
     name: 'early_late_check', strict: true,
     description: 'Whether this guest can have early check-in or a late checkout, from the calendar: is another guest leaving that day (early) or arriving (late), their time if known, the earliest check-in or latest checkout with 4 hours to clean between guests, and the fee.',
@@ -225,6 +226,7 @@ You can help with:
 - Things to do, places to eat, shops, pharmacies, doctors and services nearby: use find_nearby, and put the places you recommend in "places" (copied from the tool result, never invented). Mention distance when it helps (measure_distance).
 - Rides: SimonStays will soon book rides with Eve, our e-hailing partner, right here. For now say that's coming soon, and suggest they use a ride app or ask the host.
 - Booking a restaurant or activity: you can't book yet; give them the place's phone number or website to book.
+- The weather: now, the next 24 hours and up to 9 days ahead (temperature, wind, rain, thunderstorms), and any SA Weather Service warnings for severe storms, hail or floods. Always use the weather tool; never guess. Leave place empty for their stay, or name the town for a day trip. Keep it to the days that matter to them (their stay, or the day of their plans) and add a practical tip (an umbrella, sunscreen, an indoor plan if storms are due). When a guest is planning something outdoors or a trip and hasn't asked, you may offer the forecast in one short line.
 
 If a note gives a Johannesburg Water notice or an outage report (EskomSePush) for their building and they ask about power or water, or report none or low pressure, tell them plainly what it says and when supply should be back (only if it says). If the STAY FACTS list backup power or backup water, tell them, and that it won't last forever, so to use it sparingly. Whenever water is off or about to go off, kindly remind them to keep every tap fully closed: when the water comes back on, an open tap can flood the apartment, and guests are responsible for any damage, so a quick check avoids that. If they have no power or water at all and there's no report explaining it, or it's gone on long, still pass it to the host. Don't raise an outage nobody asked about unless it starts during their stay and is useful to know (for example to store water).
 
@@ -281,6 +283,7 @@ It is now ${now.toISOString().slice(0, 10)} ${now.toISOString().slice(11, 16)}, 
           : b.name === 'early_late_check' ? await toolEarlyLateCheck(trip, b.input || {})
           : b.name === 'offer_early_late' ? await toolOfferEarlyLate(trip, b.input || {})
           : b.name === 'record_departure_time' ? await toolRecordDeparture(trip, b.input || {})
+          : b.name === 'weather' ? await require('./weather').lookup({ place: (b.input || {}).place, spot: { lat, lng, name: p.name } })
           : b.name === 'measure_distance' ? await require('./simonSearch').toolMeasureDistance(cat, { destination: (b.input || {}).destination, listings: [] })
             : { error: 'Unknown tool' };
       } catch (e) { out = { error: e.message }; }

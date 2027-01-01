@@ -50,7 +50,11 @@ async function catalogue() {
   for (const id of propIds) reviews[id] = await ratings.propertyReviews(id, 4).catch(() => []);
   const knowledge = await prisma.knowledgeEntry.findMany({ orderBy: { createdAt: 'asc' } });
   const handoffs = require('./handoffs'); // notes Becca passed on to Todd
-  const notes = await handoffs.activeNotes({ toAgent: 'todd' }).catch(() => []);
+  // Todd's own notes, and estate/building rules from emailed notices (they matter to a booking too).
+  const notes = [
+    ...await handoffs.activeNotes({ toAgent: 'todd' }).catch(() => []),
+    ...await handoffs.activeNotes({ fromAgent: 'mail_rules' }).catch(() => []),
+  ];
   const members = await Promise.resolve().then(() => prisma.bubbleMember.findMany({ select: { unitId: true, bubbleId: true, bubble: { select: { name: true } } } })).catch(() => []);
   const bubbleOf = Object.fromEntries(members.map((m) => [m.unitId, { id: m.bubbleId, name: m.bubble ? m.bubble.name : 'similar homes' }]));
 
@@ -306,6 +310,7 @@ async function toolMeasureDistance(cat, input) {
 
 const TOOLS = [
   require('./outages').TOOL,
+  require('./weather').TOOL,
   {
     name: 'check_availability',
     description: 'Which listings are free for exact dates, with the real total price for the stay (rent only, before the refundable breakage deposit). Leave listings empty to check every listing. Always use this before saying a stay is free or quoting a price for dates.',
@@ -452,6 +457,9 @@ Discounts:
 - When they name an amount, say you'll check with the host whether it's possible and that the host will come back to them personally; if they haven't left one, ask for their email address or WhatsApp number. Fill in "discount": listing (its code), check_in and check_out (YYYY-MM-DD) and offered_total (their amount as they said it, e.g. "R2 500 total"). Set needs_host to true and host_question to a one-line summary.
 - Every field of "discount" is empty unless this reply passes an offer to the host.
 
+The weather:
+- You can give the weather at a listing or anywhere in South Africa: now, the next 24 hours and up to 9 days ahead (temperature, wind, rain, thunderstorms), plus SA Weather Service warnings for severe storms, hail or floods. Always use the weather tool; never guess. Give the listing code for a listing, or the place. Keep to the guest's dates or plans; for dates more than 9 days away, say the forecast isn't out yet and offer the usual weather for that time of year, saying it's typical, not a forecast.
+
 Water and power outages:
 - SimonStays checks Johannesburg Water's daily notice and the EskomSePush outage reports every hour. When a guest asks about water or power cuts, load-shedding or outages at a listing or in an area, use the outages tool; never guess. Say what's reported for that listing or suburb and when it was last checked; if nothing is reported, say so (not that there's definitely none). Mention the listing's backup power or backup water from the facts when it has them. Never invent outages or restoration times.
 - A booked guest with no water or power at their stay is still Jeeves's (see below).
@@ -521,6 +529,7 @@ async function chat({ message, history = [], focusUnitId = null, lang = null, ke
           : b.name === 'find_open_dates' ? await toolFindOpenDates(cat, b.input || {})
             : b.name === 'measure_distance' ? await toolMeasureDistance(cat, b.input || {})
             : b.name === 'search_web' ? await toolSearchWeb(b.input || {}, key)
+            : b.name === 'weather' ? await (() => { const l = cat.byCode && cat.byCode[String((b.input || {}).listing || '').replace(/[[\]\s]/g, '').toUpperCase()]; return require('./weather').lookup({ place: (b.input || {}).place, spot: l ? { lat: l.lat, lng: l.lng, name: l.propertyName } : null }); })()
             : b.name === 'outages' ? await require('./outages').status({ area: (b.input && b.input.area) || '', forGuests: true })
               : { error: 'Unknown tool' };
       } catch (e) { out = { error: e.message }; }
