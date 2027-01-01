@@ -175,4 +175,4 @@ async function lookup({ place = '', spot = null } = {}) {
   };
 }
 
-module.exports = { TOOL, lookup, summarise, warningsFor, words };
+module.exports = { TOOL, lookup, summarise, warningsFor, words, provinceAt };

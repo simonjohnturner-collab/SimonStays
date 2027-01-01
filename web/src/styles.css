@@ -2072,3 +2072,30 @@ td.cell.psel { background: #e3f3e8; box-shadow: inset 0 0 0 2px var(--green); }
 .sale-prices .assign-row input { max-width: 160px; }
 .sale-prices .sp-tag { font-size: 12px; color: #6b7280; margin-left: 6px; white-space: nowrap; }
 .sale-prices .sp-tag.live { color: #1a7a3a; font-weight: 600; }
+
+/* ---- Buzzy, the setup guide (SetupBuzzy.jsx) ---- */
+.bz-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; max-width: 1100px; margin: 0 auto; padding: 16px; }
+.bz-chat { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 16px; height: calc(100vh - 190px); min-height: 420px; overflow: hidden; }
+.bz-chat .ha-thread { flex: 1; }
+.bz-saved { margin: 4px 0 8px 46px; padding: 6px 10px; background: #effaf2; border: 1px solid #cfe9d7; border-radius: 10px; color: #1f5f3a; }
+.bz-saved .linklike { margin-left: 6px; font-weight: 700; }
+.bz-steps { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; align-self: start; position: sticky; top: 12px; }
+.bz-steps h3 { margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.bz-list { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 4px; }
+.bz-list li { display: flex; gap: 8px; align-items: baseline; font-size: 14px; }
+.bz-list li.done { color: var(--muted); }
+.bz-list li.done .linklike { text-decoration: line-through; color: var(--muted); }
+.bz-list li > span { width: 14px; color: var(--green); font-weight: 700; }
+@media (max-width: 820px) {
+  .bz-wrap { grid-template-columns: 1fr; padding: 10px; }
+  .bz-chat { height: calc(100vh - 170px); }
+  .bz-steps { position: static; }
+}
+.onb-buzzy { display: flex; gap: 12px; align-items: center; margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; background: #fff8d6; border: 1px solid #f3dd7a; }
+.onb-buzzy .ha-face { width: 42px; height: 42px; flex: none; }
+.onb-buzzy p { margin: 0; flex: 1; font-size: 14px; }
+.ls-card { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fbfdfc; }
+.ls-card ul { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.ls-card li { font-size: 14px; }
+.ls-card .ls-auto { font-size: 12px; font-weight: 700; color: var(--green); margin-left: 6px; }
+.ls-card .ls-fwd { font-size: 12px; font-weight: 700; color: #8a5a00; margin-left: 6px; }

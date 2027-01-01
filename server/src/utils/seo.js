@@ -57,7 +57,7 @@ function robots() {
 async function sitemap() {
   const rows = await stays();
   const town = await prisma.property.findMany({ where: { kind: 'township', tsHidden: false }, select: { id: true } });
-  const urls = ['/', ...areasOf(rows).map((a) => `/areas/${a.slug}`), ...rows.map((r) => r.path), ...(town.length ? ['/township'] : []), ...town.map((t) => `/township/${encodeURIComponent(t.id)}`), '/host', '/host/guide', '/terms', '/privacy'];
+  const urls = ['/', ...areasOf(rows).map((a) => `/areas/${a.slug}`), ...rows.map((r) => r.path), ...(town.length ? ['/township'] : []), ...town.map((t) => `/township/${encodeURIComponent(t.id)}`), '/concierge', '/host', '/host/guide', '/terms', '/privacy'];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(SITE() + u)}</loc></url>`).join('\n')}\n</urlset>\n`;
 }
 

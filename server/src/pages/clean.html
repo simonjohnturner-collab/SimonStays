@@ -992,10 +992,11 @@ body.vw-on{padding-bottom:300px}
     var wrap = el('div');
     list.forEach(function (o) {
       var b = el('div', 'outage ' + (o.kind === 'water' ? 'water' : 'power'));
-      b.appendChild(el('h3', null, o.kind === 'water' ? '💧 Water outage reported here' : '⚡ Power outage reported here'));
+      b.appendChild(el('h3', null, o.kind === 'water' ? '💧 Water outage reported here' : o.kind === 'wifi' ? '📶 Wi-Fi problem reported here' : '⚡ Power outage reported here'));
       b.appendChild(el('p', null, o.text || o.what));
       b.appendChild(el('p', null, o.kind === 'water'
         ? 'Water may be off or low while you clean. Keep all taps closed when you leave, so nothing floods when the water comes back.'
+        : o.kind === 'wifi' ? 'The Wi-Fi may not work. You don\'t need to restart the router unless SimonStays asks you to.'
         : 'Lights, plugs, the kettle and the washing machine may not work. Switch appliances off at the wall so nothing is damaged when the power comes back.'));
       b.appendChild(el('span', 'im', 'From ' + o.source + (o.until ? ' · expected until ' + new Date(o.until + 'T12:00:00Z').toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '')));
       wrap.appendChild(b);

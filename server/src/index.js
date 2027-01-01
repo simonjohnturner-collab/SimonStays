@@ -59,6 +59,7 @@ app.use('/public/guestbook', require('./routes/guestbook'));
 // Ask Todd (AI guest Q&A on the shopfront) — public, rate-limited.
 app.use('/public/ask', require('./routes/ask'));
 app.use('/referral', require('./routes/referral'));
+app.use(require('./routes/notice')); // forwarded notices: the host's OK before guests are told
 app.use(require('./routes/fix')); // repair jobs: /fix/:token (host) and /team/fix/:token (contractor)
 // Township Stays: listings, contact clicks, host payments' Paygate return.
 app.use('/public/township', require('./routes/township').pub);
@@ -168,6 +169,15 @@ app.get(['/host', '/why-host', '/become-a-host'], (req, res) => {
   res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'");
   res.setHeader('Cache-Control', 'no-cache, must-revalidate');
   res.type('html').send(hostPitchHtml);
+});
+// "The AI concierge for hosts": the page that leads with Jeeves and the AI team, for
+// Google and for host marketing (linked from the guest site footer and the host page).
+const conciergeHtml = fs.readFileSync(path.join(__dirname, 'pages/concierge.html'), 'utf8');
+app.get(['/concierge', '/ai-concierge', '/smart-concierge'], (req, res) => {
+  if (req.path !== '/concierge') return res.redirect(301, '/concierge');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'");
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  res.type('html').send(conciergeHtml);
 });
 // A custom invoice from a conversation: guests open it from the message or email and pay.
 const offerInvoiceHtml = fs.readFileSync(path.join(__dirname, 'pages/invoice.html'), 'utf8');
@@ -283,6 +293,7 @@ app.use('/groups', require('./routes/groups'));
 app.use('/bubbles', require('./routes/bubbles')); // pricing bubbles (host)
 app.use('/statements', require('./routes/statements')); // statements of account (deposit less repairs)
 app.use('/onboarding', require('./routes/onboarding')); // a new host's Getting started checklist
+app.use(require('./routes/setupAgent')); // Buzzy, the setup guide, and the local sources a host approves
 app.use('/traffic', require('./routes/hostTraffic')); // a host's own listing traffic
 app.use('/properties', require('./routes/properties'));
 app.use('/units', require('./routes/units'));
@@ -408,6 +419,14 @@ if (require.main === module) {
   };
   setTimeout(espCheck, 180 * 1000);
   cron.schedule('40 6-21 * * *', espCheck, { timezone: 'Africa/Johannesburg' });
+  // Notices forwarded to notices@simonstays.co.za (Zoho Inbox/Notices): estate, building,
+  // utility and Wi-Fi emails, hourly 06:50-22:50 (utils/mailNotices.js).
+  const noticeCheck = async () => {
+    try { const r = await require('./utils/mailNotices').run(); if (!r.skipped || r.skipped === 'no_folder') console.log('[notices]', JSON.stringify(r)); }
+    catch (e) { console.error('[notices] check failed', e.message); }
+  };
+  setTimeout(noticeCheck, 240 * 1000);
+  cron.schedule('50 6-22 * * *', noticeCheck, { timezone: 'Africa/Johannesburg' });
 
   // Dario's daily briefing to the founder, by email at 07:00 SAST. Every 10 minutes
   // until noon, so a restart or a failed send only delays it; sent once a day.

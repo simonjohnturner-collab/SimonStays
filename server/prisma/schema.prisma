@@ -20,6 +20,10 @@ model Host {
   cleaners            Json              @default("[]") // list of cleaner names for dropdowns
   referralCode        String?           @unique // their link for referring a new host: /host?ref=CODE
   referredBy          String? // who told them about SimonStays, typed at sign-up (for the R1 000 host reward)
+  // Extra addresses this host forwards notices from (comma list), for utils/mailNotices.
+  noticeEmails        String?
+  // Buzzy, the setup guide: when the host finished (or skipped) guided setup.
+  setupDoneAt         DateTime?
   // Payout details — where SimonStays pays this host out for the bookings it collects.
   payoutMethod        String? // e.g. "Bank transfer (EFT)"
   payoutBankName      String?
@@ -456,6 +460,9 @@ model Property {
   checkOutTime       String? // e.g. "10:00"
   backupPower        String? // e.g. "Yes — inverter runs lights & wifi"
   backupWater        String? // e.g. "Yes — 2500L tank"
+  // Where the AI team gets local news for this property (utils/localSources): the
+  // proposal the host approved, with when. { weather, power, water, events, food, approvedAt }
+  localSources       Json?
   parkingBays        Int? // number of bays
   parkingNotes       String? // where they are
   cancellationPolicy String? // shown on the shopfront; falls back to the standard policy
@@ -1442,4 +1449,30 @@ model SaleEnquiry {
   createdAt      DateTime @default(now())
 
   @@index([unitId])
+}
+
+// An email forwarded to notices@simonstays.co.za (Zoho folder Inbox/Notices): an
+// estate, building, utility or Wi-Fi notice. Claude reads it (utils/mailNotices.js),
+// matches it to properties, leaves notes for Jeeves, and tells in-stay guests:
+// outages straight away, anything else once the host approves (/notice/:token).
+model MailNotice {
+  id         String    @id @default(uuid())
+  hostId     String
+  messageId  String    @unique
+  fromAddr   String?
+  subject    String?
+  receivedAt DateTime?
+  trusted    Boolean   @default(false) // sent by the host's own address
+  items      Json      @default("[]") // what Claude read: [{ kind, title, propertyIds, start, end, forGuests, tellGuests, ... }]
+  // ignored (nothing relevant) | noted (notes only) | pending (guest message waiting for the host) | sending | sent | declined | failed (couldn't be read)
+  status     String    @default("noted")
+  noteIds    Json      @default("[]")
+  guestText  String? // the message waiting for approval
+  bookingIds Json      @default("[]") // the stays it goes to
+  token      String?   @unique // the host's approval link
+  sentCount  Int       @default(0)
+  decidedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([hostId, createdAt])
 }

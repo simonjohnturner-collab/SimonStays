@@ -110,6 +110,47 @@ function MapPicker({ lat, lng, onPick, address, onAddress }) {
   );
 }
 
+// Where Jeeves gets local news for this property (weather, outages, notices, events,
+// restaurants), worked out from the pin. The host checks it and approves it.
+function LocalSources({ propertyId, hasPin }) {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState('');
+  const [emails, setEmails] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!hasPin) { setD(null); return; }
+    let live = true;
+    setErr('');
+    api.localSources(propertyId).then((r) => { if (live) { setD(r); setEmails((r.forwardFrom || []).slice(1).join(', ')); } }).catch((e) => live && setErr(e.message));
+    return () => { live = false; };
+  }, [propertyId, hasPin]);
+  if (!hasPin) return <div className="ls-card small muted">📍 Drop the pin (and save the location) and we’ll work out where Jeeves gets your local weather, outages, events and restaurants.</div>;
+  if (err) return <div className="ls-card small msg-warn">Couldn’t load your local sources: {err}</div>;
+  if (!d) return <div className="ls-card small muted">Working out your local sources…</div>;
+  const approve = async () => {
+    setBusy(true);
+    try { const r = await api.approveLocalSources(propertyId, emails); setD(r); } catch (e) { setErr((e.data && e.data.message) || e.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="ls-card">
+      <b>Local sources for Jeeves</b> {d.approvedAt ? <span className="ls-auto">✓ Approved {new Date(d.approvedAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' })}</span> : <span className="ls-fwd">Please check and approve</span>}
+      <div className="muted small">From your pin: {d.where || 'your map pin'}{d.municipality ? ` · ${d.municipality}` : ''}</div>
+      <ul>
+        {d.sources.map((s) => (
+          <li key={s.key}>{s.icon} <b>{s.label}</b>{s.auto ? <span className="ls-auto">automatic</span> : <span className="ls-fwd">you forward</span>}<div className="small">{s.source}</div></li>
+        ))}
+      </ul>
+      <label className="small">Other addresses you’ll forward notices from (your login email already counts)
+        <input value={emails} placeholder="e.g. me@work.co.za, estate manager’s address" onChange={(e) => setEmails(e.target.value)} />
+      </label>
+      <div style={{ marginTop: 8 }}>
+        <button disabled={busy} onClick={approve}>{busy ? 'Saving…' : d.approvedAt ? 'Save again' : '✓ Looks right, approve'}</button>
+        <span className="muted small" style={{ marginLeft: 8 }}>Something wrong? Move the pin, or tell Becca.</span>
+      </div>
+    </div>
+  );
+}
+
 // Downscale a picked image in the browser to a sensible max dimension and
 // re-encode as JPEG, so we never upload a 5MB phone photo. Returns a data URL.
 function fileToResizedDataUrl(file, maxDim = 1600, quality = 0.82) {
@@ -581,6 +622,7 @@ The description, map pin, details, house rules, policies, photos, house document
                         : <span className="muted small">No pin dropped yet — click the map above.</span>}
                     </div>
                     <button className="ghost save" style={{ marginTop: 10 }} onClick={() => saveProp(p)}>💾 Save location</button>
+                    <LocalSources key={`${p.id}:${p.latitude}:${p.longitude}`} propertyId={p.id} hasPin={p.latitude != null && p.longitude != null && !dirty} />
                   </div>
 
                   <div className="attr-section">

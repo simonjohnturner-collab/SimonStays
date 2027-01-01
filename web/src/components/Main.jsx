@@ -10,6 +10,7 @@ import UnitPanel from './UnitPanel.jsx';
 import UnitMonthView from './UnitMonthView.jsx';
 import PhoneCalendar, { useIsPhone } from './PhoneCalendar.jsx';
 import CleanersDay from './CleanersDay.jsx';
+import SetupBuzzy from './SetupBuzzy.jsx';
 import CleanJobLive from './CleanJobLive.jsx';
 import ManageDrawer from './ManageDrawer.jsx';
 import InvoicesView from './InvoicesView.jsx';
@@ -252,7 +253,7 @@ export default function Main() {
   function signOut() { try { localStorage.removeItem('ss_guest'); } catch { /* ignore */ } logout(); navigate('/', { replace: true }); }
 
   // ---- Which screen: every screen has its own address under /hosting ----
-  const section = path === '/' ? 'today'
+  const section = path === '/' || path === '/setup' ? 'today'
     : path.startsWith('/calendar/cleaners') || path.startsWith('/reports') ? 'cleaning'
     : path.startsWith('/calendar') ? 'calendar'
     : path.startsWith('/listings') ? 'listings'
@@ -276,7 +277,9 @@ export default function Main() {
 
   let screen;
   let m;
-  if (path === '/') {
+  if (path === '/setup') {
+    screen = <SetupBuzzy />;
+  } else if (path === '/') {
     screen = <TodayView properties={properties} teachCount={teachCount} onOpenBooking={(booking, unit) => setBookingCtx({ booking, unit })} />;
   } else if ((m = match('/calendar/unit/:unitId', path))) {
     const p = properties.find((pp) => pp.units.some((u) => u.id === m.unitId));

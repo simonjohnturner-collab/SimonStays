@@ -148,7 +148,7 @@ export default function CleanersDay({ onClose, onOpenUnit, onOpenJob, onOpenRepo
               )}
               {j.outages && j.outages.length > 0 && j.outages.map((o, k) => (
                 <div key={k} className={`cd-outage small ${o.kind === 'water' ? 'water' : 'power'}`}>
-                  <b>{o.kind === 'water' ? '💧 Water outage' : '⚡ Power outage'}</b> {o.text || o.what}
+                  <b>{o.kind === 'water' ? '💧 Water outage' : o.kind === 'wifi' ? '📶 Wi-Fi problem' : '⚡ Power outage'}</b> {o.text || o.what}
                   <span className="muted"> · {o.source}{o.until ? `, until ${new Date(o.until + 'T12:00:00Z').toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : ''} · {j.cleaner || 'The cleaner'} sees this on the report</span>
                 </div>
               ))}

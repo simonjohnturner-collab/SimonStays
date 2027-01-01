@@ -32,7 +32,7 @@ function hostWelcomeEmail(host = {}) {
     'You can be live in an afternoon. Here’s the order to do it in:',
     ...STEPS.map(([t, d], i) => `${i + 1}. ${t}: ${d}`),
     '',
-    'When you sign in, the Getting started checklist on your Today screen ticks off each step as you go.',
+    'When you sign in, the Getting started checklist on your Today screen ticks off each step as you go. Or tap "Set it up with Buzzy": our AI setup guide asks you one thing at a time and fills it all in for you.',
     '',
     'New: smart pricing. Add your units to a pricing bubble (Menu → Pricing bubbles) and your SimonStays prices rise when your area is busy and drop when it’s quiet, by rules you set.',
     '',
@@ -59,7 +59,7 @@ function hostWelcomeEmail(host = {}) {
   <div style="background:#fff;border-radius:14px;padding:28px 26px;border:1px solid #e3e6ea">
     <h1 style="margin:0 0 12px;font-size:24px;line-height:1.25">Welcome, ${esc(first)}. Let’s get your place live.</h1>
     <p style="margin:0 0 14px;line-height:1.6">I’m Simon. I’ve been hosting apartments and houses for <b>more than 20 years</b>, and I built SimonStays to run my own places. Now it’s yours too.</p>
-    <p style="margin:0 0 18px;line-height:1.6">You can be live in an afternoon. Here’s the order to do it in. When you sign in, the <b>Getting started</b> checklist on your Today screen ticks off each step as you go.</p>
+    <p style="margin:0 0 18px;line-height:1.6">You can be live in an afternoon. Here’s the order to do it in. When you sign in, the <b>Getting started</b> checklist on your Today screen ticks off each step as you go. Rather just answer questions? Tap <b>Set it up with Buzzy</b>: our AI setup guide asks you one thing at a time and fills it all in for you.</p>
     <table role="presentation" style="width:100%;border-collapse:collapse;margin-bottom:20px">
       ${STEPS.map(([t, d], i) => `<tr><td style="vertical-align:top;padding:7px 12px 7px 0;width:30px"><div style="width:26px;height:26px;border-radius:50%;background:#1a7a3a;color:#fff;font-weight:800;font-size:13px;text-align:center;line-height:26px">${i + 1}</div></td><td style="padding:7px 0;line-height:1.5"><b>${esc(t)}</b><br><span style="color:#5b6670;font-size:14px">${esc(d)}</span></td></tr>`).join('')}
     </table>
