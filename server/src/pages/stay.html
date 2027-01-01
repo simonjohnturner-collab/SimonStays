@@ -1315,6 +1315,22 @@
     if(window.ssTrack) ssTrack('simon_open',{unitId:r.unitId,propertyId:r.propertyId,label:r.title});
     openUnit({ propertyId:r.propertyId, unitId:r.unitId });
   }
+  // What the agent is doing while the guest waits, from what they asked.
+  function simonWaitLine(q, who, fallback){
+    var t=String(q||'').toLowerCase();
+    var L=[
+      [/weather|rain|storm|forecast|temperat|\bhot\b|\bcold\b|\bwind|hail|sunny|umbrella|degrees/, 'is checking the forecast…'],
+      [/outage|load.?shed|power|electric|eskom|\bwater\b|no lights|generator|inverter/, 'is checking for outages…'],
+      [/restaurant|\beat\b|eating|dinner|lunch|breakfast|brunch|food|caf[eé]|coffee|\bbar\b|drinks|pizza|sushi|steak|braai|takeaway|deliver/, 'is finding good places to eat…'],
+      [/event|what.?s on|concert|\bshow|match|festival|comedy|theat|\bgig|live music|rugby|cricket|soccer|football|market|tickets/, 'is looking up what’s on nearby…'],
+      [/pharmac|doctor|hospital|clinic|\bshops?\b|shopping|\bmall|\bgym|supermarket|grocer|\batm\b|\bbank\b|petrol|things to do|activit|attraction|to visit/, 'is searching nearby…'],
+      [/how far|distance|\bkm\b|how long.*(drive|take)|\bdrive\b|airport|gautrain|close to|near to/, 'is working out the distance…'],
+      [/discount|cheaper|\bprice|cost|how much|rate\b|budget/, 'is checking prices…'],
+      [/available|availability|free on|dates|\bbook|\d\s*nights?|a night|per night|weekend|bed(room)?\b|\d-bed|stay from|january|february|march|april|may|june|july|august|september|october|november|december/, 'is checking the calendars…'],
+    ];
+    for(var i=0;i<L.length;i++) if(L[i][0].test(t)) return who+' '+L[i][1];
+    return who+' '+fallback;
+  }
   function simonWebCard(w){
     var site=/^https?:\/\//i.test(w.website||'')?w.website:'';
     var review=/^https?:\/\/(www\.)?eatout\.co\.za\//i.test(w.review||'')?w.review:'';
@@ -1344,7 +1360,7 @@
           ((m.recs&&m.recs.length)?'<div class="sm-cards" data-m="'+mi+'">'+m.recs.map(simonCard).join('')+'</div>':'')+
           ((m.sales&&m.sales.length)?'<div class="sm-cards sm-sale" data-m="'+mi+'">'+m.sales.map(simonSaleCard).join('')+'</div>':'')+
           ((m.web&&m.web.length)?'<div class="sm-web"><div class="sm-web-k">'+(C?'📍 Suggestions nearby':'🌐 Found on the web · not SimonStays listings')+'</div>'+m.web.map(simonWebCard).join('')+'</div>':'');
-      }).join('')+(SIMON.busy?'<div class="sb-row">'+FACE+'<div class="sb si wait"><span class="dots"><span></span><span></span><span></span></span> '+(C?'Jeeves is seeing to it…':S?'Todd is looking into it…':'Todd is checking the calendars…')+'</div></div>':'');
+      }).join('')+(SIMON.busy?'<div class="sb-row">'+FACE+'<div class="sb si wait"><span class="dots"><span></span><span></span><span></span></span> '+simonWaitLine(SIMON.asking, C?'Jeeves':'Todd', C?'is seeing to it…':S?'is looking into it…':'is looking into it…')+'</div></div>':'');
       var keep=root.querySelector('#'+root.id+'Txt'), typed=keep?keep.value:'';
       root.innerHTML=(opts.focus?'':'<div class="simon-head"><span class="simon-av">'+FACE+'</span><div><b>'+NAME+'</b><span>'+(C?'Your AI concierge &amp; butler · '+esc(C.name):S?'AI head of sales · property for sale and the market':'AI head of sales · checks live availability and prices')+'</span></div>'+(t.length?'<button type="button" class="simon-reset">Start over</button>':'')+'</div>')+
         '<div class="simon-thread">'+bubbles+'</div>'+
@@ -1396,7 +1412,7 @@
         +((m.web&&m.web.length)?('\n(Found on the web: '+m.web.map(function(w,i){ return (i+1)+'. '+[w.name,w.area,w.website,w.email&&('email '+w.email),w.phone&&('phone '+w.phone),w.price].filter(Boolean).join(' | '); }).join('; ')+')'):'') }; });
       t.push({ role:'user', text:text }); simonSave(t,K);
       var x=root.querySelector('textarea'); if(x) x.value='';
-      SIMON.busy=true; simonRedrawAll();
+      SIMON.asking=text; SIMON.busy=true; simonRedrawAll();
       if(window.ssTrack) ssTrack('agent_chat',{label:NAME}); // who they talked to, never what they said
       var reply=null, err=null;
       try{
