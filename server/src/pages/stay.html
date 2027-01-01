@@ -685,7 +685,8 @@
   <nav class="sect-switch" aria-label="Choose a section">
     <a href="/" id="sectStays" class="on">SimonStays</a>
     <a href="/sells" id="sectSells">SimonSells</a>
-    <a href="/township" id="sectTownship">Township Stays</a>
+    <!-- Township Stays is hidden from the shopfront for now; /township still works by direct link. -->
+    <a href="/township" id="sectTownship" hidden>Township Stays</a>
   </nav>
   <section id="township" aria-labelledby="tsTitle">
     <div class="ts-banner">
@@ -1315,9 +1316,10 @@
   }
   function simonWebCard(w){
     var site=/^https?:\/\//i.test(w.website||'')?w.website:'';
+    var review=/^https?:\/\/(www\.)?eatout\.co\.za\//i.test(w.review||'')?w.review:'';
     var meta=[w.area,w.price].filter(Boolean).join(' · ');
-    return '<div class="sm-wc"><b>'+esc(w.name)+'</b>'+(meta?'<div class="sm-meta">'+esc(meta)+'</div>':'')+(w.why?'<div class="sm-hl">'+esc(w.why)+'</div>':'')+
-      (site?'<a href="'+esc(site)+'" target="_blank" rel="noopener noreferrer nofollow">Visit their website ↗</a>':'')+(w.phone?'<span class="sm-ph2">📞 '+esc(w.phone)+'</span>':'')+'</div>';
+    return '<div class="sm-wc"><b>'+esc(w.name)+'</b>'+(meta?'<div class="sm-meta">'+esc(meta)+'</div>':'')+(w.rating?'<div class="sm-meta">⭐ '+esc(w.rating)+'</div>':'')+(w.why?'<div class="sm-hl">'+esc(w.why)+'</div>':'')+
+      (site?'<a href="'+esc(site)+'" target="_blank" rel="noopener noreferrer nofollow">Visit their website ↗</a>':'')+(review?'<a href="'+esc(review)+'" target="_blank" rel="noopener noreferrer nofollow">Read the Eat Out review ↗</a>':'')+(w.phone?'<span class="sm-ph2">📞 '+esc(w.phone)+'</span>':'')+'</div>';
   }
   // Mount the chat in root. opts.focus = { unitId, name } when opened from a stay.
   function simonChat(root, opts){

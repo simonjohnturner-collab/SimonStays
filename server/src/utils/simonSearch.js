@@ -312,6 +312,11 @@ const TOOLS = [
   require('./outages').TOOL,
   require('./weather').TOOL,
   {
+    name: 'places_near_listing', strict: true,
+    description: 'Restaurants, cafés, bars, shops and things to do near a listing, from the web: up to 4 places with why they fit and, for restaurants, the rating (Eat Out first, then Google and TripAdvisor) and the Eat Out review link. Use it when a guest asks what\'s nearby or where to eat around a listing.',
+    input_schema: { type: 'object', additionalProperties: false, properties: { listing: { type: 'string', description: 'The listing code' }, request: { type: 'string', description: 'What to look for, e.g. "good restaurants for a special dinner"' } }, required: ['listing', 'request'] },
+  },
+  {
     name: 'check_availability',
     description: 'Which listings are free for exact dates, with the real total price for the stay (rent only, before the refundable breakage deposit). Leave listings empty to check every listing. Always use this before saying a stay is free or quoting a price for dates.',
     strict: true,
@@ -457,6 +462,9 @@ Discounts:
 - When they name an amount, say you'll check with the host whether it's possible and that the host will come back to them personally; if they haven't left one, ask for their email address or WhatsApp number. Fill in "discount": listing (its code), check_in and check_out (YYYY-MM-DD) and offered_total (their amount as they said it, e.g. "R2 500 total"). Set needs_host to true and host_question to a one-line summary.
 - Every field of "discount" is empty unless this reply passes an offer to the host.
 
+Restaurants and what's nearby:
+- When a guest asks where to eat or what's around a listing, use places_near_listing; never name places from memory. Lead with the best-rated, with the rating and where it's from ("4.5 on Eat Out"), and keep it short. Don't share the listing's street address; the area is enough.
+
 The weather:
 - You can give the weather at a listing or anywhere in South Africa: now, the next 24 hours and up to 9 days ahead (temperature, wind, rain, thunderstorms), plus SA Weather Service warnings for severe storms, hail or floods. Always use the weather tool; never guess. Give the listing code for a listing, or the place. Keep to the guest's dates or plans; for dates more than 9 days away, say the forecast isn't out yet and offer the usual weather for that time of year, saying it's typical, not a forecast.
 
@@ -529,6 +537,14 @@ async function chat({ message, history = [], focusUnitId = null, lang = null, ke
           : b.name === 'find_open_dates' ? await toolFindOpenDates(cat, b.input || {})
             : b.name === 'measure_distance' ? await toolMeasureDistance(cat, b.input || {})
             : b.name === 'search_web' ? await toolSearchWeb(b.input || {}, key)
+            : b.name === 'places_near_listing' ? await (async () => {
+              const l = cat.byCode && cat.byCode[String((b.input || {}).listing || '').replace(/[[\]\s]/g, '').toUpperCase()];
+              if (!l) return { error: 'Unknown listing code.' };
+              const c = require('./concierge');
+              const where = await c.placeText({ id: l.propertyId, name: l.propertyName, address: l.address, latitude: l.lat, longitude: l.lng });
+              const r = await c.findNearby(`${l.propertyName}, ${where}`, { request: (b.input || {}).request });
+              return { ...r, how_to_use: 'Mention up to 3 in "message", each with its rating and source and what it is known for; say they can read the full review on Eat Out (eatout.co.za). Never invent places or ratings.' };
+            })()
             : b.name === 'weather' ? await (() => { const l = cat.byCode && cat.byCode[String((b.input || {}).listing || '').replace(/[[\]\s]/g, '').toUpperCase()]; return require('./weather').lookup({ place: (b.input || {}).place, spot: l ? { lat: l.lat, lng: l.lng, name: l.propertyName } : null }); })()
             : b.name === 'outages' ? await require('./outages').status({ area: (b.input && b.input.area) || '', forGuests: true })
               : { error: 'Unknown tool' };
