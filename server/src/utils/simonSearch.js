@@ -311,6 +311,7 @@ async function toolMeasureDistance(cat, input) {
 const TOOLS = [
   require('./outages').TOOL,
   require('./weather').TOOL,
+  require('./events').TOOL,
   {
     name: 'places_near_listing', strict: true,
     description: 'Restaurants, cafés, bars, shops and things to do near a listing, from the web: up to 4 places with why they fit and, for restaurants, the rating (Eat Out first, then Google and TripAdvisor) and the Eat Out review link. Use it when a guest asks what\'s nearby or where to eat around a listing.',
@@ -462,6 +463,9 @@ Discounts:
 - When they name an amount, say you'll check with the host whether it's possible and that the host will come back to them personally; if they haven't left one, ask for their email address or WhatsApp number. Fill in "discount": listing (its code), check_in and check_out (YYYY-MM-DD) and offered_total (their amount as they said it, e.g. "R2 500 total"). Set needs_host to true and host_question to a one-line summary.
 - Every field of "discount" is empty unless this reply passes an offer to the host.
 
+Events:
+- When a guest asks what's on or what to do during their dates, use the events tool with the listing code (or a place) and their dates; it only returns events within 50 km. If they haven't picked a listing, use the area they're looking at. Mentioning a great event during their dates is a good reason to book: say so lightly, never pushily.
+
 Restaurants and what's nearby:
 - When a guest asks where to eat or what's around a listing, use places_near_listing; never name places from memory. Lead with the best-rated, with the rating and where it's from ("4.5 on Eat Out"), and keep it short. Don't share the listing's street address; the area is enough.
 
@@ -537,6 +541,14 @@ async function chat({ message, history = [], focusUnitId = null, lang = null, ke
           : b.name === 'find_open_dates' ? await toolFindOpenDates(cat, b.input || {})
             : b.name === 'measure_distance' ? await toolMeasureDistance(cat, b.input || {})
             : b.name === 'search_web' ? await toolSearchWeb(b.input || {}, key)
+            : b.name === 'events' ? await (async () => {
+              const i = b.input || {};
+              const l = cat.byCode && cat.byCode[String(i.listing || '').replace(/[[\]\s]/g, '').toUpperCase()];
+              const spot = l && Number.isFinite(l.lat) ? { lat: l.lat, lng: l.lng, where: `${l.propertyName}, ${await require('./concierge').placeText({ id: l.propertyId, name: l.propertyName, address: l.address, latitude: l.lat, longitude: l.lng })}` } : null;
+              if (!spot && !String(i.place || '').trim()) return { error: 'Say which listing (its code) or which town to search around.' };
+              const r = await require('./events').lookup({ place: i.place, spot, from: i.from, to: i.to, interests: i.interests });
+              return { ...r, note_for_todd: 'Mention up to 4 in "message" with day, time, venue and distance, and that tickets and details are on the event\'s page (name the ticket site). Never invent events.' };
+            })()
             : b.name === 'places_near_listing' ? await (async () => {
               const l = cat.byCode && cat.byCode[String((b.input || {}).listing || '').replace(/[[\]\s]/g, '').toUpperCase()];
               if (!l) return { error: 'Unknown listing code.' };

@@ -8,7 +8,7 @@ const HONEST = 'You are an AI and you say so plainly if anyone asks; never claim
 
 // Jeeves introduces himself in the emails a guest gets once they've booked.
 const jeevesIntro = () => ({
-  text: 'P.S. Allow me to introduce myself: I’m Jeeves, your AI concierge. I never sleep, I never sit, and I have never once dropped a tray. Until you check out, ask me where to eat, what to do, what the weather will do (rain, wind, storms, up to 9 days ahead), or for anything you need in the apartment, under My trips:',
+  text: 'P.S. Allow me to introduce myself: I’m Jeeves, your AI concierge. I never sleep, I never sit, and I have never once dropped a tray. Until you check out, ask me for restaurant recommendations, things to do and events nearby, what the weather will do (rain, wind, storms, up to 9 days ahead), or for anything you need in the apartment, under My trips:',
   link: `${SITE()}/trips`,
 });
 

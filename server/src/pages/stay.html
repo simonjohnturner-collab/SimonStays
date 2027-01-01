@@ -1250,7 +1250,7 @@
   // Once booked, Todd hands over to Jeeves. later: he's only on duty once the payment is in.
   function jeevesHi(later){
     if(!SIMON.on) return '';
-    return agentHi('jeeves','Todd has done his part, so allow me to introduce myself. I’m Jeeves, and I look after you from now until check-out, day and night: places to eat, things to do, the weather forecast for your plans, an extra towel, or anything that isn’t working. '+(later?'As soon as your payment is confirmed, you’ll find me under <b>My trips</b>.':'You’ll find me under <b>My trips</b>.'), GUEST?'Say hello to Jeeves':'Create an account to chat to Jeeves','jvHi');
+    return agentHi('jeeves','Todd has done his part, so allow me to introduce myself. I’m Jeeves, and I look after you from now until check-out, day and night: restaurant recommendations, things to do and events nearby, the weather forecast for your plans, an extra towel, or anything that isn’t working. '+(later?'As soon as your payment is confirmed, you’ll find me under <b>My trips</b>.':'You’ll find me under <b>My trips</b>.'), GUEST?'Say hello to Jeeves':'Create an account to chat to Jeeves','jvHi');
   }
   function wireJeeves(root, email){
     var b=root.querySelector('#jvHi'); if(!b) return;
@@ -1319,20 +1319,20 @@
     var review=/^https?:\/\/(www\.)?eatout\.co\.za\//i.test(w.review||'')?w.review:'';
     var meta=[w.area,w.price].filter(Boolean).join(' · ');
     return '<div class="sm-wc"><b>'+esc(w.name)+'</b>'+(meta?'<div class="sm-meta">'+esc(meta)+'</div>':'')+(w.rating?'<div class="sm-meta">⭐ '+esc(w.rating)+'</div>':'')+(w.why?'<div class="sm-hl">'+esc(w.why)+'</div>':'')+
-      (site?'<a href="'+esc(site)+'" target="_blank" rel="noopener noreferrer nofollow">Visit their website ↗</a>':'')+(review?'<a href="'+esc(review)+'" target="_blank" rel="noopener noreferrer nofollow">Read the Eat Out review ↗</a>':'')+(w.phone?'<span class="sm-ph2">📞 '+esc(w.phone)+'</span>':'')+'</div>';
+      (site?'<a href="'+esc(site)+'" target="_blank" rel="noopener noreferrer nofollow">'+(/·/.test(w.kind||'')?'Details & tickets ↗':'Visit their website ↗')+'</a>':'')+(review?'<a href="'+esc(review)+'" target="_blank" rel="noopener noreferrer nofollow">Read the Eat Out review ↗</a>':'')+(w.phone?'<span class="sm-ph2">📞 '+esc(w.phone)+'</span>':'')+'</div>';
   }
   // Mount the chat in root. opts.focus = { unitId, name } when opened from a stay.
   function simonChat(root, opts){
     opts=opts||{};
     var K=opts.key||SIMON.key, C=opts.concierge||null, S=!!opts.sales, WHO=C?'jeeves':'todd', NAME=AGENTS[WHO].name;
-    var CHIPS=S?[]:C?['Where can we eat tonight?','What’s the weather this week?','What is there to do nearby?','How far is the nearest pharmacy?','I need a ride']:opts.focus?['Is there backup power?','Is it safe at night?','What’s nearby?','Is there parking?']
+    var CHIPS=S?[]:C?['Where can we eat tonight?','What’s on while we’re here?','What’s the weather this week?','How far is the nearest pharmacy?','I need a ride']:opts.focus?['Is there backup power?','Is it safe at night?','What’s nearby?','Is there parking?']
       :[];
     var rec=null, listening=false, base='';
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     function draw(){
       var t=simonLoad(K);
-      var intro=S?'Hi, I’m Todd 👋 SimonStays’ AI head of sales. Every apartment here is already set up as a short stay, so you can see what it should rent for before you buy, and we can run it for you from day one: guests, cleaning, pricing and repairs, with you collecting the income.\n\nAre you buying to invest, buying to live in, or selling? Tell me your budget and the area you like, and I’ll show you what fits and how the market there is doing.':C?('Good day'+(C.guest?', '+C.guest:'')+'. I’m Jeeves, your AI butler for '+C.name+'. '+agentLine('jeeves')+'\n\nPlaces to eat, things to do, the weather for your plans (rain, wind, storms, up to 9 days ahead), or something you need in the apartment: just say the word. Anything I can’t arrange myself goes straight to your host. What may I do for you?'):opts.focus?('Hi, I’m Todd, SimonStays’ AI head of sales. '+agentLine('todd')+'\n\nWhat would you like to know about '+opts.focus.name+'? I can also check what else is free for your dates.')
-        :'Hi, I’m Todd 👋 SimonStays’ AI head of sales. '+agentLine('todd')+'\n\nSo, what are we after? Give me dates, how many people, your budget and any must-haves, like backup power or a ground floor. I can also tell you the weather forecast for your dates. Type it, or tap the microphone and just say it.';
+      var intro=S?'Hi, I’m Todd 👋 SimonStays’ AI head of sales. Every apartment here is already set up as a short stay, so you can see what it should rent for before you buy, and we can run it for you from day one: guests, cleaning, pricing and repairs, with you collecting the income.\n\nAre you buying to invest, buying to live in, or selling? Tell me your budget and the area you like, and I’ll show you what fits and how the market there is doing.':C?('Good day'+(C.guest?', '+C.guest:'')+'. I’m Jeeves, your AI butler for '+C.name+'. '+agentLine('jeeves')+'\n\nRestaurant recommendations (with Eat Out ratings), things to do and events coming up nearby (concerts, sport, theatre, comedy, food and wine festivals), the weather for your plans, or something you need in the apartment: just say the word. Anything I can’t arrange myself goes straight to your host. What may I do for you?'):opts.focus?('Hi, I’m Todd, SimonStays’ AI head of sales. '+agentLine('todd')+'\n\nWhat would you like to know about '+opts.focus.name+'? I can also check what else is free for your dates.')
+        :'Hi, I’m Todd 👋 SimonStays’ AI head of sales. '+agentLine('todd')+'\n\nSo, what are we after? Give me dates, how many people, your budget and any must-haves, like backup power or a ground floor. I can also recommend restaurants, tell you what’s on nearby (concerts, sport, shows, festivals) and give you the weather forecast for your dates. Type it, or tap the microphone and just say it.';
       var FACE=agentImg(WHO);
       var bubbles='<div class="sb-row">'+FACE+'<div class="sb si">'+esc(intro)+'</div></div>'+t.map(function(m,mi){
         if(m.role==='user') return '<div class="sb me">'+esc(m.text)+'</div>';
@@ -3036,7 +3036,7 @@
         (d.chargeCents&&d.payMethod==='airbnb'?'<p class="note">We’ll send you a payment request for <b>'+rand(d.chargeCents)+'</b> through Airbnb. Thank you!</p>':'')+
         (d.chargeCents&&d.payMethod==='eft'?eftBox(d):'')+
         (d.token?'<p class="note">Your SimonStays account is ready. We’ve emailed you a link to confirm your address.</p>':'')+
-        (SIMON.on?agentHi('jeeves', 'Thank you, that is most helpful. I’m at your service day and night from now until check-out: where to eat, what to do, the weather for your plans, or something you need in the apartment. You can come back to me any time at <b>simonstays.co.za/jeeves</b>.','Chat to Jeeves now','gbJeeves'):'')+
+        (SIMON.on?agentHi('jeeves', 'Thank you, that is most helpful. I’m at your service day and night from now until check-out: restaurant recommendations, things to do and events nearby, the weather for your plans, or something you need in the apartment. You can come back to me any time at <b>simonstays.co.za/jeeves</b>.','Chat to Jeeves now','gbJeeves'):'')+
         (d.verified?'<button class="cta-btn" id="gbTrips">See my trip</button>':'<p class="note">Your host will add this stay to <b>My trips</b> shortly. That’s where your arrival details will be.</p>')+
         '<button class="cta-btn gb-close" id="gbClose">Close</button>'+
         '</div>';

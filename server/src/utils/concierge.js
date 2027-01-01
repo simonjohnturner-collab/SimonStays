@@ -186,6 +186,7 @@ async function toolRecordDeparture(trip, input) {
 
 const TOOLS = [
   require('./weather').TOOL,
+  require('./events').TOOL,
   {
     name: 'early_late_check', strict: true,
     description: 'Whether this guest can have early check-in or a late checkout, from the calendar: is another guest leaving that day (early) or arriving (late), their time if known, the earliest check-in or latest checkout with 4 hours to clean between guests, and the fee.',
@@ -237,6 +238,7 @@ Check the dates below: the guest may not have arrived yet. Before arrival, help 
 You can help with:
 - Their stay: anything in the STAY FACTS (check-out time, parking, backup power, how things work). Never invent facts about the apartment, and never say something is on its way or arranged unless it is: you pass requests to the host, who confirms them.
 - Things to do, places to eat, shops, pharmacies, doctors and services nearby: use find_nearby, and put the places you recommend in "places" (copied from the tool result, never invented). Mention distance when it helps (measure_distance).
+- Events and things to do: for what's on (concerts, sport, theatre, comedy, food and wine festivals, markets), use the events tool; it searches the ticket sites for their stay's dates and keeps only events within 50 km, nearest first. Put the ones you suggest in "places": name, kind like "Comedy · Sat 9 Jan, 20:00", area as the venue and distance ("Montecasino, 14 km"), website as the ticket link, phone "", rating "", review "", why as a short line with the price if known. Say to check details and buy tickets on the link.
 - A good meal out: ask (or infer) what they fancy, the occasion and budget if it helps, then use find_nearby. Lead with the best-rated places, saying the rating and where it's from ("4.5 on Eat Out"), and that they can read the full review on Eat Out. Suggest booking ahead for dinner on weekends.
 - Rides: SimonStays will soon book rides with Eve, our e-hailing partner, right here. For now say that's coming soon, and suggest they use a ride app or ask the host.
 - Booking a restaurant or activity: you can't book yet; give them the place's phone number or website to book.
@@ -297,6 +299,8 @@ It is now ${now.toISOString().slice(0, 10)} ${now.toISOString().slice(11, 16)}, 
           : b.name === 'early_late_check' ? await toolEarlyLateCheck(trip, b.input || {})
           : b.name === 'offer_early_late' ? await toolOfferEarlyLate(trip, b.input || {})
           : b.name === 'record_departure_time' ? await toolRecordDeparture(trip, b.input || {})
+          : b.name === 'events' ? await require('./events').lookup({ place: (b.input || {}).place, spot: { lat, lng, where: `${p.name}, ${await placeText(p)}` },
+            from: (b.input || {}).from || isoOf(trip.checkIn), to: (b.input || {}).to || isoOf(trip.checkOut), interests: (b.input || {}).interests })
           : b.name === 'weather' ? await require('./weather').lookup({ place: (b.input || {}).place, spot: { lat, lng, name: p.name } })
           : b.name === 'measure_distance' ? await require('./simonSearch').toolMeasureDistance(cat, { destination: (b.input || {}).destination, listings: [] })
             : { error: 'Unknown tool' };
