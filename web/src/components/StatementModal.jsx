@@ -148,9 +148,25 @@ export default function StatementModal({ bookingId, onClose }) {
         </div>
       )}
 
+      {!locked && (data.missing || []).length > 0 && (
+        <div className="st-sec">
+          <div className="st-sec-h">🔎 Missing items from checkout reports</div>
+          {data.missing.map((p) => (
+            <div key={p.sourceKey} className="st-rep">
+              <div>
+                <b>{p.description}</b>
+                <div className="muted small">{fmtDay(p.date)} · enter what it costs to replace
+                  {` · ${p.photoIds.length} photo${p.photoIds.length === 1 ? '' : 's'}`}</div>
+              </div>
+              <button type="button" className="mini" disabled={usedBuys.has(p.sourceKey)} onClick={() => addPurchase(p)}>{usedBuys.has(p.sourceKey) ? 'Added ✓' : '+ Add'}</button>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="st-sec">
         <div className="st-sec-h">Less: repairs and costs</div>
-        {lines.length === 0 && <p className="muted small">No deductions yet. Add a repair or a purchase above, or a line of your own.</p>}
+        {lines.length === 0 && <p className="muted small">No deductions yet. Add a repair, purchase or missing item above, or a line of your own.</p>}
         {lines.map((l) => (
           <div key={l.id} className="st-line">
             <div className="st-line-row">

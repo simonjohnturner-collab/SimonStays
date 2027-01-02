@@ -1058,6 +1058,27 @@ router.post('/forms/:id/finalize', async (req, res, next) => {
     }
     res.json({ ok: true });
 
+    // Something missing from the unit: WhatsApp the host straight away (once per
+    // answer: a report added to later only alerts again if what's missing changed).
+    (async () => {
+      const cur = await prisma.formSubmission.findUnique({ where: { id: sub.id }, select: { answers: true, submitterName: true, unitId: true } });
+      const a = (cur && cur.answers) || {};
+      const what = typeof a.miss_what === 'string' ? a.miss_what.trim() : '';
+      if (a.miss_any !== true || !what || a._missingAlerted === what) return;
+      const unit = cur.unitId ? await prisma.unit.findUnique({ where: { id: cur.unitId }, select: { name: true, property: { select: { name: true } } } }) : null;
+      const place = unit ? [unit.property && unit.property.name, unit.name].filter(Boolean).filter((x, i, l) => l.indexOf(x) === i).join(' · ') : 'a unit';
+      await prisma.formSubmission.update({ where: { id: sub.id }, data: { answers: { ...a, _missingAlerted: what } } });
+      // The stay that just checked out (the clean's job link says which), for the deposit claim.
+      const bid = typeof a._job === 'string' && a._job.startsWith('co-') ? a._job.slice(3) : null;
+      const bk = bid ? await prisma.booking.findUnique({ where: { id: bid }, select: { guestName: true, ref: true, depositCents: true, status: true, depositStatus: true } }) : null;
+      const claim = !bk ? 'Check with the guest. To claim it from their deposit, open their booking → Deposit statement: it\'s listed there to add.'
+        : (bk.depositCents || 0) > 0
+          ? `Guest: ${bk.guestName || 'the guest'}${bk.ref ? ` (${bk.ref})` : ''}, deposit R${(bk.depositCents / 100).toFixed(0)}${require('../utils/statements').heldBySimonStays(bk) ? ' held by SimonStays' : ''}. To claim it, open the booking → Deposit statement: it's listed there to add, with a price.`
+          : `Guest: ${bk.guestName || 'the guest'}${bk.ref ? ` (${bk.ref})` : ''}. No deposit on this booking: check with the guest, or open the booking → Deposit statement to bill them.`;
+      await require('../utils/payments').alertHost({ hostId },
+        `🔎 Missing at ${place}\n${cur.submitterName || 'The cleaner'} says at the clean${a.date ? ` on ${a.date}` : ''}: ${what}\n${claim}`);
+    })().catch((e) => console.error('[clean] missing-items alert failed', sub.id, e.message));
+
     // Damages, issues or a dirty unit in the report: Simon works out who should fix
     // each and asks the host (utils/repairs). After responding.
     require('../utils/repairs').detect(sub.id).catch((e) => console.error('[repairs] detect failed', sub.id, e.message));

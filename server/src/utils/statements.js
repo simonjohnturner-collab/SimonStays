@@ -120,6 +120,38 @@ async function purchasesFor(hostId, b) {
   return list;
 }
 
+// Missing items the cleaner confirmed at the checkout clean (the "Missing items"
+// section: miss_any Yes + miss_what), from the day before checkout to 3 days after,
+// so a later guest's clean isn't offered. One line each, for the host to price,
+// with the photo of where it should be and the report's other photos as evidence.
+const MISSING_AFTER = 3;
+async function missingFor(hostId, b) {
+  if (!b.unitId) return [];
+  const out = new Date(shownCheckOut(b)).getTime();
+  const reps = await prisma.formSubmission.findMany({
+    where: { hostId, unitId: b.unitId, type: 'clean', status: { not: 'incomplete' }, createdAt: { gte: new Date(out - 1 * DAY), lte: new Date(out + MISSING_AFTER * DAY) } },
+    include: { photos: { select: { id: true, fieldId: true }, orderBy: { createdAt: 'asc' } } },
+    orderBy: { createdAt: 'asc' },
+  });
+  const list = [];
+  for (const r of reps) {
+    const a = r.answers || {};
+    // This clean is for another booking (opened from its job link): not this guest's.
+    if (typeof a._job === 'string' && a._job.startsWith('co-') && a._job !== `co-${b.id}`) continue;
+    const what = typeof a.miss_what === 'string' ? a.miss_what.trim() : '';
+    if (a.miss_any !== true || !what) continue;
+    list.push({
+      sourceKey: `${r.id}:missing`, submissionId: r.id,
+      date: a.date || iso(r.createdAt),
+      description: `Missing: ${what} (found missing by ${r.submitterName || 'the cleaner'} at the checkout clean)`.slice(0, 500),
+      amountCents: 0, unpriced: true,
+      photoIds: r.photos.filter((p) => /^miss_photo/.test(p.fieldId || '')).map((p) => p.id),
+      submitterName: r.submitterName || null,
+    });
+  }
+  return list;
+}
+
 // Other reports on the unit with photos (checkout cleans, damage reports), to
 // add as evidence on a line.
 async function evidenceFor(hostId, b) {
@@ -155,6 +187,7 @@ async function forBooking(hostId, bookingId) {
     statement: hostView(b),
     repairs: await repairsFor(hostId, b),
     purchases: await purchasesFor(hostId, b),
+    missing: await missingFor(hostId, b),
     evidence: await evidenceFor(hostId, b),
   };
 }
@@ -405,4 +438,4 @@ async function bookingsForRepair(hostId, submissionId) {
   return { bookings: bookings.filter((b) => hostOf(b) === hostId).map((b) => ({ id: b.id, guestName: b.guestName, ref: b.ref, place: placeOf(b), checkIn: iso(b.checkIn), checkOut: iso(shownCheckOut(b)), statement: b.depositStatement ? b.depositStatement.status : null })) };
 }
 
-module.exports = { bookingsForRepair, forBooking, save, addFile, addPhoto, removeFile, remove, send, statementIdOf, guestView, guestFile, guestAnswer, totals, messageFor };
+module.exports = { missingFor, heldBySimonStays, bookingsForRepair, forBooking, save, addFile, addPhoto, removeFile, remove, send, statementIdOf, guestView, guestFile, guestAnswer, totals, messageFor };

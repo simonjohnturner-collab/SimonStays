@@ -25,6 +25,10 @@ const DEFAULTS = {
       { id: 'c_electricity', label: 'Electricity balance left on the meter', type: 'text', required: false },
       { id: 'c_purchases', label: 'Items purchased (name & cost)', type: 'textarea', required: false },
       { id: 'c_photos', label: 'Photos & proof of purchase', type: 'photos', required: false },
+      { type: 'section', id: 'sec_missing', label: 'Missing items', variant: 'warn' },
+      { id: 'miss_any', label: 'Is anything missing from the unit? Check the TV and aircon remotes, keys and fobs, extension cords and adaptors, linen and towels, and the kitchenware and appliances.', type: 'checkbox', required: true },
+      { id: 'miss_what', label: 'What is missing, and where should it be?', type: 'textarea', required: true, showIf: ['miss_any'] },
+      { id: 'miss_photo', label: 'Photo of where the missing item should be (optional)', type: 'photos', required: false, showIf: ['miss_any'] },
     ],
   },
   repair: {

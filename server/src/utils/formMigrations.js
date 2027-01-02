@@ -70,6 +70,16 @@ const damagedSection = () => ([
   { id: 'dmg_photo', label: 'Photo of the damage or issue', type: 'photos', required: false },
   { id: 'dmg_desc', label: 'Brief description of the damage or issue', type: 'text', required: false },
 ]);
+// Missing items (Simon, 2027-01-02): every clean confirms whether anything is missing
+// (a Yes/No she must answer), and after a Yes says what and where it should be, with
+// an optional photo. The host is WhatsApped (routes/public.js, finalize).
+const MISSING_SEC_RE = /^missing/i;
+const missingSection = () => ([
+  { type: 'section', id: 'sec_missing', label: 'Missing items', variant: 'warn' },
+  { id: 'miss_any', label: 'Is anything missing from the unit? Check the TV and aircon remotes, keys and fobs, extension cords and adaptors, linen and towels, and the kitchenware and appliances.', type: 'checkbox', required: true },
+  { id: 'miss_what', label: 'What is missing, and where should it be?', type: 'textarea', required: true, showIf: ['miss_any'] },
+  { id: 'miss_photo', label: 'Photo of where the missing item should be (optional)', type: 'photos', required: false, showIf: ['miss_any'] },
+]);
 // Strip any existing purchases/damage sections (and old loose purchase fields),
 // then append the canonical Purchases + Damaged-items sections at the end.
 function reshapePurchasesAndDamage(fields) {
@@ -84,7 +94,7 @@ function reshapePurchasesAndDamage(fields) {
   for (const g of groups) {
     if (g.section) {
       const lbl = g.section.label || '';
-      if (PURCHASE_SEC_RE.test(lbl) || DAMAGE_SEC_RE.test(lbl)) continue; // replaced below
+      if (PURCHASE_SEC_RE.test(lbl) || DAMAGE_SEC_RE.test(lbl) || MISSING_SEC_RE.test(lbl)) continue; // replaced below
       kept.push(g.section);
       // Drop old proof-of-purchase photo fields left inside other sections (e.g.
       // "Upload proof of purchase" under Check-out & general): the Purchases section
@@ -102,7 +112,7 @@ function reshapePurchasesAndDamage(fields) {
       }
     }
   }
-  return kept.concat(purchasesSection(), damagedSection());
+  return kept.concat(missingSection(), purchasesSection(), damagedSection());
 }
 
 // Idempotently normalise every clean template:
