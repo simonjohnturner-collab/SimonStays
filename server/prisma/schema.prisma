@@ -1174,6 +1174,7 @@ model CleanArrival {
   // The report as she fills it in (saved from her phone as she goes), for Simon's live view.
   draft        Json? // { templateId, answers, fields: [{ id, label, type }], sections: [{ name, state, fieldIds }] }
   draftAt      DateTime?
+  resetAt      DateTime? // the host cleared her report (Cleaning tab): her phone starts again
   followups    Json? // [{ id, fieldId, question, questionEn, answer, answerEn, at, answeredAt }]
   checks       Int       @default(0) // follow-up checks run on this clean
   checkSig     String? // the report as last checked (so an unchanged report isn't checked again)

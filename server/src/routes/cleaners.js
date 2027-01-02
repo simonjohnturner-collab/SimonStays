@@ -110,6 +110,30 @@ router.put('/job/:key/cleaner', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// POST /cleaners/job/:key/clear-report — the host wipes the report she's filling in
+// (e.g. an old draft on her phone was loaded into this clean). Her answers, follow-ups
+// and report photos go; her arrival, how she found the unit and arrival photos stay.
+// Her phone throws away its saved copy next time it talks to us, and starts blank.
+router.post('/job/:key/clear-report', async (req, res, next) => {
+  try {
+    const jobs = require('../utils/cleaningJobs');
+    const found = await jobs.jobByKey(String(req.params.key));
+    if (!found || found.job.hostId !== req.hostId) return res.status(404).json({ error: 'not_found' });
+    const job = found.job;
+    const { DbNull } = require('@prisma/client').Prisma;
+    const row = await prisma.cleanArrival.findUnique({ where: { jobKey: job.key }, select: { submissionId: true } });
+    if (row && row.submissionId) return res.status(409).json({ error: 'submitted', message: 'This report was already submitted. Open it from Previous reports instead.' });
+    const gone = await prisma.photo.deleteMany({ where: { cleanJobKey: job.key, formSubmissionId: null, NOT: { fieldId: 'arrival_photos' } } });
+    await prisma.cleanArrival.upsert({
+      where: { jobKey: job.key },
+      create: { jobKey: job.key, hostId: job.hostId, date: job.date, cleaner: job.cleaner, resetAt: new Date() },
+      update: { draft: DbNull, draftAt: null, followups: DbNull, checks: 0, checkSig: null, resetAt: new Date() },
+    });
+    console.log(`[cleaners] report cleared for ${job.key} (${gone.count} photos)`);
+    res.json({ ok: true, photos: gone.count });
+  } catch (e) { next(e); }
+});
+
 // POST /cleaners/job/:key/whatsapp — "Send WhatsApp now": this clean's message to
 // its cleaner, straight away (also if she was already told).
 router.post('/job/:key/whatsapp', async (req, res, next) => {

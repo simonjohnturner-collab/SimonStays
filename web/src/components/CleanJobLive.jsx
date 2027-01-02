@@ -16,13 +16,15 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
   const [zoom, setZoom] = useState(null); // { ids, i }: photos open in the viewer
+  const [clearing, setClearing] = useState(false);
+  const [tick, setTick] = useState(0); // bumped to reload straight away
   useEffect(() => {
     let live = true;
     const load = () => api.cleaningJob(jobKey).then((x) => { if (live) { setD(x); setErr(''); } }).catch((e) => { if (live) setErr((e.data && e.data.message) || e.message); });
     load();
     const t = setInterval(() => { if (!document.hidden) load(); }, 10000);
     return () => { live = false; clearInterval(t); };
-  }, [jobKey]);
+  }, [jobKey, tick]);
 
   // The report is in: open the submitted report (the same one as in Reports) in its place.
   useEffect(() => { if (d && d.submissionId) onOpenReport(d.submissionId, d.job && d.job.date); }, [d && d.submissionId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -90,6 +92,17 @@ export default function CleanJobLive({ jobKey, onClose, onOpenReport }) {
           </div>
           {thumbs(photosBy.arrival_photos)}
           {d.submissionId && <button className="mini" onClick={() => onOpenReport(d.submissionId, j.date)}>Open the submitted report →</button>}
+          {!d.submissionId && draft.sections && (
+            <div style={{ marginTop: 10 }}>
+              <button className="mini" disabled={clearing} onClick={async () => {
+                if (!window.confirm(`Clear ${j.cleaner || 'the cleaner'}'s report for this clean?\n\nHer answers, follow-up questions and report photos are deleted, and her phone starts the form again from blank. Her arrival and arrival photos stay.`)) return;
+                setClearing(true);
+                try { await api.clearJobReport(j.key); setTick((x) => x + 1); }
+                catch (e) { window.alert((e.data && e.data.message) || e.message); }
+                setClearing(false);
+              }}>{clearing ? 'Clearing…' : '🗑 Clear report: she starts again'}</button>
+            </div>
+          )}
         </section>
 
         <GuestReports reports={d.guestReports} onZoom={(id, list) => setZoom({ ids: list.map((x) => x.id), i: Math.max(0, list.findIndex((x) => x.id === id)) })} onOpen={(id) => onOpenReport(id, j.date)} />

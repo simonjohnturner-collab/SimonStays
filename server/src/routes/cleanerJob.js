@@ -13,6 +13,14 @@ const view = (j) => ({
   arrivalToday: !!j.arrivalToday, seq: j.seq || null, dayCount: j.dayCount || null, reportDone: !!j.reportDone,
 });
 
+// Was her report cleared by the host after this page loaded (body.loadedAt)?
+async function clearedSince(job, body) {
+  const row = await require('../lib/prisma').cleanArrival.findUnique({ where: { jobKey: job.key }, select: { resetAt: true } });
+  if (!row || !row.resetAt) return false;
+  const at = Date.parse((body && body.loadedAt) || '');
+  return !at || row.resetAt.getTime() > at;
+}
+
 async function jobOf(req) {
   const key = jobs.keyFromJobToken(req.params.token);
   if (key) return jobs.jobByKey(key);
@@ -45,7 +53,7 @@ router.get('/job/:token', async (req, res, next) => {
         neuralVoice: require('../utils/tts').enabled(),
       });
     }
-    const row = await require('../lib/prisma').cleanArrival.findUnique({ where: { jobKey: j.key }, select: { lang: true, langName: true, chat: true, condition: true, guests: true, followups: true } });
+    const row = await require('../lib/prisma').cleanArrival.findUnique({ where: { jobKey: j.key }, select: { lang: true, langName: true, chat: true, condition: true, guests: true, followups: true, resetAt: true } });
     found.arrival = { condition: row ? row.condition : null, guests: row ? row.guests : null };
     found.followups = row && Array.isArray(row.followups) ? row.followups.map(forCleaner) : [];
     // This clean's language, or the one the cleaner confirmed before (team page).
@@ -63,6 +71,9 @@ router.get('/job/:token', async (req, res, next) => {
       lang: found.lang || null, chat: found.chat, arrival: found.arrival, followups: found.followups,
       today: jobs.todaySAST(), dayLink: j.cleaner ? jobs.dayLink(j.hostId, j.cleaner, j.date) : null,
       neuralVoice: require('../utils/tts').enabled(),
+      // When the host cleared her report, and when this page loaded: a page opened
+      // before the clear mustn't send its old answers back.
+      resetAt: row && row.resetAt ? row.resetAt.toISOString() : null, loadedAt: new Date().toISOString(),
     });
   } catch (e) { next(e); }
 });
@@ -189,6 +200,7 @@ router.post('/job/:token/photo', async (req, res, next) => {
     const job = found.job;
     if (found.practice) return res.status(201).json({ id: PRACTICE_ID(), practice: true });
     if (!job.arrivedAt) return res.status(409).json({ error: 'not_arrived' });
+    if (await clearedSince(job, req.body)) return res.status(409).json({ error: 'reset', reset: true });
     const prisma = require('../lib/prisma');
     const img = require('./public').decodeFormPhoto(req.body || {});
     if (!img) return res.status(400).json({ error: 'no_image', message: 'That doesn’t look like a photo.' });
@@ -274,6 +286,7 @@ router.post('/job/:token/draft', async (req, res, next) => {
     const job = found.job;
     if (found.practice) return res.json({ ok: true, followups: [], practice: true });
     const b = req.body || {};
+    if (await clearedSince(job, b)) return res.status(409).json({ error: 'reset', reset: true });
     const prisma = require('../lib/prisma');
     const clip = (a, n) => (Array.isArray(a) ? a.slice(0, n) : []);
     const draft = {

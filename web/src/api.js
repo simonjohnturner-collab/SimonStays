@@ -147,6 +147,7 @@ export const api = {
   cleaningJob: (key) => req('GET', `/cleaners/job/${encodeURIComponent(key)}`),
   setJobCleaner: (key, cleaner) => req('PUT', `/cleaners/job/${encodeURIComponent(key)}/cleaner`, { cleaner }),
   sendJobWhatsApp: (key) => req('POST', `/cleaners/job/${encodeURIComponent(key)}/whatsapp`),
+  clearJobReport: (key) => req('POST', `/cleaners/job/${encodeURIComponent(key)}/clear-report`),
   markIssueFixed: (unitId, id) => req('POST', '/cleaners/issues/fixed', { unitId, id }),
   cleaningDay: (date) => req('GET', `/cleaners/day${date ? `?date=${date}` : ''}`),
   unitBookings: (id, from, to) => req('GET', `/units/${id}/bookings?from=${from}&to=${to}`),

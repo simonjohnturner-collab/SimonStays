@@ -438,7 +438,16 @@ body.vw-on{padding-bottom:300px}
   }
 
   // ---- Draft (save-as-you-go) helpers -------------------------------------
-  function draftKey(unitId) { return 'ss_clean_draft_v1_' + unitId; }
+  // Through a job link the draft belongs to that one clean, so an old unsent draft
+  // for the same unit (an earlier clean on this phone) is never loaded into a new one.
+  function draftKey(unitId) { return 'ss_clean_draft_v1_' + unitId + (JOB_CTX && JOB_CTX.job ? '_' + JOB_CTX.job.key : ''); }
+  // Simon cleared her report from the Cleaning tab: drop this phone's copy and start blank.
+  function handleReset() {
+    if (handleReset.done) return; handleReset.done = true;
+    clearDraft();
+    alert('SimonStays cleared this report so you can fill it in again from the start. The page will now reload.');
+    location.reload();
+  }
   function dataURLtoFile(dataURL, name, type) {
     try {
       var comma = dataURL.indexOf(','); var bstr = atob(dataURL.slice(comma + 1));
@@ -962,6 +971,8 @@ body.vw-on{padding-bottom:300px}
     var raw; try { raw = localStorage.getItem(draftKey(unitId)); } catch (e) { raw = null; }
     if (!raw) { refreshPills(); return; }
     var d; try { d = JSON.parse(raw); } catch (e) { refreshPills(); return; }
+    // Saved before Simon cleared the report: it's not wanted any more.
+    if (JOB_CTX && JOB_CTX.resetAt && !(d.ts > Date.parse(JOB_CTX.resetAt))) { clearDraft(); refreshPills(); return; }
     restoring = true;
     try {
       var cs = document.getElementById('cleaner');
@@ -1259,6 +1270,15 @@ body.vw-on{padding-bottom:300px}
       try { pm.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
       return;
     }
+    // Through a job link: was the report cleared since this page opened? Then
+    // don't send the old answers; start again instead.
+    if (JOB_CTX && JOB_CTX.job && JOB_CTX.loadedAt && !proceed.checked) {
+      fetch('/public/cleaning/job/' + encodeURIComponent(JOB || '')).then(function (r) { return r.json(); })
+        .then(function (d) { if (d && d.resetAt && Date.parse(d.resetAt) > Date.parse(JOB_CTX.loadedAt)) return handleReset(); proceed.checked = true; proceed(); })
+        .catch(function () { proceed.checked = true; proceed(); });
+      return;
+    }
+    proceed.checked = false;
     var cleaner = currentCleaner();
     var unitId = document.getElementById('unit').value;
     var btn = document.getElementById('submit'); btn.disabled = true; btn.textContent = 'Sending…';
@@ -1342,7 +1362,11 @@ body.vw-on{padding-bottom:300px}
     ['sn', 'chiShona'], ['ny', 'Chichewa'], ['ts', 'Xitsonga'], ['ve', 'Tshivenda'], ['ss', 'siSwati'], ['nr', 'isiNdebele'], ['pt', 'Português'], ['fr', 'Français']];
   var api = '/public/cleaning/job/' + encodeURIComponent(JOB);
   var LANG = null, TR = {}, ORIG = new WeakMap(), PH = new WeakMap(), FUS = [], ARR = {}, started = false;
-  function post(path, body, method) { return fetch(api + path, { method: method || 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.json(); }); }
+  function post(path, body, method) {
+    if (body && JOB_CTX && JOB_CTX.loadedAt) body.loadedAt = JOB_CTX.loadedAt;
+    return fetch(api + path, { method: method || 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (d) { if (d && d.reset) handleReset(); return d; }); });
+  }
 
   // -- the report, saved to Simon as she goes, and photos uploaded as she adds them --
   var syncT = null, uploading = 0;
