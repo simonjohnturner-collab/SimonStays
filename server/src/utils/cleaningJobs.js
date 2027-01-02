@@ -245,9 +245,12 @@ async function jobsForDay(iso, { hostId = null } = {}) {
   jobs.forEach((j) => {
     let id = reportOf(j);
     if (!id && j.unitId) {
-      // Same unit, same day; if there's a choice, the one from the same cleaner.
-      const fits = others.filter((s) => !used.has(s.id) && s.unitId === j.unitId && !(s.answers && s.answers._job) && reportDay(s) === iso);
-      const hit = fits.find((s) => sameCleaner(s, j)) || fits[0];
+      // Same unit, same day. A report sent before the cleaner arrived for this clean
+      // isn't its report (it's an earlier one), and when the clean has a cleaner, only
+      // her own report counts: someone else's loose report never ticks her clean off.
+      const fits = others.filter((s) => !used.has(s.id) && s.unitId === j.unitId && !(s.answers && s.answers._job) && reportDay(s) === iso
+        && !(j.arrivedAt && new Date(s.createdAt) < new Date(j.arrivedAt)));
+      const hit = j.cleaner ? fits.find((s) => sameCleaner(s, j)) : fits[0];
       if (hit) { id = hit.id; used.add(hit.id); }
     }
     j.reportId = id;
